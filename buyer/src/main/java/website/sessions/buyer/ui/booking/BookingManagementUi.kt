@@ -1303,10 +1303,11 @@ private fun refundLabel(share: RefundShare): String = when {
     else -> stringResource(R.string.manage_update_money_refund)
 }
 
-/** A refund's picture: the card it goes back to, or the gift card. */
+/** A refund's picture: the card it goes back to, the gift card, or the money the business hands back itself. */
 private fun refundArt(share: RefundShare): SummaryArt = when {
     share.cardLast4 != null -> SummaryArt.Card(share.cardBrand)
     share.source == "giftCard" -> SummaryArt.GiftCard
+    share.source == "external" -> SummaryArt.Cash
     else -> SummaryArt.Card(null)
 }
 

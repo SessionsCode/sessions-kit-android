@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.CreditCard
+import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -56,6 +57,9 @@ sealed interface SummaryArt {
 
     /** A gift card paying or taking a refund. */
     data object GiftCard : SummaryArt
+
+    /** Money handed over outside Sessions (cash, a terminal of the business's own): a refund staff give back in person. */
+    data object Cash : SummaryArt
 }
 
 /** One person under a line — a guest a place is for: the web's `detailPeople`. */
@@ -155,6 +159,9 @@ fun SummaryArtTile(art: SummaryArt, modifier: Modifier = Modifier) {
             }
             SummaryArt.GiftCard -> WalletTile(Brush.linearGradient(listOf(brand.accent, brand.accent.copy(alpha = 0.65f)))) {
                 Icon(Icons.Filled.CardGiftcard, contentDescription = null, tint = brand.accentOn, modifier = Modifier.size(13.dp))
+            }
+            SummaryArt.Cash -> WalletTile(Brush.linearGradient(listOf(brand.positive, brand.positive.copy(alpha = 0.7f)))) {
+                Icon(Icons.Filled.Payments, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
             }
         }
     }

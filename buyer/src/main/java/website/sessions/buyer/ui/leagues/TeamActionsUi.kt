@@ -16,12 +16,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.HowToReg
+import androidx.compose.material.icons.outlined.PersonRemove
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
@@ -33,12 +41,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.RadioButtonDefaults
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SelectableDates
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -195,7 +198,71 @@ private fun reasonRes(reason: String): Int = when (reason) {
     else -> R.string.leagues_availability_reason_other
 }
 
-/** Available or out first; the details of an absence only once it is one. */
+/** One choice in an [InlineSelectRow]: its name, and optionally its glyph. */
+private data class InlineOption<T>(val value: T, val label: String, val icon: ImageVector? = null)
+
+/**
+ * An inline select row: the field's label at the start, the chosen option (with
+ * its icon) and a dropdown mark at the end, opening every option as a menu.
+ * The twin of web's inline `SelectRow` and of an iOS form row's menu picker;
+ * the sheet's status and reason both use it.
+ */
+@Composable
+private fun <T> InlineSelectRow(label: String, options: List<InlineOption<T>>, selected: T, onChange: (T) -> Unit) {
+    val brand = LocalBrandTheme.current
+    var open by remember { mutableStateOf(false) }
+    val current = options.first { it.value == selected }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(brandFieldShape())
+            .border(1.dp, brand.surfacePrimaryText.copy(alpha = 0.12f), brandFieldShape())
+            .clickable(role = Role.DropdownList) { open = true }
+            .padding(horizontal = Spacing.md, vertical = Spacing.sm)
+            .semantics(mergeDescendants = true) { stateDescription = current.label },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText, modifier = Modifier.weight(1f))
+        Spacer(Modifier.width(Spacing.sm))
+        Box {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                current.icon?.let {
+                    Icon(it, contentDescription = null, tint = brand.surfacePrimaryText, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(Spacing.xs))
+                }
+                Text(current.label, style = SessionsType.rowSubtitle, color = brand.surfacePrimaryText, maxLines = 1)
+                Icon(Icons.Filled.ArrowDropDown, contentDescription = null, tint = brand.surfacePrimaryTextSubdued)
+            }
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = brand.surfacePrimaryBackground) {
+                options.forEach { option ->
+                    DropdownMenuItem(
+                        text = { Text(option.label) },
+                        leadingIcon = option.icon?.let { icon -> { Icon(icon, contentDescription = null) } },
+                        trailingIcon = if (option.value == selected) {
+                            { Icon(Icons.Filled.Check, contentDescription = null) }
+                        } else {
+                            null
+                        },
+                        onClick = {
+                            open = false
+                            onChange(option.value)
+                        },
+                        modifier = Modifier.semantics { this.selected = option.value == selected },
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun statusRes(out: Boolean): Int =
+    if (out) R.string.leagues_availability_out else R.string.leagues_availability_available
+
+/** The status's glyph — web's `UserCheckIcon` / `UserRemoveIcon`. */
+private fun statusIcon(out: Boolean): ImageVector =
+    if (out) Icons.Outlined.PersonRemove else Icons.Outlined.HowToReg
+
+/** The status first; the details of an absence only once it is one. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TeamAvailabilitySheet(vm: TeamViewModel, member: TeamDetail.Member, onDismiss: () -> Unit) {
@@ -218,35 +285,37 @@ internal fun TeamAvailabilitySheet(vm: TeamViewModel, member: TeamDetail.Member,
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.lg).padding(bottom = Spacing.xl),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
-            // Headed by "Set availability", with whose availability under it.
-            Column {
-                Text(stringResource(R.string.leagues_availability_action), style = SessionsType.sectionTitle, color = brand.surfacePrimaryText)
-                Text(
-                    if (member.isViewer) stringResource(R.string.leagues_availability_own_heading) else member.name,
-                    style = SessionsType.rowSubtitle,
-                    color = brand.surfacePrimaryTextSubdued,
-                )
-            }
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                listOf(false, true).forEachIndexed { index, value ->
-                    SegmentedButton(
-                        selected = out == value,
-                        onClick = { out = value },
-                        shape = SegmentedButtonDefaults.itemShape(index, 2),
-                        colors = SegmentedButtonDefaults.colors(activeContainerColor = brand.accent.copy(alpha = 0.16f)),
-                    ) {
-                        Text(stringResource(if (value) R.string.leagues_availability_out else R.string.leagues_availability_available))
-                    }
+            // Headed by "Set availability", with whose availability under it
+            // and their photo beside it, as web's sheet header draws it.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Avatar(imageUrl = member.photoUrl, initials = leagueInitials(member.name), diameter = 40.dp)
+                Spacer(Modifier.width(Spacing.md))
+                Column(Modifier.semantics(mergeDescendants = true) { heading() }) {
+                    Text(stringResource(R.string.leagues_availability_action), style = SessionsType.sectionTitle, color = brand.surfacePrimaryText)
+                    Text(
+                        if (member.isViewer) stringResource(R.string.leagues_availability_own_heading) else member.name,
+                        style = SessionsType.rowSubtitle,
+                        color = brand.surfacePrimaryTextSubdued,
+                    )
                 }
             }
+            // A select row, not a segmented control: each status carries its
+            // icon, as on web.
+            InlineSelectRow(
+                label = stringResource(R.string.leagues_availability_status),
+                options = listOf(false, true).map { InlineOption(it, stringResource(statusRes(it)), statusIcon(it)) },
+                selected = out,
+                onChange = { out = it },
+            )
             if (out) {
-                Text(stringResource(R.string.leagues_availability_reason), style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText)
-                Column {
-                    ReasonRow(stringResource(R.string.leagues_availability_reason_none), reason == null) { reason = null }
-                    absenceReasons.forEach { value ->
-                        ReasonRow(stringResource(reasonRes(value)), reason == value) { reason = value }
-                    }
-                }
+                // A row like the status above it, as on web.
+                InlineSelectRow(
+                    label = stringResource(R.string.leagues_availability_reason),
+                    options = listOf(InlineOption<String?>(null, stringResource(R.string.leagues_availability_reason_none))) +
+                        absenceReasons.map { InlineOption<String?>(it, stringResource(reasonRes(it))) },
+                    selected = reason,
+                    onChange = { reason = it },
+                )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(stringResource(R.string.leagues_availability_expected_back), style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText)
@@ -308,19 +377,6 @@ internal fun TeamAvailabilitySheet(vm: TeamViewModel, member: TeamDetail.Member,
                 TextButton(onClick = { pickingDate = false }) { Text(stringResource(R.string.common_cancel), color = brand.accentText) }
             },
         ) { DatePicker(state) }
-    }
-}
-
-@Composable
-private fun ReasonRow(label: String, selected: Boolean, onSelect: () -> Unit) {
-    val brand = LocalBrandTheme.current
-    Row(
-        Modifier.fillMaxWidth().selectable(selected = selected, onClick = onSelect, role = Role.RadioButton).padding(vertical = Spacing.xs),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RadioButton(selected = selected, onClick = null, colors = RadioButtonDefaults.colors(selectedColor = brand.accent))
-        Spacer(Modifier.width(Spacing.sm))
-        Text(label, style = SessionsType.rowTitle, color = brand.surfacePrimaryText)
     }
 }
 

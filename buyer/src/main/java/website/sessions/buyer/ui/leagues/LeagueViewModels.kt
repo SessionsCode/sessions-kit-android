@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.Instant
 import java.time.LocalDate
 import website.sessions.buyer.R
 import website.sessions.core.model.Id
@@ -42,6 +43,7 @@ import website.sessions.buyer.data.RegistrationType
 import website.sessions.buyer.data.ScoreSheet
 import website.sessions.buyer.data.TeamIcon
 import website.sessions.buyer.data.TeamIconChange
+import website.sessions.buyer.data.TeamAbsence
 import website.sessions.buyer.data.TeamDetail
 import website.sessions.buyer.data.TeamInvite
 import website.sessions.buyer.data.TeamSummary
@@ -601,8 +603,34 @@ class TeamViewModel(
     fun clearFeedback() { _feedback.value = null }
     fun clearActionError() { _actionError.value = null }
 
+    /**
+     * The sheet closes and the row shows the absence as soon as the mutation
+     * answers. The roster used to wait on a refetch of the whole team first,
+     * so a slow read left Save spinning (#5436); that refetch now runs behind.
+     */
     fun setAvailability(member: TeamDetail.Member, out: Boolean, reason: String?, note: String, expectedReturn: LocalDate?, onDone: () -> Unit) =
-        save(onDone = {
+        save(refetch = Refetch.Afterward, onDone = {
+            val absence = if (out) {
+                TeamAbsence(
+                    reason = reason,
+                    note = note.trim().takeIf { it.isNotEmpty() },
+                    expectedReturn = expectedReturn,
+                    // An absence that was already running keeps the day it began.
+                    since = member.absence?.since ?: Instant.now(),
+                )
+            } else {
+                null
+            }
+            _state.update { status ->
+                if (status !is LoadStatus.Loaded) return@update status
+                LoadStatus.Loaded(
+                    status.value.copy(
+                        members = status.value.members.map {
+                            if (it.participantId == member.participantId) it.copy(absence = absence) else it
+                        },
+                    ),
+                )
+            }
             _feedback.value = when {
                 member.isViewer && out -> LeaguesFeedback(R.string.leagues_availability_saved_own_out)
                 member.isViewer -> LeaguesFeedback(R.string.leagues_availability_saved_own_available)
@@ -645,22 +673,31 @@ class TeamViewModel(
         }) { repository.updateBranding(teamId, abbreviation, primary, homeJersey, awayJersey, change) }
     }
 
+    /** When a save reads the team again: before its sheet closes, or behind it. */
+    private enum class Refetch { First, Afterward }
+
     /** Runs a roster mutation, then refetches so every row reflects it. */
-    private fun save(onDone: () -> Unit, action: suspend () -> Unit) {
+    private fun save(refetch: Refetch = Refetch.First, onDone: () -> Unit, action: suspend () -> Unit) {
         _saving.value = true
         _actionError.value = null
         viewModelScope.launch {
             try {
                 action()
-                suspendRunCatching { repository.team(teamId) }.onSuccess { _state.value = LoadStatus.Loaded(it) }
+                if (refetch == Refetch.First) refreshTeam()
                 onDone()
             } catch (e: Exception) {
                 e.rethrowIfCancellation()
                 _actionError.value = e.toServerUiText(R.string.design_generic_error)
+                return@launch
             } finally {
                 _saving.value = false
             }
+            if (refetch == Refetch.Afterward) refreshTeam()
         }
+    }
+
+    private suspend fun refreshTeam() {
+        suspendRunCatching { repository.team(teamId) }.onSuccess { _state.value = LoadStatus.Loaded(it) }
     }
 
     fun createInvite(team: Id) {

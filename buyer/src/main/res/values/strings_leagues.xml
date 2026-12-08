@@ -52,6 +52,7 @@
     <string name="leagues_availability_action">Set availability</string>
     <string name="leagues_availability_own_action">Set your availability</string>
     <string name="leagues_availability_own_heading">Your availability</string>
+    <string name="leagues_availability_status">Status</string>
     <string name="leagues_availability_available">Available</string>
     <string name="leagues_availability_out">Out</string>
     <string name="leagues_availability_reason">Reason</string>

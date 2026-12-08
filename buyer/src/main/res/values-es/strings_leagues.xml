@@ -262,6 +262,7 @@
     <string name="leagues_availability_action">Indicar disponibilidad</string>
     <string name="leagues_availability_own_action">Indicar tu disponibilidad</string>
     <string name="leagues_availability_own_heading">Tu disponibilidad</string>
+    <string name="leagues_availability_status">Estado</string>
     <string name="leagues_availability_available">Disponible</string>
     <string name="leagues_availability_out">No disponible</string>
     <string name="leagues_availability_reason">Motivo</string>

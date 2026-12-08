@@ -32,7 +32,7 @@
     <string name="reviews_not_eligible">Vous pourrez laisser un avis sur cette entreprise après avoir participé à l’une de ses séances.</string>
     <string name="reviews_mine_row">Avis</string>
     <string name="reviews_mine_heading">Mes avis</string>
-    <string name="reviews_mine_empty">Vous n’avez encore rédigé aucun avis.</string>
+    <string name="reviews_mine_empty">Vous n’avez rédigé aucun avis</string>
     <string name="reviews_mine_empty_subheading">Après une séance, partagez votre expérience pour aider d’autres personnes à savoir à quoi s’attendre.</string>
     <string name="reviews_mine_update">Modifier</string>
     <string name="reviews_mine_delete">Supprimer</string>

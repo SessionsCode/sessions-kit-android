@@ -7,6 +7,7 @@ import kotlinx.serialization.Serializable
 import website.sessions.core.design.SessionCoverImage
 import website.sessions.core.model.Id
 import java.time.Instant
+import java.time.ZoneId
 
 /**
  * The signed-in viewer's own summary at one business, behind the home page's
@@ -30,7 +31,32 @@ data class BusinessHomeAccount(
     val milestone: HomeAccountMilestone?,
     /** The nights the viewer holds a place on (the waitlist isn't one): a featured one offers their tickets. */
     val heldSessionIds: Set<Id> = emptySet(),
+    /** Who is signed in: their goal here is kept under their id. */
+    val userId: Id? = null,
+    /** The business: with [userId], what their goal here is kept under. */
+    val businessId: Id? = null,
+    /**
+     * Their next lifetime milestone, even while [milestone] shows a challenge:
+     * what the milestone sheet draws. Null where people don't practise.
+     */
+    val lifetime: HomeAccountMilestone? = null,
+    /** Their confirmed places here, past and upcoming, by start: what a goal's period counts. */
+    val goalPlaces: List<GoalPlace> = emptyList(),
 ) {
+    /**
+     * The corner's milestone with their own [goal] in: a live challenge first,
+     * then the goal (this week's or month's places toward it), then the next
+     * lifetime milestone. The web's `BuyerAccountCard` order.
+     */
+    fun milestone(goal: AttendanceGoal?, zone: ZoneId, now: Instant = Instant.now()): HomeAccountMilestone? {
+        val base = milestone ?: return null
+        if (base.source is HomeAccountMilestone.Source.Challenge || goal == null) return base
+        return HomeAccountMilestone(
+            HomeAccountMilestone.Source.Goal(goal.cadence),
+            done = countInGoalPeriod(goalPlaces, goal.cadence, zone, now),
+            target = goal.count,
+        )
+    }
 
     /** Their next place here. */
     val next: HomeAccountBooking? get() = upcoming.firstOrNull()
@@ -124,9 +150,9 @@ data class HomeAccountEntitlement(
 }
 
 /**
- * The milestone corner: a live challenge here, else the next lifetime
- * attendance milestone. The web's third source, a weekly goal, is kept in the
- * browser; the apps have no goal of their own to read.
+ * The milestone corner: a live challenge here, else their own goal (kept on
+ * this device, [AttendanceGoalStore]), else the next lifetime attendance
+ * milestone.
  */
 data class HomeAccountMilestone(
     val source: Source,
@@ -136,6 +162,8 @@ data class HomeAccountMilestone(
     sealed interface Source {
         data class Challenge(val id: Id, val name: String, val accentColor: String?) : Source
         data object Lifetime : Source
+        /** Their own goal: this week's or this month's places toward it. */
+        data class Goal(val cadence: GoalCadence) : Source
     }
 
     val complete: Boolean get() = target > 0 && done >= target
@@ -214,11 +242,13 @@ object PracticeActivities {
 @Serializable internal data class HomeAccountMeDto(
     val user: HomeAccountUserDto? = null,
     val upcoming: HomeAccountBookingConn = HomeAccountBookingConn(),
+    val recent: HomeAccountRecentConn = HomeAccountRecentConn(),
     val entitlements: List<HomeAccountEntitlementDto> = emptyList(),
     val challengeRegistrations: HomeAccountRegistrationConn = HomeAccountRegistrationConn(),
 )
 
 @Serializable internal data class HomeAccountUserDto(
+    val id: Id? = null,
     val name: PersonNameDto? = null,
     val email: String? = null,
     val avatar: ImageUrlDto? = null,
@@ -227,6 +257,18 @@ object PracticeActivities {
 @Serializable internal data class HomeAccountBookingConn(val nodes: List<HomeAccountBookingDto> = emptyList())
 
 @Serializable internal data class HomeAccountParticipantDto(val attendedSessionCount: Int = 0)
+
+@Serializable internal data class HomeAccountRecentConn(val nodes: List<HomeAccountRecentDto> = emptyList())
+
+/** A place behind them: its status and start for a goal's period, its participant for the lifetime count. */
+@Serializable internal data class HomeAccountRecentDto(
+    val id: Id,
+    val status: String,
+    val participant: HomeAccountParticipantDto? = null,
+    val session: HomeAccountRecentSessionDto? = null,
+)
+
+@Serializable internal data class HomeAccountRecentSessionDto(val id: Id, @Contextual val startAt: Instant? = null)
 
 @Serializable internal data class HomeAccountBookingDto(
     val id: Id,
@@ -333,6 +375,7 @@ internal fun HomeAccountData.toHomeAccount(business: Id, now: Instant = Instant.
     val info = this.business
     val sells = info != null && (info.hasPasses || info.hasMemberships || info.hasGiftCards || info.hasPhysicalProducts)
     val practises = PracticeActivities.practisedAt(info?.activityTypes.orEmpty(), info?.structures.orEmpty())
+    val lifetime = if (practises) me.lifetimeMilestone() else null
     return BusinessHomeAccount(
         person = HomeAccountPerson(
             name = me.user?.name?.full?.takeIf { it.isNotBlank() } ?: me.user?.email.orEmpty(),
@@ -341,11 +384,19 @@ internal fun HomeAccountData.toHomeAccount(business: Id, now: Instant = Instant.
         upcoming = me.upcoming.nodes.mapNotNull { it.toBooking() },
         entitlements = entitlements,
         showsPassBand = entitlements.isNotEmpty() || sells,
-        milestone = if (practises) me.liveChallenge(business, now) ?: me.lifetimeMilestone() else null,
+        milestone = if (practises) me.liveChallenge(business, now) ?: lifetime else null,
         heldSessionIds = me.upcoming.nodes
             .filter { it.status != "cancelled" && it.status != "waitlisted" && it.status != "offered" }
             .mapNotNull { it.session?.id }
             .toSet(),
+        userId = me.user?.id,
+        businessId = business,
+        lifetime = lifetime,
+        goalPlaces = me.upcoming.nodes.mapNotNull { node ->
+            node.session?.startAt?.let { GoalPlace(node.id, node.status, it) }
+        } + me.recent.nodes.mapNotNull { node ->
+            node.session?.startAt?.let { GoalPlace(node.id, node.status, it) }
+        },
     )
 }
 
@@ -425,12 +476,14 @@ private fun HomeAccountMeDto.liveChallenge(business: Id, now: Instant): HomeAcco
 /**
  * Their next attendance milestone here, counted as the account page counts
  * it: the highest lifetime total across the participant records their passes,
- * bookings and challenges carry.
+ * bookings (upcoming and past, so a lapsed regular holding nothing still
+ * counts) and challenges carry.
  */
 private fun HomeAccountMeDto.lifetimeMilestone(): HomeAccountMilestone? {
     val count = listOf(
         entitlements.maxOfOrNull { it.owner?.attendedSessionCount ?: 0 } ?: 0,
         upcoming.nodes.maxOfOrNull { it.participant?.attendedSessionCount ?: 0 } ?: 0,
+        recent.nodes.maxOfOrNull { it.participant?.attendedSessionCount ?: 0 } ?: 0,
         challengeRegistrations.nodes.maxOfOrNull { it.participant.attendedSessionCount } ?: 0,
     ).max()
     val next = SessionMilestones.firstOrNull { it > count } ?: return null

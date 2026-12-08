@@ -47,6 +47,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -70,6 +71,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -90,7 +92,9 @@ import androidx.compose.ui.unit.sp
 import java.time.Instant
 import java.time.ZoneId
 import website.sessions.buyer.R
+import website.sessions.buyer.data.AttendanceGoalStore
 import website.sessions.buyer.data.BusinessHomeAccount
+import website.sessions.buyer.data.GoalCadence
 import website.sessions.buyer.data.HomeAccountBooking
 import website.sessions.buyer.data.HomeAccountChip
 import website.sessions.buyer.data.HomeAccountEntitlement
@@ -181,12 +185,31 @@ fun BusinessHomeAccountCard(
     val brand = LocalBrandTheme.current
     val shape = brand.radii.cardShape
     val account = status.valueOrNull
-    // The attendance-milestone tile's sheet (a challenge's tile opens the challenge instead).
+    val zone = remember(timezone) { businessZone(timezone) }
+    // Their own goal here, kept on this device and read again whenever any
+    // card saves one.
+    val context = LocalContext.current
+    val goals = remember(context) { AttendanceGoalStore(context) }
+    val goalRevision by AttendanceGoalStore.revision.collectAsState()
+    val userId = account?.userId
+    val businessId = account?.businessId
+    val goal = remember(userId, businessId, goalRevision) {
+        if (userId != null && businessId != null) goals.read(userId, businessId) else null
+    }
+    val milestone = account?.milestone(goal, zone)
+    // The attendance-milestone (or goal) tile's sheet: their milestones, and
+    // their goal set from there. A challenge's tile opens the challenge instead.
     var showsMilestone by remember { mutableStateOf(false) }
-    val milestone = account?.milestone
-    if (showsMilestone && milestone != null) {
+    val lifetime = account?.lifetime
+    if (showsMilestone && lifetime != null) {
         AttendanceMilestoneSheet(
-            milestone = milestone,
+            milestone = lifetime,
+            goal = goal,
+            onSaveGoal = if (userId != null && businessId != null) {
+                { goals.write(userId, businessId, it) }
+            } else {
+                null
+            },
             onBookNext = actions.onOpenSchedule,
             onDismiss = { showsMilestone = false },
         )
@@ -195,7 +218,6 @@ fun BusinessHomeAccountCard(
     // a card that arrives loaded (from the cache) just draws.
     val reveals = remember { account == null }
     val reduceMotion = rememberReduceMotion()
-    val zone = remember(timezone) { businessZone(timezone) }
     // A quiet identity surface: the page's own card colour with the faintest
     // wash of the accent from the top corner, and a neutral hairline the
     // accent touches there. No shadow: it rides over the cover as the last
@@ -228,6 +250,7 @@ fun BusinessHomeAccountCard(
             actions = actions,
             wide = wide,
             reveals = reveals && !reduceMotion,
+            milestone = milestone,
             onOpenMilestone = { showsMilestone = true },
         )
         val showsFooter = account?.showsFooter != false
@@ -319,7 +342,9 @@ private class CardBands(
     val wide: Boolean,
     /** Loaded from a skeleton in this composition: parts rise in and Book pops. */
     val reveals: Boolean,
-    /** The lifetime milestone: opens the attendance sheet. */
+    /** The corner's milestone: a live challenge, their goal, or the next lifetime one. */
+    val milestone: HomeAccountMilestone?,
+    /** The lifetime milestone or goal: opens the attendance sheet. */
     val onOpenMilestone: () -> Unit,
 ) {
     // ── Who ─────────────────────────────────────────────────────────────
@@ -699,7 +724,7 @@ private class CardBands(
                         }
                     }
                 }
-                account.milestone?.let { milestone ->
+                milestone?.let { milestone ->
                     if (account.showsPassBand) {
                         VerticalDivider(Modifier.height(28.dp), color = brand.surfacePrimaryText.copy(alpha = 0.08f))
                     }
@@ -886,10 +911,10 @@ private class CardBands(
     }
 
     /**
-     * Their challenge or next milestone, on one line: a small ring filling
-     * toward it, the count ("0/1", "3/5", "Goal met") and what it counts
-     * ("class", the challenge's name) — whole words, never a cut-off
-     * "Next milesto…".
+     * Their challenge or next milestone: a small ring filling toward it, the
+     * count ("0/1", "3/5", "Goal met") and what it counts ("class", the
+     * challenge's name) — whole words, never a cut-off "Next milesto…". A
+     * lifetime milestone is named on a line above.
      */
     @Composable
     private fun Milestone(milestone: HomeAccountMilestone, modifier: Modifier) {
@@ -900,11 +925,15 @@ private class CardBands(
         val label = when (source) {
             is HomeAccountMilestone.Source.Challenge -> source.name
             HomeAccountMilestone.Source.Lifetime -> stringResource(R.string.home_account_next_milestone)
+            is HomeAccountMilestone.Source.Goal -> stringResource(R.string.home_account_goal_label)
         }
         val unit = when (source) {
             is HomeAccountMilestone.Source.Challenge -> source.name
             HomeAccountMilestone.Source.Lifetime ->
                 pluralStringResource(R.plurals.home_account_milestone_unit, milestone.target, milestone.target)
+            is HomeAccountMilestone.Source.Goal -> stringResource(
+                if (source.cadence == GoalCadence.Month) R.string.home_account_goal_this_month else R.string.home_account_goal_this_week,
+            )
         }
         val met = stringResource(R.string.home_account_goal_met)
         val count = if (milestone.complete) met else stringResource(R.string.home_account_fraction, milestone.shown, milestone.target)
@@ -943,19 +972,33 @@ private class CardBands(
                     }
                 }
             }
-            // The count, then what it counts, on one line; a long challenge
-            // name trims at its end, the count never does.
-            Text(
-                buildAnnotatedString {
-                    withStyle(SpanStyle(color = brand.surfacePrimaryText, fontWeight = FontWeight.Bold)) { append(count) }
-                    append(" ")
-                    append(unit)
-                },
-                style = SessionsType.caption.copy(fontFeatureSettings = "tnum"),
-                color = brand.surfacePrimaryTextSubdued,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Column {
+                // A lifetime milestone says what it is above its count, so
+                // "0/1 class" beside a pass never reads as the pass's own
+                // count. (A challenge's count already carries its name.)
+                if (source == HomeAccountMilestone.Source.Lifetime) {
+                    Text(
+                        label,
+                        style = SessionsType.micro,
+                        color = brand.surfacePrimaryTextSubdued,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                // The count, then what it counts, on one line; a long challenge
+                // name trims at its end, the count never does.
+                Text(
+                    buildAnnotatedString {
+                        withStyle(SpanStyle(color = brand.surfacePrimaryText, fontWeight = FontWeight.Bold)) { append(count) }
+                        append(" ")
+                        append(unit)
+                    },
+                    style = SessionsType.caption.copy(fontFeatureSettings = "tnum"),
+                    color = brand.surfacePrimaryTextSubdued,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

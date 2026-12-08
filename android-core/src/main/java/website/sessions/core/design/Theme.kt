@@ -23,7 +23,9 @@ val LocalBrandTheme = staticCompositionLocalOf { BrandTheme.Neutral }
  * → sp). Used directly by the design-system components; Material defaults cover
  * everything else.
  *
- * Every role is set in [LocalSessionsFontFamily] when one is provided
+ * The headings are set in [LocalSessionsHeadingFontFamily] when one is
+ * provided (a business's heading webfont). Every role is set in
+ * [LocalSessionsFontFamily] when one is provided
  * (Sessions Kit's theme font: the host app's, or one it names), and in the
  * system's otherwise. The roles that pick a face of their own (the condensed
  * board heading, the monospaced kiosk code) keep it.
@@ -37,13 +39,13 @@ object SessionsType {
         if (family == null || this.fontFamily != null) this else copy(fontFamily = family)
 
     val pageTitle: TextStyle
-        @Composable @ReadOnlyComposable get() = SessionsTypeBase.pageTitle.inFamily(LocalSessionsFontFamily.current)
+        @Composable @ReadOnlyComposable get() = SessionsTypeBase.pageTitle.inFamily(LocalSessionsHeadingFontFamily.current ?: LocalSessionsFontFamily.current)
     val sectionTitle: TextStyle
-        @Composable @ReadOnlyComposable get() = SessionsTypeBase.sectionTitle.inFamily(LocalSessionsFontFamily.current)
+        @Composable @ReadOnlyComposable get() = SessionsTypeBase.sectionTitle.inFamily(LocalSessionsHeadingFontFamily.current ?: LocalSessionsFontFamily.current)
     val heroTitle: TextStyle
-        @Composable @ReadOnlyComposable get() = SessionsTypeBase.heroTitle.inFamily(LocalSessionsFontFamily.current)
+        @Composable @ReadOnlyComposable get() = SessionsTypeBase.heroTitle.inFamily(LocalSessionsHeadingFontFamily.current ?: LocalSessionsFontFamily.current)
     val coverTitle: TextStyle
-        @Composable @ReadOnlyComposable get() = SessionsTypeBase.coverTitle.inFamily(LocalSessionsFontFamily.current)
+        @Composable @ReadOnlyComposable get() = SessionsTypeBase.coverTitle.inFamily(LocalSessionsHeadingFontFamily.current ?: LocalSessionsFontFamily.current)
     val rowTitle: TextStyle
         @Composable @ReadOnlyComposable get() = SessionsTypeBase.rowTitle.inFamily(LocalSessionsFontFamily.current)
     val rowTitleStrong: TextStyle
@@ -93,6 +95,14 @@ object SessionsType {
  * sheets it opens, and nothing else.
  */
 val LocalSessionsFontFamily = staticCompositionLocalOf<FontFamily?> { null }
+
+/**
+ * The family the heading roles ([SessionsType.pageTitle], `sectionTitle`,
+ * `heroTitle`, `coverTitle`) are set in below here: the business's own heading
+ * webfont once loaded (The Rig's Archivo Black, as its web pages draw them),
+ * else null, and they follow [LocalSessionsFontFamily].
+ */
+val LocalSessionsHeadingFontFamily = staticCompositionLocalOf<FontFamily?> { null }
 
 private object SessionsTypeBase {
     val pageTitle = TextStyle(fontSize = 32.sp, fontWeight = FontWeight.Bold)

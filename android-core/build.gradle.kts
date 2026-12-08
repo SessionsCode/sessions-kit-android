@@ -91,6 +91,9 @@ dependencies {
     // Push registration and drawing (`core.push`), shared by both apps.
     implementation(libs.firebase.messaging)
     implementation(libs.androidx.browser)
+    // A brand's webfonts: fetched, and their WOFF2 unpacked (`fonts/`).
+    implementation(libs.okhttp)
+    implementation(libs.brotli.dec)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

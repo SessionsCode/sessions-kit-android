@@ -214,8 +214,10 @@ internal object GraphQlDocuments {
      * places at one business (with the seats or tickets they hold), what they
      * hold there to spend, the challenges they are in, and what the business
      * is (its activity types and what it sells) to choose the card's bands.
-     * The web's `BusinessHomeAccountQuery.graphql` (less its browser-goal
-     * `recent` places), sent to the root client, so it names the business by id.
+     * The web's `BusinessHomeAccountQuery.graphql`, sent to the root client, so
+     * it names the business by id. `recent` (the places behind them) always
+     * comes: it counts a goal's period and carries a lapsed regular's lifetime
+     * count, where the web asks for it only with a saved goal.
      */
     const val HOME_ACCOUNT_NAME = "BusinessHomeAccount"
     val HOME_ACCOUNT = """
@@ -238,6 +240,9 @@ internal object GraphQlDocuments {
                   staff { role staffMember { name { full } profileImage { url(width: 48, height: 48) thumbhash } } }
                 }
               }
+            }
+            recent: bookings(first: 31, time: past, businesses: [{id: ${'$'}business}], sort: startDesc) {
+              nodes { id status participant { id attendedSessionCount } session { id startAt } }
             }
             entitlements(business: {id: ${'$'}business}) {
               id kind status creditsRemaining balanceRemaining expiresAt currentPeriodEnd

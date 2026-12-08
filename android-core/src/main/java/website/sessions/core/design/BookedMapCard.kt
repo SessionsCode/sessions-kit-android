@@ -4,6 +4,7 @@ import android.content.res.Resources
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -24,6 +25,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -141,6 +143,61 @@ object SpotMapPartyLayout {
         val (x, y) = turnPoint(it.x, it.y)
         it.copy(x = x, y = y, rotation = it.rotation - 90f)
     }
+
+    /** Spot pitches of the room shown around the party on each side: the web's `AROUND_PITCHES`. */
+    private const val AROUND_PITCHES = 0.5f
+    private const val MIN_ACROSS_PITCHES = 3f
+    private const val MIN_DOWN_PITCHES = 2f
+
+    /** How much larger the spots must draw before the card zooms in: the web's `MIN_GAIN`. */
+    private const val MIN_GAIN = 1.15f
+
+    /** The bounds of the [lit] spots (bare ids) as drawn, in map units; null with none. */
+    fun partyBounds(spots: List<SpotMapSpot>, lit: Set<String>): MapFrame? {
+        val party = spots.filter { bareSpotId(it.id) in lit }
+        if (party.isEmpty()) return null
+        val frame = frame(party, null, emptyList()) ?: return null
+        // `frame` pads for the room's edge; the party's own bounds don't need it.
+        return MapFrame(frame.x + 0.4f, frame.y + 0.4f, frame.width - 0.8f, frame.height - 0.8f)
+    }
+
+    /** The distance from the party's spots to their nearest neighbour: one spot's pitch. */
+    fun pitch(spots: List<SpotMapSpot>, lit: Set<String>): Float {
+        var best = Float.POSITIVE_INFINITY
+        for (mine in spots) {
+            if (bareSpotId(mine.id) !in lit) continue
+            for (other in spots) {
+                if (other === mine) continue
+                val d = kotlin.math.hypot(other.x - mine.x, other.y - mine.y)
+                if (d > 0f && d < best) best = d
+            }
+        }
+        return if (best.isFinite()) best else 0f
+    }
+
+    /**
+     * The close-up a booked card draws: the [party]'s spots and the ones right around them,
+     * stretched to the box's proportions and kept inside the [room] where it is big enough — the
+     * web's `partyCloseUp`. The whole [room] when a close-up would draw it barely bigger.
+     */
+    fun closeUp(room: MapFrame, party: MapFrame?, pitch: Float, boxWidth: Float, boxHeight: Float): MapFrame {
+        if (party == null || pitch <= 0f || boxWidth <= 0f || boxHeight <= 0f || room.width <= 0f || room.height <= 0f) return room
+        val around = pitch * AROUND_PITCHES
+        var width = max(party.width + around * 2, pitch * MIN_ACROSS_PITCHES)
+        var height = max(party.height + around * 2, pitch * MIN_DOWN_PITCHES)
+        val aspect = boxWidth / boxHeight
+        if (width / height < aspect) width = height * aspect else height = width / aspect
+        val roomScale = min(boxWidth / room.width, boxHeight / room.height)
+        if (boxWidth / width < roomScale * MIN_GAIN) return room
+        fun fit(center: Float, size: Float, start: Float, length: Float): Float =
+            if (size >= length) start + length / 2 - size / 2 else min(max(center - size / 2, start), start + length - size)
+        return MapFrame(
+            fit(party.x + party.width / 2, width, room.x, room.width),
+            fit(party.y + party.height / 2, height, room.y, room.height),
+            width,
+            height,
+        )
+    }
 }
 
 /**
@@ -236,6 +293,11 @@ fun BookedMapCard(
     contentDescription: String,
     modifier: Modifier = Modifier,
     height: Dp = BOOKED_MAP_CARD_HEIGHT,
+    /** Frame the party and its neighbours, filling the card, rather than the whole room. */
+    closeUp: Boolean = false,
+    /** Makes the card one button that opens the whole map; [openLabel] says so to TalkBack. */
+    onOpen: (() -> Unit)? = null,
+    openLabel: String? = null,
 ) {
     val brand = LocalBrandTheme.current
     val measurer = rememberTextMeasurer()
@@ -255,17 +317,41 @@ fun BookedMapCard(
             .clip(shape)
             .background(wash)
             .border(1.dp, hairline, shape)
+            .then(
+                if (onOpen != null) {
+                    Modifier.clickable(onClickLabel = openLabel, role = Role.Button, onClick = onOpen)
+                } else {
+                    Modifier
+                },
+            )
             .semantics(mergeDescendants = true) { this.contentDescription = contentDescription },
     ) {
-        val inset = with(density) { 12.dp.toPx() }
-        val boxWidth = with(density) { maxWidth.toPx() } - inset * 2
-        val boxHeight = with(density) { maxHeight.toPx() } - inset * 2
-        val turned = SpotMapPartyLayout.shouldTurn(frame, boxWidth, boxHeight)
-        val view = if (turned) frame.turned() else frame
+        val roomInset = with(density) { 12.dp.toPx() }
+        val fullWidth = with(density) { maxWidth.toPx() }
+        val fullHeight = with(density) { maxHeight.toPx() }
+        val turned = SpotMapPartyLayout.shouldTurn(frame, fullWidth - roomInset * 2, fullHeight - roomInset * 2)
+        val roomView = if (turned) frame.turned() else frame
         val shownSpots = (if (turned) SpotMapPartyLayout.turn(spots) else spots).map { spot ->
             val party = bareSpotId(spot.id) in lit
             spot.copy(state = if (party) SpotMapSpot.State.Selected else SpotMapSpot.State.Unavailable)
         }
+        // The close-up is cut from the room as drawn, edge to edge: the spots it cuts are cut by
+        // the card, not by a margin inside it.
+        val zoomed = if (closeUp) {
+            SpotMapPartyLayout.closeUp(
+                roomView,
+                SpotMapPartyLayout.partyBounds(shownSpots, lit),
+                SpotMapPartyLayout.pitch(shownSpots, lit),
+                fullWidth,
+                fullHeight,
+            )
+        } else {
+            roomView
+        }
+        val view = zoomed
+        val inset = if (zoomed != roomView) 0f else roomInset
+        val boxWidth = fullWidth - inset * 2
+        val boxHeight = fullHeight - inset * 2
         val shownStage = if (turned) SpotMapPartyLayout.turn(stage) else stage
         val shownMarkings = if (turned) SpotMapPartyLayout.turnMarkings(drawnMarkings) else drawnMarkings
         val scale = max(0.0001f, min(boxWidth / view.width, boxHeight / view.height))

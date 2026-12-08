@@ -14,6 +14,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import website.sessions.buyer.app.LocalAppContainer
 import website.sessions.buyer.app.LocalBuyerEvents
+import website.sessions.buyer.ui.BrandHeadingFonts
 import website.sessions.buyer.ui.BusinessScope
 import website.sessions.buyer.ui.LocalBusiness
 import website.sessions.buyer.ui.UnbrandedDarkTheme
@@ -84,7 +85,10 @@ internal fun KitThemed(scope: KitScope, theme: SessionsTheme?, content: @Composa
             // The theme's type family on every Sessions text role, for this element and its sheets only.
             LocalSessionsFontFamily provides look.fontFamily,
         ) {
-            content()
+            // The business's heading webfont on its headings, as Blueprint draws them — unless the
+            // host set a type family of its own (its app font, or a custom theme's), which keeps
+            // every role, headings included.
+            if (look.fontFamily == null) BrandHeadingFonts(look.brand, content) else content()
         }
     }
 }

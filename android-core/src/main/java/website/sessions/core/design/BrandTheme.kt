@@ -30,6 +30,9 @@ class BrandTheme(
 
     fun value(name: String): String? = map[name]
 
+    /** Every token, by name. */
+    val tokenValues: Map<String, String> get() = map
+
     /** This theme with some tokens replaced, keeping its scheme and the rest. */
     fun overriding(overrides: Map<String, String>): BrandTheme =
         BrandTheme(colorScheme, (map + overrides).map { (name, value) -> BrandToken(name, value) })

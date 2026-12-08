@@ -21,6 +21,7 @@ import website.sessions.core.vocabulary.LocalVocabulary
 import website.sessions.core.vocabulary.vocabularyText
 import androidx.compose.runtime.saveable.rememberSaveable
 import website.sessions.core.design.SessionsModalBottomSheet
+import website.sessions.core.design.SummaryToggleRow
 import website.sessions.core.design.SummaryTrayScaffold
 import website.sessions.core.design.priceLineText
 import website.sessions.buyer.data.shopPrice
@@ -495,53 +496,29 @@ fun ProductDetailSheet(
                                 // A membership's checkout subscribes, as the web's does: "Subscribe | $168.37/month".
                                 val payVerb = stringResource(if (subscribes) R.string.product_subscribe else R.string.product_card_checkout_pay)
                                 val summaryLabel = stringResource(R.string.product_card_checkout_order_summary)
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                                    Row(
-                                        Modifier
-                                            .weight(1f)
-                                            .heightIn(min = 48.dp)
-                                            .clickable(onClickLabel = summaryLabel) { showsSummary = !showsSummary }
-                                            .semantics { contentDescription = "$summaryLabel, ${product.name}" },
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-                                    ) {
-                                        Text(
-                                            product.name,
-                                            style = SessionsType.rowTitleStrong,
-                                            color = brand.surfacePrimaryText,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f, fill = false),
-                                        )
-                                        val turn by animateFloatAsState(if (showsSummary) 180f else 0f, label = "chevron")
-                                        Icon(
-                                            Icons.Filled.KeyboardArrowUp,
-                                            contentDescription = null,
-                                            tint = brand.surfacePrimaryText,
-                                            modifier = Modifier.graphicsLayer { rotationZ = turn },
-                                        )
-                                    }
-                                    SessionsButton(
-                                        // A membership: "Subscribe · $168.37/month", as the web's checkout says it.
-                                        text = if (subscribes && amount != null) stringResource(R.string.product_subscribe_amount, amount) else payVerb,
-                                        trailing = amount.takeUnless { subscribes },
-                                        // The risen tray ends on the amount due, so Pay steps its own amount out
-                                        // while the tray is up, holding its width.
-                                        trailingVisible = !showsSummary,
-                                        contentDescription = listOfNotNull(
-                                            payVerb,
-                                            amount?.let {
-                                                val spoken = Money.format(due ?: product.effectivePriceSubunits, currency)
-                                                listOfNotNull(if (subscribes) spokenPrice(spoken, product) else spoken, taxNote.takeIf { due == null }).joinToString(" ")
-                                            },
-                                        ).joinToString(", "),
-                                        onClick = { pay() },
-                                        fullWidth = false,
-                                        enabled = !working &&
-                                            (needsSignIn || (blocks.readyToBuy(needsConsent, consent) && (!isGift || giftComplete) && (!asGuest || guest?.isComplete == true))),
-                                        loading = working,
-                                    )
-                                }
+                                // The session checkout's bar: the total on one line, its chevron before the
+                                // amount, raising the itemized order; Pay full width under it.
+                                SummaryToggleRow(
+                                    label = stringResource(R.string.session_booking_total),
+                                    value = amount ?: stringResource(R.string.common_free),
+                                    open = showsSummary,
+                                    onToggle = { showsSummary = !showsSummary },
+                                    onClickLabel = summaryLabel,
+                                )
+                                SessionsButton(
+                                    text = payVerb,
+                                    contentDescription = listOfNotNull(
+                                        payVerb,
+                                        amount?.let {
+                                            val spoken = Money.format(due ?: product.effectivePriceSubunits, currency)
+                                            listOfNotNull(if (subscribes) spokenPrice(spoken, product) else spoken, taxNote.takeIf { due == null }).joinToString(" ")
+                                        },
+                                    ).joinToString(", "),
+                                    onClick = { pay() },
+                                    enabled = !working &&
+                                        (needsSignIn || (blocks.readyToBuy(needsConsent, consent) && (!isGift || giftComplete) && (!asGuest || guest?.isComplete == true))),
+                                    loading = working,
+                                )
                                 // Why Pay is off, said once and politely as it changes.
                                 AnimatedVisibility(
                                     visible = !needsSignIn && !blocks.readyToBuy(needsConsent, consent),

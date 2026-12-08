@@ -54,6 +54,20 @@
     <string name="milestone_next_at">Prochain palier : %1$d</string>
     <string name="milestone_book_next">Voir l’horaire</string>
     <string name="milestone_reached">atteint</string>
+    <!-- Their own goal, set from the milestone sheet. -->
+    <string name="home_account_goal_set">Définir un objectif</string>
+    <string name="home_account_goal_update">Mettre à jour l’objectif</string>
+    <string name="home_account_goal_remove">Retirer l’objectif</string>
+    <string name="home_account_goal_remove_body">Votre objectif disparaît de cette page. Vous pouvez en fixer un nouveau à tout moment.</string>
+    <string name="home_account_goal_label">Objectif</string>
+    <string name="home_account_goal_save">Enregistrer</string>
+    <string name="home_account_goal_period">Période de l’objectif</string>
+    <string name="home_account_goal_weekly">Par semaine</string>
+    <string name="home_account_goal_monthly">Par mois</string>
+    <string name="home_account_goal_this_week">cette semaine</string>
+    <string name="home_account_goal_this_month">ce mois-ci</string>
+    <string name="home_account_goal_fewer">Un de moins</string>
+    <string name="home_account_goal_more">Un de plus</string>
     <string name="home_account_next_eyebrow">À venir</string>
     <string name="home_account_book">Réserver</string>
     <string name="home_account_fraction">%1$d/%2$d</string>

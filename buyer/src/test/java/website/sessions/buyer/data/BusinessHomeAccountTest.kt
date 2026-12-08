@@ -213,6 +213,59 @@ class BusinessHomeAccountTest {
         assertFalse(milestone.complete)
     }
 
+    /** A lapsed regular holds nothing and has nothing booked: their latest past place carries the count. */
+    @Test fun lifetimeCountReadsTheirPastPlacesToo() {
+        val account = decode(
+            """
+            {"business": $studio, "me": {"upcoming": {"nodes": []}, "entitlements": [],
+             "recent": {"nodes": [{"id": "b9", "status": "confirmed", "participant": {"attendedSessionCount": 6},
+               "session": {"id": "s9", "startAt": "2026-11-20T11:30:00Z"}}]}}}
+            """,
+        )
+        val milestone = account.milestone!!
+        assertEquals(HomeAccountMilestone.Source.Lifetime, milestone.source)
+        assertEquals(6, milestone.done)
+        assertEquals(10, milestone.target)
+        assertEquals(milestone, account.lifetime)
+    }
+
+    /** A goal counts this Monday-start week's (or month's) confirmed places, past and upcoming, in the business's zone. */
+    @Test fun aGoalCountsItsPeriodAndTakesTheCorner() {
+        val account = decode(
+            """
+            {"business": $studio, "me": {"user": {"id": "u1"},
+             "upcoming": {"nodes": [
+               {"id": "b1", "status": "confirmed", "activity": {"name": "Ride"}, "session": {"id": "s1", "startAt": "2026-11-28T15:00:00Z"}},
+               {"id": "b2", "status": "waitlisted", "activity": {"name": "Ride"}, "session": {"id": "s2", "startAt": "2026-11-29T15:00:00Z"}},
+               {"id": "b3", "status": "confirmed", "activity": {"name": "Ride"}, "session": {"id": "s3", "startAt": "2026-12-01T15:00:00Z"}}]},
+             "recent": {"nodes": [
+               {"id": "b4", "status": "confirmed", "session": {"id": "s4", "startAt": "2026-11-24T15:00:00Z"}},
+               {"id": "b5", "status": "cancelled", "session": {"id": "s5", "startAt": "2026-11-25T15:00:00Z"}},
+               {"id": "b6", "status": "confirmed", "session": {"id": "s6", "startAt": "2026-11-21T15:00:00Z"}}]},
+             "entitlements": []}}
+            """,
+        )
+        assertEquals(Id("u1"), account.userId)
+        val zone = java.time.ZoneId.of("America/Toronto")
+        // Week of Mon Nov 23 – Sun Nov 29: b4 and b1 (b2 waitlisted, b5 cancelled, b6 the week before).
+        val weekly = account.milestone(AttendanceGoal(3, GoalCadence.Week), zone, now)!!
+        assertEquals(HomeAccountMilestone.Source.Goal(GoalCadence.Week), weekly.source)
+        assertEquals(2, weekly.done)
+        assertEquals(3, weekly.target)
+        // November: b6, b4 and b1; b3 is December.
+        assertEquals(3, account.milestone(AttendanceGoal(8, GoalCadence.Month), zone, now)!!.done)
+        // No goal: the lifetime milestone stays.
+        assertEquals(HomeAccountMilestone.Source.Lifetime, account.milestone(null, zone, now)!!.source)
+    }
+
+    @Test fun aGoalRoundTripsThroughItsStoredForm() {
+        assertEquals("3:week", AttendanceGoalStore.encode(AttendanceGoal(3, GoalCadence.Week)))
+        assertEquals(AttendanceGoal(8, GoalCadence.Month), AttendanceGoalStore.decode("8:month"))
+        assertEquals(AttendanceGoal.MAX_COUNT, AttendanceGoalStore.decode("99:week")!!.count)
+        assertNull(AttendanceGoalStore.decode("0:week"))
+        assertNull(AttendanceGoalStore.decode(null))
+    }
+
     @Test fun aMetTargetStopsAtItWithTheExtraBeside() {
         val met = HomeAccountMilestone(HomeAccountMilestone.Source.Lifetime, done = 11, target = 3)
         assertTrue(met.complete)

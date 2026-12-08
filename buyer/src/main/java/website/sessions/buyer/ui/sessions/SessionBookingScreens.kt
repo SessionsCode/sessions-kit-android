@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.runtime.saveable.rememberSaveable
 import website.sessions.core.design.SessionsModalBottomSheet
+import website.sessions.core.design.SummaryToggleRow
 import website.sessions.core.design.SummaryTrayScaffold
 import website.sessions.buyer.ui.LocalBusiness
 import androidx.compose.runtime.SideEffect
@@ -158,6 +159,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -2622,7 +2624,6 @@ private fun BookingContinueBar(
     val container = Deps.current
     val brand = LocalBrandTheme.current
     val detail = s.detail
-    val turn by animateFloatAsState(if (summaryOpen) 180f else 0f, label = "chevron")
     AnimatedVisibility(
         visible = detail.registrationOpen && (!detail.soldOut || detail.waitlistEnabled) && detail.attendeeOptions.isNotEmpty(),
         enter = sessionsEnter(),
@@ -2642,41 +2643,24 @@ private fun BookingContinueBar(
                 val credit = creditTotal(s)
                 // Nothing picked: nothing to itemize, so no tray to raise (and no chevron).
                 val opens = s.opensOrderSummary
-                Row(
-                    Modifier
-                        .clip(brand.radii.roundShape)
-                        .clickable(enabled = opens, onClickLabel = stringResource(R.string.session_booking_order_summary)) { onSummary() }
-                        .heightIn(min = 48.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        when {
-                            // "2 spots" on a class, whether money or a pass pays: the label never changes as the buyer picks.
-                            detail.ticketTypes.isEmpty() -> pluralStringResource(R.plurals.place_hold_spots, s.places, s.places)
-                            // A show's basket names its bands: "2× Adult, 1× Senior".
-                            detail.saysTickets -> ticketBandSummary(s) ?: ticketsLabel(0)
-                            // "2 spots" on a class.
-                            else -> pluralStringResource(R.plurals.place_hold_spots, s.tickets.partySize, s.tickets.partySize)
-                        },
-                        style = SessionsType.rowSubtitle,
-                        color = brand.surfacePrimaryTextSubdued,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Spacer(Modifier.width(Spacing.sm))
+                // The chevron sits before the amount, so the amount stays flush with the bar's edge.
+                SummaryToggleRow(
+                    label = when {
+                        // "2 spots" on a class, whether money or a pass pays: the label never changes as the buyer picks.
+                        detail.ticketTypes.isEmpty() -> pluralStringResource(R.plurals.place_hold_spots, s.places, s.places)
+                        // A show's basket names its bands: "2× Adult, 1× Senior".
+                        detail.saysTickets -> ticketBandSummary(s) ?: ticketsLabel(0)
+                        // "2 spots" on a class.
+                        else -> pluralStringResource(R.plurals.place_hold_spots, s.tickets.partySize, s.tickets.partySize)
+                    },
                     // What is due, as the summary would total it: Free on a covering pass. Nothing picked isn't "Free".
-                    Text(
-                        // Places a pass pays for are credits, never a dollar figure.
-                        credit ?: if (detail.ticketTypes.isEmpty()) money(s.barAmount) else Money.format(s.barAmount, businessCurrency()),
-                        style = SessionsType.rowTitleStrong,
-                        color = brand.surfacePrimaryText,
-                    )
-                    if (opens) {
-                        Spacer(Modifier.width(Spacing.xs))
-                        Icon(Icons.Filled.KeyboardArrowUp, contentDescription = null, tint = brand.surfacePrimaryTextSubdued, modifier = Modifier.size(20.dp).rotate(turn))
-                    }
-                }
+                    // Places a pass pays for are credits, never a dollar figure.
+                    value = credit ?: if (detail.ticketTypes.isEmpty()) money(s.barAmount) else Money.format(s.barAmount, businessCurrency()),
+                    open = summaryOpen,
+                    onToggle = onSummary,
+                    enabled = opens,
+                    onClickLabel = stringResource(R.string.session_booking_order_summary),
+                )
             }
             // Signed out, Continue signs the viewer in first, reloads
             // the session as them (their own place, attendee
@@ -4258,11 +4242,141 @@ private fun SessionCheckoutContent(
         return
     }
 
-    Column(Modifier.fillMaxWidth().animateContentSize()) {
+    // The bar's total raises the itemized order out of it as a tray, as iPhone's checkout does; the
+    // itemization lives there, never drawn a second time in the body.
+    var summaryOpen by remember { mutableStateOf(false) }
+    BookingSummaryTray(
+        s,
+        formatters,
+        open = summaryOpen,
+        onOpenChange = { summaryOpen = it },
+        enabled = !s.joinsWaitlist && !s.submitting && !landing,
+        fillBody = false,
+        modifier = Modifier.fillMaxWidth().animateContentSize(),
+        bar = {
+        val ending = hold.ending
+        val lost = s.holdLost(hold)
+        val lostAction = s.lostHoldAction(hold)
+        val countdown = hold.countdown
+        // The booking being made, through the sheets' exit: it stays the button that was pressed.
+        val paying = s.submitting || landing
+        BookingBar(
+            verticalSpacing = Spacing.md,
+            // No hairline while the order summary stands on the bar: the two are one surface.
+            hairline = !summaryOpen,
+            edge = {
+                // Pay is the last step: of two in its own sheet, of one on "Your booking". While the
+                // booking is made, its segment runs. Until then a hold's drain owns this edge.
+                if (countdown != null && !paying) {
+                    PlaceHoldDrain(countdown, Modifier.align(Alignment.TopStart))
+                } else if (lostAction == null) {
+                    BookingStepMeter(steps = if (summary) 2 else 1, current = if (summary) 1 else 0, busy = paying, Modifier.align(Alignment.TopStart))
+                }
+            },
+        ) {
+            // What it comes to — tax, the add-ons and the Total — pinned over Pay as iPhone's pay bar
+            // pins it, then the hold as its last line; emptied, not removed, once it is lost, so the
+            // sheet changes height once — as the banner opens above Pay — not twice.
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                if (s.joinsWaitlist) {
+                    Text(stringResource(R.string.session_booking_no_charge), style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued)
+                } else {
+                    // How many places and what they come to — in credits when a pass covers them —
+                    // raising the itemized order. The chevron sits before the amount, so the amount
+                    // stays flush with the hold's time under it.
+                    val credit = creditTotal(s)
+                    SummaryToggleRow(
+                        label = if (credit != null) heldPlacesLabel(s.detail, maxOf(1, s.places)) else stringResource(R.string.session_booking_total),
+                        value = credit ?: money(s.amountDue),
+                        open = summaryOpen,
+                        onToggle = { summaryOpen = !summaryOpen },
+                        enabled = !paying,
+                        onClickLabel = stringResource(R.string.session_booking_order_summary),
+                    )
+                }
+                if (countdown != null || lost) PlaceHoldSummaryLine(s, countdown, lost, formatters)
+            }
+
+            // A lost hold opens here, above the button it turned: what happened, then the way on,
+            // where the buyer's thumb already is.
+            val endingText = ending?.takeIf { it != PlaceHoldEnding.Renewed }?.let { e ->
+                listOfNotNull(endingHeading(s, hold, e), endingDetail(e, s.joinsWaitlist)).joinToString(". ")
+            }
+            AnimatedVisibility(
+                visible = lost && ending != null,
+                // One beat: the row opens and the banner fades in with it, while Pay turns and the
+                // summary line crossfades.
+                enter = expandVertically(tween(320)) + fadeIn(tween(320)),
+            ) {
+                ending?.let { PlaceHoldBanner(endingHeading(s, hold, it), endingDetail(it, s.joinsWaitlist), critical = true) }
+            }
+
+            // The door age rule, in its own row directly above Pay: a minimum age only, and not once
+            // the hold is lost and Pay has turned into the way back.
+            val ageRule = s.ageRuleToConfirm
+            AnimatedVisibility(visible = ageRule != null && lostAction == null, enter = sessionsEnter(), exit = sessionsExit()) {
+                ageRule?.let {
+                    AgeRuleConfirmRow(
+                        age = it,
+                        tickets = maxOf(1, s.places),
+                        checked = s.ageRuleAccepted,
+                        invalid = s.ageRuleInvalid,
+                        nudge = s.ageRuleNudge,
+                        onCheckedChange = vm::setAgeRuleAccepted,
+                    )
+                }
+            }
+
+            InlineError(s.error?.resolve())
+
+            // Pay, and what it turns into when the hold is lost — the same button, so TalkBack's
+            // place stays on it. Close and Change your order step back and settle to a secondary
+            // button; Join waitlist (a sold-out session that takes one) stays primary.
+            val payFocus = remember { FocusRequester() }
+            // Only a lost hold pulls focus here: any other ending leaves the buyer where they are.
+            LaunchedEffect(lost) {
+                if (lost) runCatching { payFocus.requestFocus() }
+            }
+            SessionsButton(
+                stringResource(
+                    when {
+                        lostAction == LostHoldAction.ChangeOrder -> R.string.place_hold_go_back
+                        lostAction == LostHoldAction.Close -> R.string.common_close
+                        s.joinsWaitlist -> R.string.session_booking_join_waitlist
+                        s.detail.saysTicketsForPlaces -> R.string.session_booking_buy_tickets
+                        else -> R.string.session_booking_book
+                    },
+                ),
+                onClick = {
+                    when (lostAction) {
+                        LostHoldAction.ChangeOrder -> {
+                            vm.changeOrder()
+                            onDismiss()
+                        }
+                        LostHoldAction.Close -> onDismiss()
+                        null -> vm.submit { clientSecret, stripeAccountId, passKey ->
+                            // The production's own key — or, buying a pass, the pass's: a direct
+                            // charge in the business's Stripe mode.
+                            val key = passKey ?: s.detail.stripePublishableKey
+                            if (key.isNullOrBlank()) CheckoutOutcome.Failed(paymentsUnavailable)
+                            else checkout.awaitPayment(clientSecret, key, chrome?.name ?: s.detail.businessName, stripeAccountId, testCard)
+                        }
+                    }
+                },
+                modifier = Modifier
+                    .focusRequester(payFocus)
+                    // Why the button now says what it does, read after its label.
+                    .semantics { endingText?.let { stateDescription = it } },
+                variant = if (lostAction == null) ButtonVariant.Primary else ButtonVariant.Secondary,
+                enabled = lostAction != null || s.canSubmit,
+                loading = paying,
+            )
+        }
+        },
+    ) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .weight(1f, fill = false)
                 .verticalScroll(rememberScrollState())
                 .padding(scrollPadding),
             verticalArrangement = Arrangement.spacedBy(Spacing.lg),
@@ -4273,14 +4387,15 @@ private fun SessionCheckoutContent(
                 // One header row: Cancel leading, as iPhone's toolbar Cancel and a Material top
                 // bar's navigation action, then the heading. Cancel goes back to the picker while
                 // the order is still being chosen; it stays put while Pay runs.
-                Row(verticalAlignment = Alignment.Top) {
+                Row {
                     if (onCancel != null) {
                         TextButton(
                             onClick = onCancel,
                             enabled = !s.submitting,
                             contentPadding = PaddingValues(horizontal = 0.dp),
-                            // Lifted so its words sit on the heading's line; the 48dp target stays.
-                            modifier = Modifier.heightIn(min = 48.dp).offset(y = (-8).dp),
+                            // On the heading's first baseline, so its words sit on the heading's
+                            // line whatever their sizes; the 48dp target stays.
+                            modifier = Modifier.heightIn(min = 48.dp).alignBy(FirstBaseline),
                         ) {
                             Text(stringResource(R.string.common_cancel), style = SessionsType.rowTitle, color = brand.accentText)
                         }
@@ -4293,7 +4408,7 @@ private fun SessionCheckoutContent(
                         stringResource(R.string.session_booking_checkout_heading),
                         s.detail.takeIf { ticketed },
                         formatters,
-                        Modifier.weight(1f),
+                        Modifier.weight(1f).alignBy(FirstBaseline),
                         line = s.detail.title.takeIf { ticketed },
                     )
                 }
@@ -4351,25 +4466,25 @@ private fun SessionCheckoutContent(
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                             // The web's payment option list: a radio, the method as a card, its name over
-                            // its balance; the card's row holds its form once chosen.
+                            // its balance; the card's row holds its form once chosen. What the buyer
+                            // already holds leads, in the server's order, and the card follows, as on
+                            // the web and iPhone.
                             PayWithList(
-                                listOf(
+                                s.creditOptions.map { option ->
+                                    PayOption(
+                                        label = option.name,
+                                        selected = s.creditId == option.id && s.buyingPass == null,
+                                        secondary = option.label(s.places).removePrefix(option.name).removePrefix(" · ").takeIf { it.isNotEmpty() },
+                                        passOf = s.detail.businessName,
+                                        passIconUrl = s.detail.businessIconUrl?.let { absoluteAssetUrl(Deps.current.origin, it) },
+                                        passMembership = option.kind == BookingCreditOption.Kind.Membership,
+                                    ) { vm.selectCredit(option.id) }
+                                } +
                                     PayOption(
                                         stringResource(R.string.checkout_payment_card),
                                         s.paysByCard,
                                         details = { CardPaymentDetails(testMode, testCard, { testCard = it }, enabled = !s.submitting) },
                                     ) { vm.selectCredit(null) },
-                                ) +
-                                    s.creditOptions.map { option ->
-                                        PayOption(
-                                            label = option.name,
-                                            selected = s.creditId == option.id && s.buyingPass == null,
-                                            secondary = option.label(s.places).removePrefix(option.name).removePrefix(" · ").takeIf { it.isNotEmpty() },
-                                            passOf = s.detail.businessName,
-                                            passIconUrl = s.detail.businessIconUrl?.let { absoluteAssetUrl(Deps.current.origin, it) },
-                                            passMembership = option.kind == BookingCreditOption.Kind.Membership,
-                                        ) { vm.selectCredit(option.id) }
-                                    },
                             )
                             if (s.buyablePasses.isNotEmpty()) {
                                 BuyPassChoices(s.buyablePasses, selectedId = s.buyingPass?.id, onSelect = vm::selectBuyPass)
@@ -4492,113 +4607,8 @@ private fun SessionCheckoutContent(
 
             }
 
-            // What it all comes to — the class, a pass being bought, tax — for every way to pay alike;
-            // the Total over Pay is its last line.
-            if (summary) PaymentSummary(s, formatters, showsTotal = false)
         }
 
-        val ending = hold.ending
-        val lost = s.holdLost(hold)
-        val lostAction = s.lostHoldAction(hold)
-        val countdown = hold.countdown
-        // The booking being made, through the sheets' exit: it stays the button that was pressed.
-        val paying = s.submitting || landing
-        BookingBar(
-            verticalSpacing = Spacing.md,
-            edge = {
-                // Pay is the last step: of two in its own sheet, of one on "Your booking". While the
-                // booking is made, its segment runs. Until then a hold's drain owns this edge.
-                if (countdown != null && !paying) {
-                    PlaceHoldDrain(countdown, Modifier.align(Alignment.TopStart))
-                } else if (lostAction == null) {
-                    BookingStepMeter(steps = if (summary) 2 else 1, current = if (summary) 1 else 0, busy = paying, Modifier.align(Alignment.TopStart))
-                }
-            },
-        ) {
-            // What it comes to — tax, the add-ons and the Total — pinned over Pay as iPhone's pay bar
-            // pins it, then the hold as its last line; emptied, not removed, once it is lost, so the
-            // sheet changes height once — as the banner opens above Pay — not twice.
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                // With the summary in the sheet above, the Total alone: that summary's last line.
-                PaymentSummary(s, formatters, lineItems = false, adjustments = !summary, spacing = Spacing.xs)
-                if (countdown != null || lost) PlaceHoldSummaryLine(s, countdown, lost, formatters)
-            }
-
-            // A lost hold opens here, above the button it turned: what happened, then the way on,
-            // where the buyer's thumb already is.
-            val endingText = ending?.takeIf { it != PlaceHoldEnding.Renewed }?.let { e ->
-                listOfNotNull(endingHeading(s, hold, e), endingDetail(e, s.joinsWaitlist)).joinToString(". ")
-            }
-            AnimatedVisibility(
-                visible = lost && ending != null,
-                // One beat: the row opens and the banner fades in with it, while Pay turns and the
-                // summary line crossfades.
-                enter = expandVertically(tween(320)) + fadeIn(tween(320)),
-            ) {
-                ending?.let { PlaceHoldBanner(endingHeading(s, hold, it), endingDetail(it, s.joinsWaitlist), critical = true) }
-            }
-
-            // The door age rule, in its own row directly above Pay: a minimum age only, and not once
-            // the hold is lost and Pay has turned into the way back.
-            val ageRule = s.ageRuleToConfirm
-            AnimatedVisibility(visible = ageRule != null && lostAction == null, enter = sessionsEnter(), exit = sessionsExit()) {
-                ageRule?.let {
-                    AgeRuleConfirmRow(
-                        age = it,
-                        tickets = maxOf(1, s.places),
-                        checked = s.ageRuleAccepted,
-                        invalid = s.ageRuleInvalid,
-                        nudge = s.ageRuleNudge,
-                        onCheckedChange = vm::setAgeRuleAccepted,
-                    )
-                }
-            }
-
-            InlineError(s.error?.resolve())
-
-            // Pay, and what it turns into when the hold is lost — the same button, so TalkBack's
-            // place stays on it. Close and Change your order step back and settle to a secondary
-            // button; Join waitlist (a sold-out session that takes one) stays primary.
-            val payFocus = remember { FocusRequester() }
-            // Only a lost hold pulls focus here: any other ending leaves the buyer where they are.
-            LaunchedEffect(lost) {
-                if (lost) runCatching { payFocus.requestFocus() }
-            }
-            SessionsButton(
-                stringResource(
-                    when {
-                        lostAction == LostHoldAction.ChangeOrder -> R.string.place_hold_go_back
-                        lostAction == LostHoldAction.Close -> R.string.common_close
-                        s.joinsWaitlist -> R.string.session_booking_join_waitlist
-                        s.detail.saysTicketsForPlaces -> R.string.session_booking_buy_tickets
-                        else -> R.string.session_booking_book
-                    },
-                ),
-                onClick = {
-                    when (lostAction) {
-                        LostHoldAction.ChangeOrder -> {
-                            vm.changeOrder()
-                            onDismiss()
-                        }
-                        LostHoldAction.Close -> onDismiss()
-                        null -> vm.submit { clientSecret, stripeAccountId, passKey ->
-                            // The production's own key — or, buying a pass, the pass's: a direct
-                            // charge in the business's Stripe mode.
-                            val key = passKey ?: s.detail.stripePublishableKey
-                            if (key.isNullOrBlank()) CheckoutOutcome.Failed(paymentsUnavailable)
-                            else checkout.awaitPayment(clientSecret, key, chrome?.name ?: s.detail.businessName, stripeAccountId, testCard)
-                        }
-                    }
-                },
-                modifier = Modifier
-                    .focusRequester(payFocus)
-                    // Why the button now says what it does, read after its label.
-                    .semantics { endingText?.let { stateDescription = it } },
-                variant = if (lostAction == null) ButtonVariant.Primary else ButtonVariant.Secondary,
-                enabled = lostAction != null || s.canSubmit,
-                loading = paying,
-            )
-        }
     }
 }
 
@@ -4695,7 +4705,7 @@ private fun endingDetail(ending: PlaceHoldEnding, waitlistOpen: Boolean = false)
 }
 
 /**
- * The hold, as the last line of the order summary: "2 tickets held for you · 9 min left" beside a
+ * The hold, as one quiet last line of the order summary: "2 tickets held for you … 9 min left" beside a
  * pie that drains across it, in caution for the last minute. TalkBack reads the fixed time it is held
  * until, with what for, instead of the ticking text. Once the hold is lost the line stays,
  * crossfading to say so.
@@ -4744,12 +4754,22 @@ private fun PlaceHoldHeldLine(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         PlaceHoldRing(countdown, tone)
-        Text(stringResource(R.string.place_hold_held_for_you, places), style = SessionsType.rowSubtitle, color = tone, modifier = Modifier.weight(1f))
+        // One quiet line: what is held on the leading side, the time left at the trailing edge,
+        // flush with the amount above it (whose chevron sits before it for that reason).
+        Text(
+            stringResource(R.string.place_hold_held_for_you, places),
+            style = SessionsType.rowSubtitle,
+            color = tone,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
         Text(
             stringResource(R.string.place_hold_time_left, holdTimeLeft(countdown.remainingMillis, short = true)),
-            style = SessionsType.rowSubtitle.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
-            color = if (countdown.urgent) brand.warning else brand.surfacePrimaryText,
+            style = SessionsType.rowSubtitle.copy(fontFeatureSettings = "tnum"),
+            color = tone,
             maxLines = 1,
+            softWrap = false,
         )
     }
 }

@@ -46,6 +46,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
@@ -223,6 +224,72 @@ fun SummaryTrayScaffold(
             content = content,
         )
         bar()
+    }
+}
+
+/**
+ * The summary line of a checkout's bar, over its full-width Pay: what the order comes to ("Total",
+ * "2 spots") at the leading edge and the amount ("$59.00", "1 credit") at the trailing edge, with
+ * the chevron *before* it so the amount stays flush with the bar's edge — and with the hold's line
+ * under it. A tap raises the order summary ([SummaryTrayScaffold]'s bar form). The session
+ * checkout and the product checkout both use it; iPhone's `SessionsSummaryToggle`.
+ */
+@Composable
+fun SummaryToggleRow(
+    label: String,
+    value: String,
+    open: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+    /** False when there is nothing to itemize: no chevron, no press. */
+    enabled: Boolean = true,
+    /** What a tap does, for TalkBack ("Double-tap to show the order summary"). */
+    onClickLabel: String? = null,
+) {
+    val brand = LocalBrandTheme.current
+    val reduceMotion = rememberReduceMotion()
+    val turn by animateFloatAsState(
+        if (open) 180f else 0f,
+        if (reduceMotion) tween(0) else if (open) trayRise() else trayFall(),
+        label = "chevron",
+    )
+    val expanded = stringResource(R.string.summary_tray_expanded)
+    val collapsed = stringResource(R.string.summary_tray_collapsed)
+    val hide = stringResource(R.string.summary_tray_hide)
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clip(brand.radii.roundShape)
+            .clickable(enabled = enabled, onClickLabel = if (open) hide else onClickLabel, role = Role.Button, onClick = onToggle)
+            .semantics(mergeDescendants = true) {
+                if (enabled) {
+                    stateDescription = if (open) expanded else collapsed
+                    if (open) collapse { onToggle(); true } else expand { onToggle(); true }
+                }
+            }
+            .heightIn(min = 48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            label,
+            style = SessionsType.rowTitle,
+            color = brand.surfacePrimaryText,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(Modifier.width(Spacing.sm))
+        if (enabled) {
+            Icon(
+                Icons.Filled.KeyboardArrowUp,
+                contentDescription = null,
+                tint = brand.surfacePrimaryTextSubdued,
+                modifier = Modifier.size(20.dp).rotate(turn),
+            )
+            Spacer(Modifier.width(Spacing.xs))
+        }
+        // The amount never breaks or truncates; a long label wraps beside it instead.
+        Text(value, style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText, maxLines = 1, softWrap = false)
     }
 }
 

@@ -54,6 +54,20 @@
     <string name="milestone_next_at">Próximo hito: %1$d</string>
     <string name="milestone_book_next">Ver el horario</string>
     <string name="milestone_reached">alcanzado</string>
+    <!-- Their own goal, set from the milestone sheet. -->
+    <string name="home_account_goal_set">Definir una meta</string>
+    <string name="home_account_goal_update">Actualizar la meta</string>
+    <string name="home_account_goal_remove">Quitar la meta</string>
+    <string name="home_account_goal_remove_body">Tu meta desaparece de esta página. Puedes fijar una nueva cuando quieras.</string>
+    <string name="home_account_goal_label">Meta</string>
+    <string name="home_account_goal_save">Guardar</string>
+    <string name="home_account_goal_period">Período de la meta</string>
+    <string name="home_account_goal_weekly">Semanal</string>
+    <string name="home_account_goal_monthly">Mensual</string>
+    <string name="home_account_goal_this_week">esta semana</string>
+    <string name="home_account_goal_this_month">este mes</string>
+    <string name="home_account_goal_fewer">Uno menos</string>
+    <string name="home_account_goal_more">Uno más</string>
     <string name="home_account_next_eyebrow">Próximo</string>
     <string name="home_account_book">Reservar</string>
     <string name="home_account_fraction">%1$d/%2$d</string>

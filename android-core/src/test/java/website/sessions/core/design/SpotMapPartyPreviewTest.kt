@@ -90,4 +90,34 @@ class SpotMapPartyPreviewTest {
     @Test fun theSamePlaceTwiceIsOnePlace() {
         assertEquals("Spot 4", PartyPlaces.label(listOf("4", "4"), seat = false, words))
     }
+
+    // The close-up, as the web's `partyCloseUp` tests it: a studio two rows of eight deep, in a
+    // card three times wider than tall.
+    private val room = MapFrame(0f, 0f, 16f, 6f)
+
+    @Test fun aCloseUpFramesThePartyInTheBoxsShape() {
+        val party = MapFrame(7.5f, 3.5f, 1f, 1f)
+        val view = SpotMapPartyLayout.closeUp(room, party, 1f, 300f, 100f)
+        assertEquals(3f, view.width / view.height, 0.001f)
+        assertTrue(view.width < room.width)
+        assertTrue(view.x < party.x - 1f && view.x + view.width > party.x + party.width + 1f)
+        assertTrue(view.y < party.y && view.y + view.height > party.y + party.height)
+    }
+
+    @Test fun aCloseUpSlidesAlongAWall() {
+        val view = SpotMapPartyLayout.closeUp(room, MapFrame(0f, 0f, 1f, 1f), 1f, 300f, 100f)
+        assertEquals(0f, view.x, 0.001f)
+        assertEquals(0f, view.y, 0.001f)
+    }
+
+    @Test fun aSmallRoomIsDrawnWhole() {
+        val small = MapFrame(0f, 0f, 5f, 2f)
+        assertEquals(small, SpotMapPartyLayout.closeUp(small, MapFrame(2f, 0.5f, 1f, 1f), 1f, 300f, 100f))
+        assertEquals(room, SpotMapPartyLayout.closeUp(room, null, 1f, 300f, 100f))
+    }
+
+    @Test fun pitchIsTheNearestNeighbour() {
+        val spots = listOf(spot("a", 0f, 0f), spot("b", 1f, 0f), spot("c", 5f, 0f))
+        assertEquals(1f, SpotMapPartyLayout.pitch(spots, setOf("c", "a")), 0.001f)
+    }
 }

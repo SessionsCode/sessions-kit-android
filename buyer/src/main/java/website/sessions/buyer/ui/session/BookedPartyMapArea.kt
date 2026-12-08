@@ -1,7 +1,20 @@
 package website.sessions.buyer.ui.session
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import website.sessions.core.design.SessionsModalBottomSheet
+import website.sessions.core.design.SessionsType
+import website.sessions.core.design.Spacing
+import website.sessions.core.design.brandSheetShape
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
@@ -136,12 +149,16 @@ internal fun BookedPartyMapArea(
     }
     val words = rememberPartyPlacesWords()
     val you = stringResource(R.string.session_booking_party_you)
+    var showsWholeMap by remember(sessionId) { mutableStateOf(false) }
     Box(Modifier.fillMaxWidth().animateContentSize()) {
         val loaded = map
         when {
             loaded != null -> {
                 val party = BookedParty.of(booking, managed, viewer, loaded, container.origin, you, saysSeats)
                 val places = PartyPlaces.label(party.labels, party.seat, words)
+                val description = listOfNotNull(places, party.occupants.values.joinToString(", ") { it.name }.ifEmpty { null }).joinToString(", ")
+                // A close-up of the party's corner of the room; a tap anywhere on it opens the
+                // whole room, as the web's booked card does.
                 BookedMapCard(
                     spots = loaded.spots,
                     stage = loaded.stage,
@@ -150,10 +167,64 @@ internal fun BookedPartyMapArea(
                     occupants = party.occupants,
                     people = party.people,
                     places = places,
-                    contentDescription = listOfNotNull(places, party.occupants.values.joinToString(", ") { it.name }.ifEmpty { null }).joinToString(", "),
+                    contentDescription = description,
+                    closeUp = true,
+                    onOpen = { showsWholeMap = true },
+                    openLabel = places?.let { stringResource(R.string.session_booked_map_open_places, it) }
+                        ?: stringResource(R.string.session_booked_map_open),
                 )
+                if (showsWholeMap) {
+                    WholeMapSheet(onDismiss = { showsWholeMap = false }, title = places ?: stringResource(R.string.session_booked_map_heading)) {
+                        BookedMapCard(
+                            spots = loaded.spots,
+                            stage = loaded.stage,
+                            markings = loaded.markings,
+                            highlight = party.highlight,
+                            occupants = party.occupants,
+                            people = party.people,
+                            places = places,
+                            contentDescription = description,
+                            height = WHOLE_MAP_HEIGHT,
+                        )
+                    }
+                }
             }
             !settled -> SkeletonView(Modifier.fillMaxWidth().height(BOOKED_MAP_CARD_HEIGHT), shape = LocalBrandTheme.current.radii.mdShape)
+        }
+    }
+}
+
+/** The whole map's height in its sheet: the room drawn large, as the picker drew it. */
+private val WHOLE_MAP_HEIGHT = 420.dp
+
+/**
+ * The whole room, read-only, with the party's spots lit: what the booked card's close-up opens.
+ * The same renderer the picker and the card draw with, framed round the whole room.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun WholeMapSheet(onDismiss: () -> Unit, title: String, map: @Composable () -> Unit) {
+    val brand = LocalBrandTheme.current
+    SessionsModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = brand.surfacePrimaryBackground,
+        shape = brandSheetShape(),
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.lg)
+                .padding(bottom = Spacing.xl),
+            verticalArrangement = Arrangement.spacedBy(Spacing.lg),
+        ) {
+            Text(
+                title,
+                style = SessionsType.sectionTitle,
+                color = brand.surfacePrimaryText,
+                modifier = Modifier.semantics { heading() },
+            )
+            map()
         }
     }
 }

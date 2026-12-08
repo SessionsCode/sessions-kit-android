@@ -53,6 +53,20 @@
     <string name="milestone_next_at">Next milestone: %1$d</string>
     <string name="milestone_book_next">See the schedule</string>
     <string name="milestone_reached">reached</string>
+    <!-- Their own goal, set from the milestone sheet. -->
+    <string name="home_account_goal_set">Set a goal</string>
+    <string name="home_account_goal_update">Update goal</string>
+    <string name="home_account_goal_remove">Remove goal</string>
+    <string name="home_account_goal_remove_body">Your goal comes off this page. You can set a new one any time.</string>
+    <string name="home_account_goal_label">Goal</string>
+    <string name="home_account_goal_save">Save</string>
+    <string name="home_account_goal_period">Goal period</string>
+    <string name="home_account_goal_weekly">Weekly</string>
+    <string name="home_account_goal_monthly">Monthly</string>
+    <string name="home_account_goal_this_week">this week</string>
+    <string name="home_account_goal_this_month">this month</string>
+    <string name="home_account_goal_fewer">One fewer</string>
+    <string name="home_account_goal_more">One more</string>
     <string name="home_account_next_eyebrow">Next</string>
     <string name="home_account_book">Book</string>
     <string name="home_account_fraction">%1$d/%2$d</string>

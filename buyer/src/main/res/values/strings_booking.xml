@@ -165,6 +165,9 @@
     <!-- Who’s coming: the buyer’s own place and every guest they bring. -->
     <string name="session_booking_party_heading">Who’s coming</string>
     <string name="session_booking_party_you">You</string>
+    <string name="session_booked_map_open">Show the whole map</string>
+    <string name="session_booked_map_open_places">%1$s: show the whole map</string>
+    <string name="session_booked_map_heading">Spot map</string>
     <string name="session_booking_party_guest">Guest %1$d</string>
     <string name="session_booking_party_add">Bring a guest</string>
     <string name="session_booking_party_remove">Remove %1$s</string>

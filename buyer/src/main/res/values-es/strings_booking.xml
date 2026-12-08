@@ -88,6 +88,9 @@
     <string name="session_booking_legend_selected">Seleccionado</string>
     <string name="session_booking_legend_taken">Ocupado</string>
     <string name="session_booking_legend_withheld">No está a la venta</string>
+    <string name="session_booking_legend_accessible">Accesible</string>
+    <string name="session_booking_legend_wheelchair">Espacio para silla de ruedas</string>
+    <string name="session_booking_legend_companion">Asiento de acompañante</string>
 
     <!-- Checkout -->
     <string name="session_booking_join_waitlist">Unirse a la lista de espera</string>

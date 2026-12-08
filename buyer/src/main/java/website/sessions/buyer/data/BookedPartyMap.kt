@@ -65,6 +65,7 @@ internal fun Seat.toMapSpot(fallbackCell: Float): SpotMapSpot = SpotMapSpot(
     cellDepth = cellDepth?.toFloat() ?: fallbackCell,
     wheelchair = wheelchair,
     accessible = accessible,
+    companion = kind == "companion",
     state = when (state) {
         Seat.State.Available -> SpotMapSpot.State.Available
         Seat.State.Selected -> SpotMapSpot.State.Selected

@@ -86,6 +86,9 @@
     <string name="session_booking_legend_selected">Selected</string>
     <string name="session_booking_legend_taken">Taken</string>
     <string name="session_booking_legend_withheld">Not for sale</string>
+    <string name="session_booking_legend_accessible">Accessible</string>
+    <string name="session_booking_legend_wheelchair">Wheelchair space</string>
+    <string name="session_booking_legend_companion">Companion seat</string>
 
     <!-- Checkout -->
     <string name="session_booking_join_waitlist">Join waitlist</string>

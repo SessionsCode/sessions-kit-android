@@ -5,6 +5,8 @@ import website.sessions.core.design.ProductCardKind
 import website.sessions.core.design.ProductMiniCard
 import androidx.compose.material.icons.filled.CreditCard
 import website.sessions.core.design.SpotMapStageShape
+import website.sessions.core.design.SpotMapAccessKind
+import website.sessions.core.design.SpotMapAccessSwatch
 import website.sessions.core.design.SpotMapCanvas
 import website.sessions.core.design.SpotMapTurn
 import website.sessions.core.design.turned
@@ -3557,7 +3559,7 @@ private fun SeatsCard(
                 )
             } else {
                 SeatMap(s, onTap = vm::toggleSeat)
-                if (legend) SeatLegend(showsWithheld = s.seats.any { it.state == Seat.State.Withheld }, stage = s.detail.stage)
+                if (legend) SeatLegend(s.seats, stage = s.detail.stage)
             }
             // More tickets than seats: checkout seats every ticket, so say what holds the button back.
             // A class has spots, and no tickets to count them by.
@@ -3791,6 +3793,7 @@ private fun SeatMap(s: SessionBookingViewModel.State, onTap: (Seat) -> Unit) {
                         cellDepth = seat.cellDepth?.toFloat() ?: fallback,
                         wheelchair = seat.wheelchair,
                         accessible = seat.accessible,
+                        companion = seat.kind == "companion",
                         state = when (seat.state) {
                             Seat.State.Available -> SpotMapSpot.State.Available
                             Seat.State.Selected -> SpotMapSpot.State.Selected
@@ -3884,16 +3887,20 @@ private fun PinnedSeatLegend(s: SessionBookingViewModel.State) {
         Column(Modifier.fillMaxWidth()) {
             HorizontalDivider(thickness = 0.5.dp, color = LocalBrandTheme.current.surfacePrimaryText.copy(alpha = 0.12f))
             Box(Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.md)) {
-                SeatLegend(showsWithheld = s.seats.any { it.state == Seat.State.Withheld }, stage = detail.stage)
+                SeatLegend(s.seats, stage = detail.stage)
             }
         }
     }
 }
 
-/** What the seat colours mean, drawn with the map's own fills. "Not for sale" joins only when the map has such a seat, as on the web. */
+/**
+ * What the seat colours mean, drawn with the map's own fills. "Not for sale", "Accessible" and
+ * "Wheelchair space" join only when the map has such a place, as on the web.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SeatLegend(showsWithheld: Boolean, stage: SeatMapStage? = null) {
+private fun SeatLegend(seats: List<Seat>, stage: SeatMapStage? = null) {
+    val showsWithheld = seats.any { it.state == Seat.State.Withheld }
     val brand = LocalBrandTheme.current
     val colors = remember(brand) { SeatColors(brand) }
     FlowRow(
@@ -3934,6 +3941,20 @@ private fun SeatLegend(showsWithheld: Boolean, stage: SeatMapStage? = null) {
                 )
                 Spacer(Modifier.width(Spacing.xs))
                 Text(label, style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued)
+            }
+        }
+        // The access keys, each the place as the map draws it and a size up from the colour keys
+        // so its mark reads: a step-free seat with its solid badge, a wheelchair space with the
+        // wheelchair inside, a companion seat with its outlined badge.
+        listOfNotNull(
+            if (seats.any { it.accessible && !it.wheelchair && it.kind != "companion" }) SpotMapAccessKind.Accessible to R.string.session_booking_legend_accessible else null,
+            if (seats.any { it.wheelchair }) SpotMapAccessKind.Wheelchair to R.string.session_booking_legend_wheelchair else null,
+            if (seats.any { it.kind == "companion" }) SpotMapAccessKind.Companion to R.string.session_booking_legend_companion else null,
+        ).forEach { (kind, label) ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SpotMapAccessSwatch(kind, Modifier.size(18.dp))
+                Spacer(Modifier.width(Spacing.xs))
+                Text(stringResource(label), style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued)
             }
         }
     }

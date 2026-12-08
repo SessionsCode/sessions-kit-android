@@ -84,6 +84,9 @@
     <string name="session_booking_legend_selected">Sélectionnée</string>
     <string name="session_booking_legend_taken">Prise</string>
     <string name="session_booking_legend_withheld">Non mise en vente</string>
+    <string name="session_booking_legend_accessible">Accessible</string>
+    <string name="session_booking_legend_wheelchair">Espace pour fauteuil roulant</string>
+    <string name="session_booking_legend_companion">Place d’accompagnateur</string>
 
     <string name="session_booking_join_waitlist">Rejoindre la liste d’attente</string>
     <string name="session_booking_joined_hint">Nous vous avertirons si une place se libère.</string>

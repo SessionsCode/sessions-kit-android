@@ -1,6 +1,6 @@
 # `SessionsAccount`
 
-The viewer’s account at the business: “You at <business>”, their bookings, passes, teams and the account’s pages. Signed out, a sign-in prompt.
+The viewer’s account at the business: “You at <business>”, their bookings, passes, teams and the account’s pages, among them their own Schedule (upcoming and past, searchable, with Add to calendar). Signed out, a sign-in prompt.
 
 The web element: [`<sessions-account>`](https://go.sessions.website/build/embeds/account). [Install and set up Sessions Kit for Android](../README.md) · [This page on the web](https://go.sessions.website/build/embeds/account/android)
 

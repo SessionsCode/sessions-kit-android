@@ -47,6 +47,7 @@ import website.sessions.buyer.ui.LocalScreenChrome
 import website.sessions.buyer.ui.Routes
 import website.sessions.buyer.ui.ScreenChrome
 import website.sessions.buyer.ui.account.AccountScreen
+import website.sessions.buyer.ui.account.AccountScheduleScreen
 import website.sessions.buyer.ui.appointments.AppointmentBookingScreen
 import website.sessions.buyer.ui.auth.SignInSheet
 import website.sessions.buyer.ui.buyerDestinationList
@@ -105,9 +106,7 @@ internal val kitDestinations: List<KitDestination> by lazy {
         KitDestination(Routes.SCHEDULE) { _, nav ->
             ScheduleScreen(nav, onBack = { nav.popBackStack() }, modeKey = KitRoutes.scheduleModeKey())
         },
-        KitDestination(Routes.MY_SCHEDULE) { _, nav ->
-            ScheduleScreen(nav, onBack = { nav.popBackStack() }, mineOnly = true)
-        },
+        KitDestination(Routes.MY_SCHEDULE) { _, nav -> AccountScheduleScreen(nav) },
         KitDestination(Routes.PRODUCTS) { _, nav -> ProductsScreen(nav, onBack = { nav.popBackStack() }) },
         KitDestination(Routes.ACCOUNT) { _, nav ->
             AccountScreen(

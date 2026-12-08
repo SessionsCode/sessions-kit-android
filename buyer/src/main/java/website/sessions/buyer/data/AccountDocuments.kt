@@ -179,6 +179,19 @@ internal object AccountDocuments {
         }
     """
 
+    /**
+     * The viewer's calendar feed, sent to a business's own `/@handle/api/graphql`: the server
+     * answers with their bookings at that business alone (a signed `?business=` link). The same text as swift-core's `ScheduleCalendarFeedQuery`.
+     */
+    const val BUSINESS_CALENDAR_FEED_NAME = "NativeScheduleCalendarFeed"
+    val BUSINESS_CALENDAR_FEED = """
+        query NativeScheduleCalendarFeed {
+          me {
+            calendar { url googleUrl }
+          }
+        }
+    """
+
     const val ACCOUNT_SIGN_INS_NAME = "NativeAccountSignIns"
     val ACCOUNT_SIGN_INS = """
         query NativeAccountSignIns {

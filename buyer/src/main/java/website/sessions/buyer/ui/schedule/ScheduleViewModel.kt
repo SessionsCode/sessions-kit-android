@@ -5,6 +5,7 @@ import website.sessions.core.util.loadCachedThenFresh
 import website.sessions.core.util.rethrowIfCancellation
 import androidx.lifecycle.ViewModel
 import java.time.Instant
+import java.time.ZoneId
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -57,6 +58,16 @@ class ScheduleViewModel(
     private val _selectedActivities = MutableStateFlow<Set<String>>(emptySet())
     val selectedActivities: StateFlow<Set<String>> = _selectedActivities.asStateFlow()
 
+    private val _selectedTimes = MutableStateFlow<Set<TimeOfDay>>(emptySet())
+    val selectedTimes: StateFlow<Set<TimeOfDay>> = _selectedTimes.asStateFlow()
+
+    private val _booking = MutableStateFlow(BookingFilter.Any)
+    val booking: StateFlow<BookingFilter> = _booking.asStateFlow()
+
+    /** The search field's text: the class's or an instructor's name. */
+    private val _search = MutableStateFlow("")
+    val search: StateFlow<String> = _search.asStateFlow()
+
     /** Fetch the business bundle. Reloads on retry and when the handle changes. */
     fun load(handle: String) {
         // The schedule kept from the last visit draws at once and refreshes in place.
@@ -87,28 +98,50 @@ class ScheduleViewModel(
 
     fun toggleActivity(name: String) = _selectedActivities.update { it.toggled(name) }
 
+    fun toggleTime(time: TimeOfDay) = _selectedTimes.update { it.toggled(time) }
+
+    fun setBooking(filter: BookingFilter) {
+        _booking.value = filter
+    }
+
+    fun setSearch(text: String) {
+        _search.value = text
+    }
+
+    /** The filter sheet's Reset: every filter off. The search stays, as the web's does. */
     fun clearFilters() {
         _selectedLocations.value = emptySet()
         _selectedInstructors.value = emptySet()
         _selectedActivities.value = emptySet()
+        _selectedTimes.value = emptySet()
+        _booking.value = BookingFilter.Any
     }
 
     val hasActiveFilters: Boolean
         get() = _selectedLocations.value.isNotEmpty() ||
             _selectedInstructors.value.isNotEmpty() ||
-            _selectedActivities.value.isNotEmpty()
+            _selectedActivities.value.isNotEmpty() ||
+            _selectedTimes.value.isNotEmpty() ||
+            _booking.value != BookingFilter.Any
 
     /**
      * Apply the active selections to a loaded bundle and sort by start time.
      * With per-location pages on, [switcherLocationId] (the switcher's pick)
      * stands in for the location facet: that location's sessions plus those
-     * with none.
+     * with none. Time of day is read in [zone], the business's.
      */
-    fun filteredSessions(data: BusinessData, switcherLocationId: String? = null): List<ScheduleSession> {
+    fun filteredSessions(
+        data: BusinessData,
+        switcherLocationId: String? = null,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): List<ScheduleSession> {
         val byLocation = data.hasLocationPages
         val locations = if (byLocation) emptySet() else _selectedLocations.value
         val instructors = _selectedInstructors.value
         val activities = _selectedActivities.value
+        val times = _selectedTimes.value
+        val booking = _booking.value
+        val search = _search.value
         val atLocation = if (byLocation) {
             filterSessionsByLocation(data.sessions, switcherLocationId?.takeIf { id -> data.locations.any { it.id.raw == id } })
         } else {
@@ -120,11 +153,14 @@ class ScheduleViewModel(
             .filter { session ->
                 (locations.isEmpty() || session.locationName in locations) &&
                     (activities.isEmpty() || session.activityName in activities) &&
-                    (instructors.isEmpty() || session.instructors.any { it.name in instructors })
+                    (instructors.isEmpty() || session.instructors.any { it.name in instructors }) &&
+                    (times.isEmpty() || TimeOfDay.of(session.startAt, zone) in times) &&
+                    booking.matches(session.viewerBooking) &&
+                    scheduleSearchMatches(search, session.title, session.activityName, session.instructors)
             }
             .sortedBy { it.startAt }
     }
 
-    private fun Set<String>.toggled(value: String): Set<String> =
+    private fun <T> Set<T>.toggled(value: T): Set<T> =
         if (contains(value)) this - value else this + value
 }

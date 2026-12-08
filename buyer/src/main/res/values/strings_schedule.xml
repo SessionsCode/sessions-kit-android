@@ -1,20 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Schedule tab and filter sheet copy. -->
+<!-- Schedule tab, its search and filter sheet, and the account's own schedule. -->
 <resources>
+    <!-- The top bar's one filter action, and its sheet's heading. -->
     <string name="schedule_filter">Filter</string>
     <string name="schedule_filter_active">Filter, filters on</string>
-    <string name="schedule_filter_title">Filters</string>
     <string name="schedule_filter_clear">Reset</string>
-    <string name="schedule_filter_locations">Locations</string>
-    <string name="schedule_filter_activities">Activities</string>
-    <string name="schedule_filter_instructors">Instructors</string>
-    <string name="schedule_filter_selected">Selected</string>
+    <string name="schedule_filter_location">Location</string>
+    <string name="schedule_filter_activity">Activity</string>
+    <string name="schedule_filter_staff">Staff</string>
     <string name="schedule_clear_filters">Clear filters</string>
-    <!-- The schedule's filter bar: the viewer's own bookings (My bookings), and the filters chip with how many are on. -->
-    <string name="schedule_filter_mine">My bookings</string>
-    <!-- The My bookings filter's own page, signed out (Sessions Go's account schedule). -->
+    <!-- The search field leading the schedule: a class's or an instructor's name. -->
+    <string name="schedule_search">Search schedule</string>
+    <string name="schedule_filter_time">Time of day</string>
+    <string name="schedule_time_morning">Morning</string>
+    <string name="schedule_time_afternoon">Afternoon</string>
+    <string name="schedule_time_evening">Evening</string>
+    <!-- The Booking filter: every session, the viewer's own, or the ones they aren't in. -->
+    <string name="schedule_filter_booking">Booking</string>
+    <string name="schedule_booking_any">Any</string>
+    <string name="schedule_booking_booked">Booked</string>
+    <string name="schedule_booking_not_booked">Not booked</string>
+    <!-- Account › Schedule: its filter sheet's switch (on; off opens the business's Schedule) and Upcoming / Past. -->
+    <string name="schedule_filter_booked">Booked</string>
+    <string name="schedule_filter_status">Status</string>
+    <!-- Account › Schedule's Add to calendar menu: the business's feed of the viewer's bookings. -->
+    <string name="schedule_calendar_google">Subscribe in Google Calendar</string>
+    <!-- Account › Schedule with a search or filter that leaves nothing. -->
+    <string name="schedule_mine_no_match">No bookings match</string>
+    <!-- The account's own schedule, signed out. -->
     <string name="schedule_mine_signed_out_title">Sign in to see your bookings</string>
-    <!-- The own-bookings filter at a performance business, whose buyers hold tickets. -->
-    <string name="schedule_filter_mine_tickets">My tickets</string>
-    <string name="schedule_filter_count">Filters · %1$d</string>
 </resources>

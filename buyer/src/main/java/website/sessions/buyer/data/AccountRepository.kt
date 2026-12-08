@@ -20,7 +20,24 @@ import website.sessions.buyer.data.AccountDocuments as Doc
  * counterpart to `SessionsVerticals/Account` on iOS. Every mutation throws
  * [OperationException] with the server's message when it returns `errors`.
  */
-class AccountRepository(private val client: GraphQlClient) {
+class AccountRepository(
+    private val client: GraphQlClient,
+    /** A client for one business's own endpoint (`/@handle/api/graphql`), whose answers are scoped to it. */
+    private val businessClient: ((handle: String) -> GraphQlClient)? = null,
+) {
+
+    /**
+     * The viewer's calendar feed of their bookings at [handle] alone — Account › Schedule's Add
+     * to calendar. Asked of the business's own endpoint, so the server signs the link to that
+     * business; the root endpoint would hand back the account-wide feed. Null when there is no
+     * such client or the server offers no link.
+     */
+    suspend fun businessCalendarFeed(handle: String): CalendarFeed? {
+        val scoped = businessClient?.invoke(handle) ?: return null
+        val data: BusinessCalendarData = scoped.execute(Doc.BUSINESS_CALENDAR_FEED_NAME, Doc.BUSINESS_CALENDAR_FEED, NoVars())
+        val calendar = data.me?.calendar ?: return null
+        return CalendarFeed(calendar.url, calendar.googleUrl).takeIf { it.url.isNotBlank() }
+    }
 
     // region Profile
     suspend fun profile(): AccountProfile {
@@ -671,6 +688,14 @@ internal object HealthProfileInputSerializer : kotlinx.serialization.KSerializer
     @Serializable data class Payload(val errors: List<MessageError> = emptyList())
 }
 @Serializable private data class AccountMarketingConsentData(val setMyEmailMarketingConsent: AccountErrorsOnly)
+/** A calendar feed: the `.ics` subscription link and Google Calendar's add-by-URL link. */
+data class CalendarFeed(val url: String, val googleUrl: String)
+
+@Serializable private data class BusinessCalendarData(val me: Me? = null) {
+    @Serializable data class Me(val calendar: Calendar? = null)
+    @Serializable data class Calendar(val url: String = "", val googleUrl: String = "")
+}
+
 @Serializable private data class ResetCalendarData(val resetCalendarFeed: Payload) {
     @Serializable data class Payload(val calendar: Calendar? = null, val errors: List<OperationError> = emptyList())
     @Serializable data class Calendar(val url: String, val googleUrl: String)

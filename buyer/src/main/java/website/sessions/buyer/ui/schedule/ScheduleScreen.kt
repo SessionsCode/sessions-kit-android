@@ -34,7 +34,17 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.ui.graphics.vector.ImageVector
 import website.sessions.buyer.data.ScheduleRoom
-import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.outlined.FilterList
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import website.sessions.core.orders.OrderSearchField
 import androidx.compose.material.icons.outlined.EventBusy
 import androidx.compose.material.icons.outlined.FilterAlt
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -43,13 +53,13 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -60,18 +70,10 @@ import website.sessions.buyer.R
 import website.sessions.buyer.app.Deps
 import website.sessions.core.design.Avatar
 import website.sessions.core.design.ScheduleCalendar
-import website.sessions.core.design.ScheduleFilterBar
-import website.sessions.core.design.ScheduleFilterChip
 import website.sessions.core.design.ScheduleViewMode
 import website.sessions.core.design.rememberScheduleViewMode
 import website.sessions.buyer.app.AppPhase
-import website.sessions.buyer.app.SignInIntent
-import website.sessions.buyer.ui.account.BusinessSignInPrompt
-import website.sessions.buyer.ui.account.AccountViewModel
-import website.sessions.buyer.ui.account.MyScheduleContent
-import website.sessions.buyer.ui.account.PendingMySchedule
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.material.icons.outlined.AccountCircle
 import website.sessions.core.design.CoverThumbnail
 import website.sessions.core.design.ButtonVariant
 import website.sessions.core.design.EmptyState
@@ -106,10 +108,12 @@ import website.sessions.core.vocabulary.vocabularyText
 
 /**
  * The Schedule tab: the business's upcoming sessions as a day-headed list, a
- * week or a month, with pull to refresh — the iOS `ScheduleView`. One row of
- * chips leads it: the view, My bookings (the viewer's own bookings with this
- * business, on the same page) and Filters (the location /
- * activity / staff sheet, which the viewer's own bookings don't take).
+ * week or a month, with pull to refresh — the iOS `ScheduleView`. A search
+ * field leads it (a class's or an instructor's name), and the top bar's one
+ * filter action opens [FilterSheet]: the view, then Location, Activity, Staff,
+ * Time of day and Booking. The viewer's own bookings are Account › Schedule
+ * ([website.sessions.buyer.ui.account.AccountScheduleScreen]); here the ones
+ * they hold stand out in the business's accent.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -117,23 +121,6 @@ fun ScheduleScreen(
     navController: NavController,
     /** Pushed rather than a tab (Sessions Go, from an instructor's "See all"): the back arrow. */
     onBack: (() -> Unit)? = null,
-    /**
-     * Only the viewer's own bookings here, with no switch back to the business's schedule: Sessions
-     * Go's account at a business, whose Schedule is the buyer's bookings there — the web's account
-     * schedule tab — where Blueprint turns its tab's My bookings on.
-     */
-    mineOnly: Boolean = false,
-    /**
-     * Opens with My bookings on, still switchable back to the whole schedule: Sessions Go's
-     * account at a business, whose "your bookings" is the Schedule's My bookings view, as the
-     * web's My bookings is a view of its Schedule.
-     */
-    startMine: Boolean = false,
-    /**
-     * The viewer's bookings here are all they have (Blueprint, one business): My sessions replaces
-     * the next-booking widget's store rather than merging into it.
-     */
-    replacesWidget: Boolean = false,
     /** The view to open on until the viewer picks one (Sessions Kit's `view`). */
     defaultMode: ScheduleViewMode? = null,
     /** Where the viewer's List / Week / Month pick is kept; the apps' own keys when null. */
@@ -179,51 +166,32 @@ fun ScheduleScreen(
     }
     val selectedActivities by viewModel.selectedActivities.collectAsState()
     val selectedInstructors by viewModel.selectedInstructors.collectAsState()
+    val selectedTimes by viewModel.selectedTimes.collectAsState()
+    val bookingFilter by viewModel.booking.collectAsState()
+    val search by viewModel.search.collectAsState()
     val filtersActive = (!byLocation && selectedLocations.isNotEmpty()) ||
         selectedActivities.isNotEmpty() ||
-        selectedInstructors.isNotEmpty()
-
-    val filterCount = (if (byLocation) 0 else selectedLocations.size) + selectedActivities.size + selectedInstructors.size
+        selectedInstructors.isNotEmpty() ||
+        selectedTimes.isNotEmpty() ||
+        bookingFilter != BookingFilter.Any
+    val narrowed = filtersActive || search.isNotBlank()
 
     var showFilters by remember { mutableStateOf(false) }
     // List, week or month, kept on this device: the white label's schedule
     // has one key, a schedule Go pushes another.
-    var savedMode by rememberScheduleViewMode(modeKey ?: if (onBack == null) "blueprint" else "go_business_schedule", default = defaultMode)
-    // The account's own schedule is a list: Upcoming and Past, no calendar to switch to.
-    val mode = if (mineOnly) ScheduleViewMode.List else savedMode
+    var mode by rememberScheduleViewMode(modeKey ?: if (onBack == null) "blueprint" else "go_business_schedule", default = defaultMode)
 
-    // My bookings: the viewer's own bookings here.
     val phase by session.phase.collectAsState()
     val signedIn = phase is AppPhase.SignedIn
-    var mine by rememberSaveable { mutableStateOf(mineOnly || startMine) }
-    var past by rememberSaveable { mutableStateOf(false) }
-    val account = rememberViewModel { AccountViewModel(container.repository) }
-    val accountStatus by account.state.collectAsState()
-    val accountRefreshing by account.refreshing.collectAsState()
-    // Turns My bookings on (signing the viewer in first) or off.
-    val setMine: (Boolean) -> Unit = { on ->
-        if (!on) {
-            mine = false
-        } else if (session.phase.value is AppPhase.SignedIn) {
-            mine = true
-            account.refresh(handle)
-        } else {
-            session.requestSignIn(SignInIntent.Account) {
-                mine = true
-                account.refresh(handle)
-            }
-        }
-    }
-    // Signed out underneath it: back to the business's schedule.
-    // (The account's own schedule has nothing else to show: it stays on the bookings.)
-    LaunchedEffect(signedIn) { if (!signedIn && !mineOnly) mine = false }
-    LaunchedEffect(mine, handle) { if (mine) account.load(handle) }
-    // Settings' Upcoming: this page, showing only the viewer's own.
-    val pendingMine by PendingMySchedule.requested.collectAsState()
-    LaunchedEffect(pendingMine) {
-        if (pendingMine && onBack == null) {
-            PendingMySchedule.requested.value = false
-            setMine(true)
+    // Signed out underneath it: nothing of theirs to filter by.
+    LaunchedEffect(signedIn) { if (!signedIn) viewModel.setBooking(BookingFilter.Any) }
+    // Account › Schedule's Booked switch, turned off: this page, carrying its search.
+    val pendingSearch by PendingScheduleSearch.text.collectAsState()
+    LaunchedEffect(pendingSearch) {
+        pendingSearch?.let { text ->
+            PendingScheduleSearch.text.value = null
+            viewModel.clearFilters()
+            viewModel.setSearch(text)
         }
     }
     // A session page's "More <class>": this page, filtered to that class.
@@ -251,40 +219,15 @@ fun ScheduleScreen(
             viewModel.toggleLocation(location.name)
         }
     }
-    // A calendar looks ahead: it lays out the upcoming bookings.
-    LaunchedEffect(mode) { if (mode != ScheduleViewMode.List) past = false }
 
-    val filterBar: @Composable () -> Unit = {
-        ScheduleFilterBar(mode, onModeChange = { savedMode = it }) {
-            // Blueprint's tab and the schedule Go pushes both offer it; signed
-            // out, it raises the sign-in sheet first. The account's own
-            // schedule is only the viewer's, so it has no switch.
-            if (!mineOnly) {
-                ScheduleFilterChip(
-                    // A performance's buyer holds tickets: "My tickets".
-                    title = stringResource(if (vocabularyText().vocabulary.saysTickets) R.string.schedule_filter_mine_tickets else R.string.schedule_filter_mine),
-                    isOn = mine,
-                    onClick = { setMine(!mine) },
-                    icon = Icons.Outlined.AccountCircle,
-                )
-            }
-            if (!mine) {
-                ScheduleFilterChip(
-                    title = if (filtersActive) {
-                        stringResource(R.string.schedule_filter_count, filterCount)
-                    } else {
-                        stringResource(R.string.schedule_filter_title)
-                    },
-                    isOn = filtersActive,
-                    onClick = { showFilters = true },
-                    icon = Icons.Default.FilterList,
-                    showsChevron = true,
-                )
-            }
-        }
+    val searchField: @Composable () -> Unit = {
+        OrderSearchField(
+            value = search,
+            onValueChange = viewModel::setSearch,
+            placeholder = stringResource(R.string.schedule_search),
+        )
     }
 
-    val brand = LocalBrandTheme.current
     val formatters = remember(chrome?.timezone) { DateFormatters(chrome?.timezone) }
 
     // The web lists a business's leagues in its schedule section, and a
@@ -295,9 +238,7 @@ fun ScheduleScreen(
     val bookingViewModel = rememberViewModel { BookingSectionViewModel(container.appointments) }
     val bookable by bookingViewModel.activities.collectAsState()
 
-    // The account's own schedule never shows the business's: nothing of it to load.
     LaunchedEffect(handle) {
-        if (mineOnly) return@LaunchedEffect
         viewModel.load(handle)
         leaguesViewModel.load(handle)
         bookingViewModel.load(handle)
@@ -306,10 +247,9 @@ fun ScheduleScreen(
     ScreenScaffold(
         onBack = onBack,
         title = stringResource(R.string.tab_schedule),
-        // The account's schedule names the business its bookings are at.
-        subtitle = if (mineOnly) chrome?.name else null,
         actions = {
-            if (!mineOnly) PlaceSwitcher(switcher, onSelect = { viewModel.selectLocation(handle, it) })
+            PlaceSwitcher(switcher, onSelect = { viewModel.selectLocation(handle, it) })
+            ScheduleFilterAction(active = filtersActive, onClick = { showFilters = true })
         },
     ) { padding ->
         val listPadding = PaddingValues(
@@ -318,52 +258,6 @@ fun ScheduleScreen(
             top = padding.calculateTopPadding() + Spacing.lg,
             bottom = padding.calculateBottomPadding() + Spacing.lg,
         )
-        // The account's own schedule, signed out underneath it: the designed sign-in state.
-        if (mineOnly && !signedIn) {
-            Box(
-                Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()),
-                contentAlignment = Alignment.TopCenter,
-            ) {
-                // The My bookings page's own shorter copy: no perks, and it is the schedule.
-                BusinessSignInPrompt(
-                    onSignIn = { session.requestSignIn(SignInIntent.Account) { account.refresh(handle) } },
-                    title = stringResource(R.string.schedule_mine_signed_out_title),
-                    message = null,
-                    showsPerks = false,
-                )
-            }
-            return@ScreenScaffold
-        }
-        if (mine) {
-            PullToRefreshBox(
-                isRefreshing = accountRefreshing,
-                onRefresh = { account.refresh(handle) },
-                modifier = Modifier.padding(
-                    start = padding.calculateStartPadding(LayoutDirection.Ltr),
-                    end = padding.calculateEndPadding(LayoutDirection.Ltr),
-                ).fillMaxSize(),
-            ) {
-                Column(
-                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(listPadding),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.lg),
-                ) {
-                    // The account's own schedule has no view or filter to choose.
-                    if (!mineOnly) filterBar()
-                    MyScheduleContent(
-                        status = accountStatus,
-                        mode = mode,
-                        past = past,
-                        onPastChange = { past = it },
-                        zone = formatters,
-                        navController = navController,
-                        onRetry = { account.load(handle) },
-                        accountPage = mineOnly,
-                        replacesWidget = replacesWidget,
-                    )
-                }
-            }
-            return@ScreenScaffold
-        }
         LoadStateContent(
             status = state,
             onRetry = { viewModel.load(handle) },
@@ -373,7 +267,15 @@ fun ScheduleScreen(
                 end = padding.calculateEndPadding(LayoutDirection.Ltr),
             ),
         ) { data ->
-            val sessions = viewModel.filteredSessions(data, switcherLocationId)
+            // Keyed on every selection, so a change to any of them (the search as it's typed)
+            // filters again rather than waiting on something else to recompose the list.
+            val sessions = remember(data, switcherLocationId, formatters, search, selectedLocations, selectedActivities, selectedInstructors, selectedTimes, bookingFilter) {
+                viewModel.filteredSessions(data, switcherLocationId, formatters.zone)
+            }
+            // Bookable times and leagues aren't sessions to search or filter: they step aside
+            // while the list is narrowed.
+            val shownLeagues = if (narrowed) emptyList() else leagues
+            val shownBookable = if (narrowed) emptyList() else bookable
             PullToRefreshBox(
                 isRefreshing = refreshing,
                 onRefresh = {
@@ -383,17 +285,20 @@ fun ScheduleScreen(
                 },
                 modifier = Modifier.fillMaxSize(),
             ) {
-                if (sessions.isEmpty() && leagues.isEmpty() && bookable.isEmpty()) {
+                if (sessions.isEmpty() && shownLeagues.isEmpty() && shownBookable.isEmpty()) {
                     // Scrollable so the empty state can still be pulled to refresh.
                     BoxWithConstraints(Modifier.fillMaxSize()) {
                         val height = maxHeight
                         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                             Box(Modifier.padding(start = Spacing.lg, end = Spacing.lg, top = listPadding.calculateTopPadding())) {
-                                filterBar()
+                                searchField()
                             }
                             ScheduleEmptyState(
-                                filtersActive = filtersActive,
-                                onClearFilters = { viewModel.clearFilters() },
+                                filtersActive = narrowed,
+                                onClearFilters = {
+                                    viewModel.clearFilters()
+                                    viewModel.setSearch("")
+                                },
                                 modifier = Modifier.height(height),
                             )
                         }
@@ -405,14 +310,17 @@ fun ScheduleScreen(
                         contentPadding = listPadding,
                         verticalArrangement = Arrangement.spacedBy(Spacing.lg),
                     ) {
-                        item(key = "filter-bar") { filterBar() }
+                        item(key = "search") { searchField() }
                         if (mode != ScheduleViewMode.List) {
                             // The business's sessions on a week or a month.
                             item(key = "calendar") {
                                 if (sessions.isEmpty()) {
                                     ScheduleEmptyState(
-                                        filtersActive = filtersActive,
-                                        onClearFilters = { viewModel.clearFilters() },
+                                        filtersActive = narrowed,
+                                        onClearFilters = {
+                                            viewModel.clearFilters()
+                                            viewModel.setSearch("")
+                                        },
                                         modifier = Modifier.padding(top = Spacing.xl),
                                     )
                                 } else {
@@ -439,13 +347,13 @@ fun ScheduleScreen(
                             }
                             return@LazyColumn
                         }
-                        if (bookable.isNotEmpty()) {
-                            item(key = "booking") { BookingList(bookable, navController) }
+                        if (shownBookable.isNotEmpty()) {
+                            item(key = "booking") { BookingList(shownBookable, navController) }
                         }
-                        if (leagues.isNotEmpty()) {
-                            item(key = "leagues") { LeaguesList(leagues, navController) }
+                        if (shownLeagues.isNotEmpty()) {
+                            item(key = "leagues") { LeaguesList(shownLeagues, navController) }
                         }
-                        if (sessions.isEmpty() && filtersActive) {
+                        if (sessions.isEmpty() && narrowed) {
                             item(key = "filtered-empty") {
                                 EmptyState(
                                     title = vocabularyText().scheduleNoMatching,
@@ -455,7 +363,10 @@ fun ScheduleScreen(
                                 ) {
                                     SessionsButton(
                                         stringResource(R.string.schedule_clear_filters),
-                                        onClick = { viewModel.clearFilters() },
+                                        onClick = {
+                                            viewModel.clearFilters()
+                                            viewModel.setSearch("")
+                                        },
                                         variant = ButtonVariant.Secondary,
                                         fullWidth = false,
                                     )
@@ -472,7 +383,8 @@ fun ScheduleScreen(
                                     Column {
                                         daySessions.forEachIndexed { index, sessionItem ->
                                             key(sessionItem.id.raw) {
-                                                if (index > 0) ScheduleDivider()
+                                                // Two booked rows in a row read as one band of the accent: no hairline between them.
+                                                if (index > 0 && !(daySessions[index - 1].isViewerBooked && sessionItem.isViewerBooked)) ScheduleDivider()
                                                 ScheduleRow(
                                                     session = sessionItem,
                                                     formatters = formatters,
@@ -500,7 +412,27 @@ fun ScheduleScreen(
             FilterSheet(
                 data = loaded,
                 viewModel = viewModel,
+                mode = mode,
+                onModeChange = { mode = it },
+                showsBooking = signedIn,
                 onDismiss = { showFilters = false },
+            )
+        }
+    }
+}
+
+/**
+ * The top bar's one filter action ([Icons.Outlined.FilterList]), a dot on it while any filter
+ * is on — the web's Filter button, in Material's place for it.
+ */
+@Composable
+internal fun ScheduleFilterAction(active: Boolean, onClick: () -> Unit) {
+    val brand = LocalBrandTheme.current
+    IconButton(onClick = onClick) {
+        BadgedBox(badge = { if (active) Badge(containerColor = brand.accent) }) {
+            Icon(
+                Icons.Outlined.FilterList,
+                contentDescription = stringResource(if (active) R.string.schedule_filter_active else R.string.schedule_filter),
             )
         }
     }
@@ -610,12 +542,14 @@ fun ScheduleRowSkeleton() {
 
 /**
  * One session on a schedule: its times, title, instructors with their photos,
- * the place's dot and name for a business with more than one location, and
- * one tag for the row's state in the web schedule's words and tones (Checked
- * in, Booked, #3 on waitlist, Spot offered; else Full, Waitlist, 1 left, Few
- * left). Go's business page lists its inline schedule with it too. No price on
- * the row — the same row on every buyer client (the price is on the session
- * page).
+ * the place's dot and name (under the instructors) for a business with more
+ * than one location, and one tag for the row's state in the web schedule's
+ * words and tones (Checked in, Booked, #3 on waitlist, Spot offered; else
+ * Full, Waitlist, 1 left, Few left). A session the viewer is booked on stands
+ * out: a faint wash of the accent, a short accent bar at its leading edge and
+ * the tag filled with the accent. Go's business page lists its inline schedule
+ * with it too. No price on the row — the same row on every buyer client (the
+ * price is on the session page).
  */
 @Composable
 fun ScheduleRow(
@@ -628,22 +562,25 @@ fun ScheduleRow(
      */
     place: PlaceMarker? = null,
 ) {
+    val booked = session.isViewerBooked
     ScheduleRowLayout(
         title = session.title,
         start = formatters.time(session.startAt),
         end = session.endAt?.let(formatters::time),
-        tag = rowStateBadge(session.viewerBooking, session.room),
+        tag = rowStateBadge(session.viewerBooking, session.room)?.let { if (booked) it.copy(filled = true) else it },
         instructors = session.instructors,
         cover = session.cover,
         onClick = onClick,
         place = place,
+        booked = booked,
     )
 }
 
 /**
  * A schedule row's layout, for anything the schedule lists as a session — its own rows and the
- * viewer's bookings under My bookings: the accent start over the end, the title with its one tag
- * under it, the instructors with their photos, the place's dot, the cover and a chevron.
+ * viewer's bookings on Account › Schedule: the accent start over the end, the title with its one
+ * tag under it, the instructors with their photos, the place's dot under them, the cover and a
+ * chevron. [booked] washes the row in the accent with a bar at its leading edge.
  */
 @Composable
 internal fun ScheduleRowLayout(
@@ -655,74 +592,120 @@ internal fun ScheduleRowLayout(
     cover: SessionCoverImage?,
     onClick: () -> Unit,
     place: PlaceMarker? = null,
+    booked: Boolean = false,
 ) {
+    val brand = LocalBrandTheme.current
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min)
+            .then(if (booked) Modifier.background(brand.accent.copy(alpha = BookedWashAlpha)) else Modifier),
+    ) {
+        if (booked) {
+            // The viewer's own: a short bar on the leading edge, rounded where it meets the row.
+            Box(
+                Modifier
+                    .padding(vertical = Spacing.sm)
+                    .width(BookedBarWidth)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(topEnd = brand.radii.xs, bottomEnd = brand.radii.xs))
+                    .background(brand.accent),
+            )
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(horizontal = Spacing.lg, vertical = Spacing.md),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // Left time column: the shared metrics iOS and Go use, one line each.
+            ScheduleTimeColumn(start = start, end = end)
+            Spacer(Modifier.width(Spacing.md))
+
+            // Center column: title, the viewer's place, instructors, location.
+            Column(Modifier.weight(1f)) {
+                Text(
+                    title,
+                    style = SessionsType.rowTitleStrong,
+                    color = brand.surfacePrimaryText,
+                )
+                // The viewer's own place under its name, as the web's schedule tags it: Booked,
+                // #3 on waitlist, Spot offered.
+                tag?.let {
+                    Spacer(Modifier.height(Spacing.xs))
+                    if (it.filled) FilledRowTag(it) else StatusBadge(it.label, it.tone, it.icon)
+                }
+                if (instructors.isNotEmpty()) {
+                    Spacer(Modifier.height(Spacing.xs))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        val shown = instructors.take(3)
+                        shown.forEachIndexed { index, staff ->
+                            Box(modifier = Modifier.offset(x = (index * -6).dp)) {
+                                Avatar(staff.imageUrl, staff.initials, diameter = 22.dp)
+                            }
+                        }
+                        Spacer(Modifier.width(Spacing.xs))
+                        Text(
+                            instructors.joinToString(", ") { it.name },
+                            style = SessionsType.caption,
+                            color = brand.surfacePrimaryTextSubdued,
+                        )
+                    }
+                }
+                if (place != null) {
+                    Spacer(Modifier.height(Spacing.xs))
+                    // The dot leads, so a studio is recognisable down the column.
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        PlaceDot(place.color, diameter = 8.dp)
+                        Text(
+                            place.name,
+                            style = SessionsType.caption,
+                            color = brand.surfacePrimaryTextSubdued,
+                        )
+                    }
+                }
+            }
+
+            // The class's cover art, when it has one.
+            cover?.let {
+                Spacer(Modifier.width(Spacing.sm))
+                CoverThumbnail(it, 48.dp)
+            }
+            Spacer(Modifier.width(Spacing.sm))
+            Icon(
+                Icons.Default.ChevronRight,
+                contentDescription = null,
+                tint = brand.surfacePrimaryTextSubdued,
+            )
+        }
+    }
+}
+
+/** A session the viewer holds a confirmed place on: the schedule draws it in the accent. */
+internal val ScheduleSession.isViewerBooked: Boolean get() = viewerBooking?.status == "confirmed"
+
+/** The booked row's wash — the web's `--qui-color-accent` at 8% — and its leading bar's width. */
+private const val BookedWashAlpha = 0.08f
+private val BookedBarWidth = 3.dp
+
+/** The booked row's tag: the accent filled, its words and glyph in the accent's own ink. */
+@Composable
+private fun FilledRowTag(tag: RowStateTag) {
     val brand = LocalBrandTheme.current
     Row(
         Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = Spacing.lg, vertical = Spacing.md),
+            .clip(brand.radii.roundShape)
+            .background(brand.accent)
+            .padding(horizontal = Spacing.sm, vertical = Spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
-        // Left time column: the shared metrics iOS and Go use, one line each.
-        ScheduleTimeColumn(start = start, end = end)
-        Spacer(Modifier.width(Spacing.md))
-
-        // Center column: title, the viewer's place, instructors, location.
-        Column(Modifier.weight(1f)) {
-            Text(
-                title,
-                style = SessionsType.rowTitleStrong,
-                color = brand.surfacePrimaryText,
-            )
-            // The viewer's own place under its name, as the web's schedule tags it: Booked,
-            // #3 on waitlist, Spot offered.
-            tag?.let {
-                Spacer(Modifier.height(Spacing.xs))
-                StatusBadge(it.label, it.tone, it.icon)
-            }
-            if (instructors.isNotEmpty()) {
-                Spacer(Modifier.height(Spacing.xs))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    val shown = instructors.take(3)
-                    shown.forEachIndexed { index, staff ->
-                        Box(modifier = Modifier.offset(x = (index * -6).dp)) {
-                            Avatar(staff.imageUrl, staff.initials, diameter = 22.dp)
-                        }
-                    }
-                    Spacer(Modifier.width(Spacing.xs))
-                    Text(
-                        instructors.joinToString(", ") { it.name },
-                        style = SessionsType.caption,
-                        color = brand.surfacePrimaryTextSubdued,
-                    )
-                }
-            }
-            if (place != null) {
-                Spacer(Modifier.height(Spacing.xs))
-                // The dot leads, so a studio is recognisable down the column.
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    PlaceDot(place.color, diameter = 8.dp)
-                    Text(
-                        place.name,
-                        style = SessionsType.caption,
-                        color = brand.surfacePrimaryTextSubdued,
-                    )
-                }
-            }
+        tag.icon?.let {
+            val size = with(LocalDensity.current) { 12.sp.toDp() }
+            Icon(it, contentDescription = null, tint = brand.accentOn, modifier = Modifier.size(size))
         }
-
-        // The class's cover art, when it has one.
-        cover?.let {
-            Spacer(Modifier.width(Spacing.sm))
-            CoverThumbnail(it, 48.dp)
-        }
-        Spacer(Modifier.width(Spacing.sm))
-        Icon(
-            Icons.Default.ChevronRight,
-            contentDescription = null,
-            tint = brand.surfacePrimaryTextSubdued,
-        )
+        Text(tag.label, style = SessionsType.caption.copy(fontWeight = FontWeight.SemiBold), color = brand.accentOn)
     }
 }
 
@@ -731,6 +714,8 @@ internal data class RowStateTag(
     val label: String,
     val tone: StatusTone,
     val icon: ImageVector? = null,
+    /** The viewer's booked place on the schedule: drawn filled with the accent. */
+    val filled: Boolean = false,
 )
 
 /**

@@ -151,22 +151,28 @@ class AppContainer(
      * The home page blocks. Its lead-capture mutation is business-scoped on the
      * server, so it goes to the business's own `/@handle/api/graphql`.
      */
-    val homeBlocks = HomeBlocksRepository(rootClient) { handle ->
-        GraphQlClient(
-            endpoint = "https://${environment.host}/@${java.net.URLEncoder.encode(handle, "UTF-8")}/api/graphql",
-            httpClient = httpClient,
-            json = json,
-            tokenProvider = { authClient.token() },
-            tokenRefresher = { rejected -> authClient.refreshSession(rejected) },
-        )
-    }
+    val homeBlocks = HomeBlocksRepository(rootClient) { handle -> businessClient(handle) }
+
+    /**
+     * A client for one business's own `/@handle/api/graphql`, for what the server scopes to the
+     * business a request names (a lead capture, the viewer's calendar feed there). Carries the
+     * preview's `?debug=` as the root endpoint does.
+     */
+    private fun businessClient(handle: String) = GraphQlClient(
+        endpoint = "https://${environment.host}/@${java.net.URLEncoder.encode(handle, "UTF-8")}/api/graphql" +
+            (environment.previewToken?.let { "?debug=${java.net.URLEncoder.encode(it, "UTF-8")}" } ?: ""),
+        httpClient = httpClient,
+        json = json,
+        tokenProvider = { authClient.token() },
+        tokenRefresher = { rejected -> authClient.refreshSession(rejected) },
+    )
     val bookingManagement = BookingManagementRepository(rootClient)
     val spotHolderKeys: SpotHolderKeys = context.getSharedPreferences(build.storageName("sessions_spot_holds"), Context.MODE_PRIVATE).let { prefs ->
         SpotHolderKeys(read = { prefs.getString(it, null) }, write = { key, value -> prefs.edit().putString(key, value).apply() })
     }
     val authClient: AuthClient = AuthClient(rootClient, tokenStore)
 
-    val account = AccountRepository(rootClient)
+    val account = AccountRepository(rootClient) { handle -> businessClient(handle) }
     val push = PushRegistrar(
         context = context.applicationContext,
         client = rootClient,

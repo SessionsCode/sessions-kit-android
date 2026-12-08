@@ -225,7 +225,6 @@
     <string name="acct_receipt_donation">Donation</string>
     <string name="acct_receipt_total">Total</string>
     <string name="acct_schedule_cancelled">Cancelled</string>
-    <string name="acct_schedule_past">Previous</string>
     <string name="acct_schedule_past_segment">Past</string>
     <string name="acct_schedule_title">My schedule</string>
     <string name="acct_schedule_upcoming">Upcoming</string>

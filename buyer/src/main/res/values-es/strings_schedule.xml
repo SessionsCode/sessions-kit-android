@@ -1,19 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Schedule tab and filter sheet copy. -->
+<!-- Schedule tab, its search and filter sheet, and the account's own schedule. -->
 <resources>
+    <!-- The top bar's one filter action, and its sheet's heading. -->
     <string name="schedule_filter">Filtrar</string>
     <string name="schedule_filter_active">Filtrar, filtros activos</string>
-    <string name="schedule_filter_title">Filtros</string>
     <string name="schedule_filter_clear">Restablecer</string>
-    <string name="schedule_filter_locations">Ubicaciones</string>
-    <string name="schedule_filter_activities">Actividades</string>
-    <string name="schedule_filter_instructors">Instructores</string>
-    <string name="schedule_filter_selected">Seleccionado</string>
+    <string name="schedule_filter_location">Ubicación</string>
+    <string name="schedule_filter_activity">Actividad</string>
+    <string name="schedule_filter_staff">Personal</string>
     <string name="schedule_clear_filters">Borrar filtros</string>
-    <string name="schedule_filter_mine">Mis reservas</string>
-    <!-- The My bookings filter's own page, signed out (Sessions Go's account schedule). -->
+    <!-- The search field leading the schedule: a class's or an instructor's name. -->
+    <string name="schedule_search">Buscar en el horario</string>
+    <string name="schedule_filter_time">Hora del día</string>
+    <string name="schedule_time_morning">Mañana</string>
+    <string name="schedule_time_afternoon">Tarde</string>
+    <string name="schedule_time_evening">Noche</string>
+    <!-- The Booking filter: every session, the viewer's own, or the ones they aren't in. -->
+    <string name="schedule_filter_booking">Reserva</string>
+    <string name="schedule_booking_any">Cualquiera</string>
+    <string name="schedule_booking_booked">Reservado</string>
+    <string name="schedule_booking_not_booked">No reservado</string>
+    <!-- Account › Schedule: its filter sheet's switch (on; off opens the business's Schedule) and Upcoming / Past. -->
+    <string name="schedule_filter_booked">Reservado</string>
+    <string name="schedule_filter_status">Estado</string>
+    <!-- Account › Schedule's Add to calendar menu: the business's feed of the viewer's bookings. -->
+    <string name="schedule_calendar_google">Suscribirse en Google Calendar</string>
+    <!-- Account › Schedule with a search or filter that leaves nothing. -->
+    <string name="schedule_mine_no_match">Ninguna reserva coincide</string>
+    <!-- The account's own schedule, signed out. -->
     <string name="schedule_mine_signed_out_title">Inicia sesión para ver tus reservas</string>
-    <!-- The own-bookings filter at a performance business, whose buyers hold tickets. -->
-    <string name="schedule_filter_mine_tickets">Mis entradas</string>
-    <string name="schedule_filter_count">Filtros · %1$d</string>
 </resources>

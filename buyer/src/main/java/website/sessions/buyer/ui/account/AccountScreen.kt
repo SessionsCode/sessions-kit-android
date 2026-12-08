@@ -39,6 +39,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.RateReview
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.EventAvailable
 import androidx.compose.material.icons.outlined.ShoppingBag
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -171,9 +172,9 @@ import website.sessions.core.model.MembershipHold
  * they hold, so there are no count tiles, as on iPhone and the web.
  *
  * Sessions Go pushes it over a business's page as that business's own account
- * (`/@handle/account`): [onBack] gives it the back arrow, and [onShowMySchedule] (its
- * Upcoming's See all) pushes the buyer's own bookings there (`Routes.MY_SCHEDULE`, the web's
- * account schedule tab), where the white label switches to its Schedule tab with My bookings on. Go has no developer settings route, so
+ * (`/@handle/account`): [onBack] gives it the back arrow. [onShowMySchedule] (the Schedule
+ * link, the card's Bookings and Upcoming's See all) pushes Account › Schedule, the buyer's own
+ * bookings here (`Routes.MY_SCHEDULE`, the web's account Schedule page). Go has no developer settings route, so
  * [showsDeveloperSettings] leaves that button out, [title] and [subtitle] name the
  * screen there (the business, then "Your account") rather than the white label's tab, and
  * [listsUpcoming] lists the upcoming bookings under the card, as iPhone Go and the web do —
@@ -184,7 +185,7 @@ import website.sessions.core.model.MembershipHold
 fun AccountScreen(
     navController: NavController,
     onBack: (() -> Unit)? = null,
-    onShowMySchedule: () -> Unit = { navController.showMySchedule() },
+    onShowMySchedule: () -> Unit = { navController.navigate(Routes.MY_SCHEDULE) { launchSingleTop = true } },
     showsDeveloperSettings: Boolean = true,
     title: String = stringResource(R.string.account_title),
     subtitle: String? = null,
@@ -301,10 +302,8 @@ fun AccountScreen(
                         ),
                     )
 
-                    // The bookings themselves live on the Schedule tab, its My
-                    // sessions filter on: one page for the business's schedule
-                    // and the account holder's, rather than a second one here.
-                    // Go, with no Schedule tab, lists them, with See all.
+                    // The bookings themselves are Account › Schedule, the links' first
+                    // row. Go, with no Schedule tab, lists the next few, with See all.
                     if (listsUpcoming) {
                         UpcomingSection(summary.upcoming, zone, onSeeAll = onShowMySchedule, onBook = ::openSchedule) { booking ->
                             SessionPreview.of(booking).handOff(booking.sessionId.raw)
@@ -327,6 +326,7 @@ fun AccountScreen(
                     }
 
                     LinksCard(
+                        onSchedule = onShowMySchedule,
                         onPurchases = { navController.navigate(PurchasesRoutes.PURCHASES) },
                         // Only a business that sells gift cards offers to redeem one.
                         onRedeem = if (chrome?.hasGiftCards == true) {
@@ -830,6 +830,7 @@ private fun ChallengesSection(
 
 @Composable
 private fun LinksCard(
+    onSchedule: () -> Unit,
     onPurchases: () -> Unit,
     onRedeem: (() -> Unit)?,
     onReviews: () -> Unit,
@@ -837,13 +838,15 @@ private fun LinksCard(
 ) {
     val brand = LocalBrandTheme.current
     // A leading icon on every row, as every buyer app draws its account links (iPhone's
-    // AccountLinkRow): bag, gift, review, bell.
+    // AccountLinkRow): calendar, bag, gift, review, bell.
     val divider = @Composable { HorizontalDivider(color = brand.surfacePrimaryBorder.copy(alpha = 0.4f)) }
     SessionsCard(modifier = Modifier.fillMaxWidth(), padding = 0.dp) {
         Column {
-            // My schedule is the Upcoming tile's: the Schedule tab, its My
-            // sessions filter on. No second way in here. Purchases leads: every pass,
-            // membership and gift card bought here, as the web's account Purchases page.
+            // Schedule leads: the viewer's own bookings here (Account › Schedule), then
+            // Purchases: every pass, membership and gift card bought here — the web's
+            // account Schedule and Purchases pages.
+            AccountLinkRow(stringResource(R.string.tab_schedule), Icons.Outlined.EventAvailable, onClick = onSchedule)
+            divider()
             AccountLinkRow(stringResource(R.string.purchases_title), Icons.Outlined.ShoppingBag, onClick = onPurchases)
             divider()
             if (onRedeem != null) {
@@ -1316,7 +1319,7 @@ fun AccountPart(
                     AccountPartKind.Upcoming -> UpcomingSection(
                         summary.upcoming,
                         zone,
-                        onSeeAll = { navController.showMySchedule() },
+                        onSeeAll = { navController.navigate(Routes.MY_SCHEDULE) },
                         onBook = onBook,
                     ) { booking ->
                         SessionPreview.of(booking).handOff(booking.sessionId.raw)

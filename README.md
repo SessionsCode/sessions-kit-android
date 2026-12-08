@@ -2,7 +2,7 @@
 
 Sessions Kit puts the embeds inside your business's own Android app as Jetpack Compose elements: the same schedule, booking, products, checkout and account, drawn with Material's own navigation, sheets, controls and type, and themed to match your app.
 
-> This repository is generated from the Sessions monorepo on every release, so pull requests can't be merged here; issues are welcome. The full guide is at [go.sessions.website/build/embeds/android](https://go.sessions.website/build/embeds/android). This is version 0.1.0; what changed is in the [changelog](CHANGELOG.md).
+> This repository is generated from the Sessions monorepo on every release, so pull requests can't be merged here; issues are welcome. The full guide is at [go.sessions.website/build/embeds/android](https://go.sessions.website/build/embeds/android). This is version 0.1.1; what changed is in the [changelog](CHANGELOG.md).
 
 ## Install
 
@@ -16,7 +16,7 @@ dependencyResolutionManagement {
 
 // app/build.gradle.kts
 dependencies {
-    implementation("com.github.SessionsCode.sessions-kit-android:kit:v0.1.0")
+    implementation("com.github.SessionsCode.sessions-kit-android:kit:v0.1.1")
 }
 ```
 

@@ -24,8 +24,7 @@ product?.let { id ->
 
 - `business`: Set once for the app on `SessionsProvider(business =)`, or as `website.sessions.BUSINESS` in the manifest.
 - `auth`: Not needed: the Kit signs people in with a code sent to their email and keeps them signed in on the device. An app with its own login hands in a token with `LocalSessionsKit.current?.setAuthToken(token)`.
-
-Not on Android yet: `step`
+- `step`: Always `product`: the sheet opens on the product, and Buy leads into checkout. Opening straight on checkout isn’t in the Kit yet.
 
 ## Events
 

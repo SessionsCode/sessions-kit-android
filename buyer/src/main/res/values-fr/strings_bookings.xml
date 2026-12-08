@@ -101,7 +101,7 @@
     <string name="tickets_share_text">Votre billet pour %1$s</string>
     <string name="tickets_share_load_error">Le lien n’a pas pu être créé</string>
     <string name="tickets_share_email_label">Son adresse courriel</string>
-    <string name="tickets_share_email_note">La personne recevra un lien vers ce billet, avec votre prénom et votre photo. Si elle a un compte Sessions, il y est aussi enregistré.</string>
+    <string name="tickets_share_email_note">La personne recevra un lien vers ce billet, avec votre prénom et votre photo. Il est aussi enregistré dans le compte Sessions de ce courriel, ou le sera quand elle s’inscrira avec celui-ci.</string>
     <string name="tickets_share_send">Envoyer le billet</string>
     <string name="tickets_share_sent_toast">%1$s envoyé</string>
     <string name="tickets_share_stop_heading">Arrêter de partager %1$s</string>

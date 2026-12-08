@@ -101,7 +101,7 @@
     <string name="tickets_share_text">Tu entrada para %1$s</string>
     <string name="tickets_share_load_error">No se pudo crear el enlace</string>
     <string name="tickets_share_email_label">Su correo electrónico</string>
-    <string name="tickets_share_email_note">Recibirá un enlace a esta entrada, con tu nombre y tu foto. Si tiene una cuenta de Sessions, también se guarda allí.</string>
+    <string name="tickets_share_email_note">Recibirá un enlace a esta entrada, con tu nombre y tu foto. También se guarda en la cuenta de Sessions de ese correo, o se guardará cuando se registre con él.</string>
     <string name="tickets_share_send">Enviar entrada</string>
     <string name="tickets_share_sent_toast">Se envió %1$s</string>
     <string name="tickets_share_stop_heading">Dejar de compartir %1$s</string>

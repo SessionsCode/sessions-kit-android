@@ -100,7 +100,7 @@
     <string name="tickets_share_text">Your ticket for %1$s</string>
     <string name="tickets_share_load_error">The link couldn’t be made</string>
     <string name="tickets_share_email_label">Their email address</string>
-    <string name="tickets_share_email_note">They’ll get a link to this ticket, with your first name and photo. If they have a Sessions account, it’s saved there too.</string>
+    <string name="tickets_share_email_note">They’ll get a link to this ticket, with your first name and photo. It’s also saved to the Sessions account for that email, or will be when they sign up with it.</string>
     <string name="tickets_share_send">Send ticket</string>
     <string name="tickets_share_sent_toast">Sent %1$s</string>
     <string name="tickets_share_stop_heading">Stop sharing %1$s</string>

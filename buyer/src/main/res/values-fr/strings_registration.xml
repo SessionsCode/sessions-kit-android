@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Registration blocks: contracts, selects and the marketing opt-in. -->
+<resources>
+    <string name="registration_contract_title">Entente</string>
+    <string name="registration_contract_signed">Accepté</string>
+    <string name="registration_contract_review">Lire et accepter</string>
+    <string name="registration_contract_review_and_sign">Lire et signer</string>
+    <string name="registration_contract_sign_below">Signez ci-dessous</string>
+    <string name="registration_contract_clear">Effacer</string>
+    <string name="registration_contract_agree">Accepter</string>
+    <string name="registration_marketing_opt_in">Recevoir les nouvelles et les offres de %1$s par courriel</string>
+    <string name="registration_select_placeholder">Choisir…</string>
+</resources>

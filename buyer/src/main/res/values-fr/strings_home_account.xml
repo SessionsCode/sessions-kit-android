@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_account_title">Vous chez %1$s</string>
+    <string name="home_account_account_link">Compte Sessions</string>
+    <string name="home_account_up_next">À venir</string>
+    <string name="home_account_waitlisted">Sur la liste d’attente</string>
+    <string name="home_account_spot">Place %1$s</string>
+    <string name="home_account_more">+%1$d</string>
+    <string name="home_account_book_more">Réserver encore</string>
+    <string name="home_account_empty_title">Rien de réservé</string>
+    <string name="home_account_empty_body">Votre prochaine réservation s’affichera ici</string>
+    <string name="home_account_empty_action">Trouver un moment</string>
+    <string name="home_account_passes_title">Choisissez un forfait</string>
+    <string name="home_account_passes_body">Voyez l’offre</string>
+    <string name="home_account_progress">%1$d sur %2$d</string>
+    <string name="home_account_goal_met">Objectif atteint</string>
+    <string name="home_account_next_milestone">Prochain palier</string>
+    <string name="home_account_unlimited">Illimité</string>
+    <string name="home_account_renews">Se renouvelle le %1$s</string>
+    <string name="home_account_on_hold">En pause</string>
+    <string name="home_account_on_hold_until">En pause jusqu’au %1$s</string>
+    <string name="home_account_hold_scheduled">En pause du %1$s au %2$s</string>
+    <string name="home_account_ends">Se termine le %1$s</string>
+    <string name="home_account_billing_issue">Le paiement n’a pas abouti</string>
+    <string name="home_account_expires">Expire le %1$s</string>
+    <string name="home_account_gift_balance">Solde %1$s</string>
+    <plurals name="home_account_tickets">
+        <item quantity="one">%1$d billet</item>
+        <item quantity="many">%1$d billets</item>
+        <item quantity="other">%1$d billets</item>
+    </plurals>
+    <plurals name="home_account_left">
+        <item quantity="one">%1$d restant</item>
+        <item quantity="many">%1$d restants</item>
+        <item quantity="other">%1$d restants</item>
+    </plurals>
+    <plurals name="home_account_to_go">
+        <item quantity="one">Plus que %1$d</item>
+        <item quantity="many">Plus que %1$d</item>
+        <item quantity="other">Plus que %1$d</item>
+    </plurals>
+    <plurals name="home_account_more_seats">
+        <item quantity="one">%1$d autre place</item>
+        <item quantity="many">%1$d autres places</item>
+        <item quantity="other">%1$d autres places</item>
+    </plurals>
+    <plurals name="home_account_more_passes">
+        <item quantity="one">%1$d autre forfait</item>
+        <item quantity="many">%1$d autres forfaits</item>
+        <item quantity="other">%1$d autres forfaits</item>
+    </plurals>
+    <string name="milestone_title">Vos paliers</string>
+    <string name="milestone_attended">présences</string>
+    <string name="milestone_next_at">Prochain palier : %1$d</string>
+    <string name="milestone_book_next">Voir l’horaire</string>
+    <string name="milestone_reached">atteint</string>
+    <string name="home_account_next_eyebrow">À venir</string>
+    <string name="home_account_book">Réserver</string>
+    <string name="home_account_fraction">%1$d/%2$d</string>
+    <string name="home_account_menu">Actions du compte</string>
+    <string name="home_account_menu_settings">Paramètres du compte</string>
+    <string name="home_account_menu_sign_out">Se déconnecter</string>
+    <plurals name="home_account_all_booked">
+        <item quantity="one">%1$d réservation</item>
+        <item quantity="many">%1$d réservations</item>
+        <item quantity="other">%1$d réservations</item>
+    </plurals>
+    <plurals name="home_account_milestone_unit">
+        <item quantity="one">cours</item>
+        <item quantity="many">cours</item>
+        <item quantity="other">cours</item>
+    </plurals>
+</resources>

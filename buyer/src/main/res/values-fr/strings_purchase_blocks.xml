@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Purchase-page blocks and the product sheet's checkout (agreements,
+     signatures, codes). Copied from the web's
+     pages.businessPublic.products.modal.blocks.* translations. -->
+<resources>
+    <!-- Purchase-page blocks (product sheet). Copied from the web's
+         pages.businessPublic.products.modal.blocks.* translations. -->
+    <string name="purchase_block_contract_accept">J’ai lu et j’accepte</string>
+    <string name="purchase_block_acknowledge_fallback">Je comprends</string>
+    <string name="purchase_block_form_field_fallback">Votre réponse</string>
+    <string name="purchase_block_form_field_choose">Choisir…</string>
+    <string name="purchase_block_signature_label">Signez ici</string>
+    <string name="purchase_block_signature_clear">Effacer</string>
+    <string name="purchase_block_membership_contract_default">En achetant cet abonnement, vous acceptez ses conditions continues, y compris le calendrier de facturation récurrente indiqué ci-dessus. Votre abonnement se renouvelle automatiquement à chaque période de facturation jusqu’à votre annulation, et vous pouvez l’annuler à tout moment depuis votre compte.</string>
+    <string name="purchase_block_membership_billing_consent_default">J’autorise les prélèvements récurrents sur mon moyen de paiement jusqu’à mon annulation, et je comprends que je peux annuler à tout moment depuis mon compte.</string>
+    <string name="purchase_block_membership_contract_default_with_minimum">En achetant cet abonnement, vous acceptez ses conditions continues, y compris le calendrier de facturation récurrente indiqué ci-dessus. Votre abonnement se renouvelle automatiquement à chaque période de facturation. Vous vous engagez pour au moins %1$s ; ensuite, vous pouvez l’annuler à tout moment depuis votre compte.</string>
+    <string name="purchase_block_membership_billing_consent_default_with_minimum">J’autorise les prélèvements récurrents sur mon moyen de paiement jusqu’à mon annulation, et je comprends que je m’engage pour au moins %1$s, puis que je peux annuler à tout moment depuis mon compte.</string>
+
+    <!-- Product sheet checkout -->
+    <string name="purchase_block_required">Obligatoire</string>
+    <string name="purchase_block_signature_signed">Signé</string>
+    <string name="purchase_block_signature_empty">Non signé</string>
+    <string name="purchase_blocks_incomplete_hint">Remplissez les éléments obligatoires ci-dessus</string>
+    <string name="checkout_discount_code">Code de réduction</string>
+    <string name="checkout_gift_card_code">Code de carte-cadeau</string>
+    <string name="product_subscribe">S\'abonner</string>
+    <string name="product_buy_now">Acheter</string>
+</resources>

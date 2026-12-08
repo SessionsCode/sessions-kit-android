@@ -1,0 +1,226 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Booking one session: tickets, seats, who's attending, the waitlist and checkout. Mirrors the iOS session.* and showtimes.* strings. -->
+<resources>
+    <string name="session_booking_tickets_heading">Tickets</string>
+    <plurals name="session_booking_tickets">
+        <item quantity="one">%1$d ticket</item>
+        <item quantity="other">%1$d tickets</item>
+    </plurals>
+    <plurals name="session_booking_left">
+        <item quantity="one">%1$d left</item>
+        <item quantity="other">%1$d left</item>
+    </plurals>
+    <string name="session_booking_max_per_order">Max %1$d per order</string>
+    <string name="session_booking_add_set">%1$d more %2$s</string>
+    <string name="session_booking_remove_set">%1$d fewer %2$s</string>
+    <string name="session_booking_add_ticket">Add %1$s</string>
+    <string name="session_booking_remove_ticket">Remove %1$s</string>
+    <string name="session_booking_total">Total</string>
+    <!-- The checkout summary's amount for a class the pass being bought pays for. -->
+    <string name="session_booking_covered">Covered</string>
+    <!-- The eyebrow on the pass card with the lowest price per session, at checkout. -->
+    <string name="session_booking_best_value">Best value</string>
+    <string name="session_booking_discount">Discount</string>
+    <string name="session_booking_tax">Tax</string>
+    <string name="session_booking_tip">Tip</string>
+    <string name="session_booking_no_tip">No tip</string>
+    <string name="session_booking_tip_percent">%1$d%%</string>
+    <string name="session_booking_add_ons">Add-ons</string>
+    <string name="session_booking_donation">Add a donation</string>
+    <string name="session_booking_donation_cause">to support %1$s</string>
+    <string name="session_booking_donation_amount">Donation amount</string>
+    <string name="session_booking_donation_line">Donation</string>
+
+    <!-- The viewer's place -->
+    <string name="session_booking_on_waitlist">You’re on the waitlist</string>
+    <string name="session_booking_waitlist_position">#%1$d on the waitlist</string>
+    <string name="session_booking_offered">A spot opened up for you</string>
+    <string name="session_booking_booked">You’re booked</string>
+    <string name="session_booking_going">You’re going</string>
+    <string name="session_booking_you_have">You have %1$s</string>
+    <string name="session_booking_you_have_seat">You have %1$s · Seat %2$s</string>
+
+    <!-- Notices -->
+    <string name="session_booking_full">This session is full</string>
+    <string name="session_booking_waitlist_hint">Join the waitlist and we’ll let you know if a spot opens up.</string>
+    <string name="session_booking_waitlist_hint_automatic">Join the waitlist and you’ll be booked automatically if a spot opens up.</string>
+    <string name="session_booking_sold_out">Sold out</string>
+    <string name="session_booking_sales_ended">Sales ended</string>
+    <!-- A group package's price line: the unit's price, the people it admits, and each one's share. -->
+    <string name="session_booking_group_price">%1$s for %2$d · %3$s each</string>
+    <string name="session_booking_not_on_sale">Tickets aren’t on sale</string>
+    <string name="session_booking_closed">Booking is closed</string>
+
+    <!-- Seats -->
+    <string name="session_booking_choose_seat">Choose a seat</string>
+    <string name="session_booking_choose_seats">Choose seats</string>
+    <string name="session_booking_nothing_picked">Nothing picked</string>
+    <string name="session_booking_clear_selection">Clear</string>
+    <string name="session_booking_remove_seat">Remove %1$s</string>
+    <string name="session_booking_seating">Seating</string>
+    <string name="session_booking_all_sections">All sections</string>
+    <string name="session_booking_section_available">%1$d of %2$d available</string>
+    <string name="session_booking_general_admission">General admission</string>
+    <string name="session_booking_seat">Seat %1$s</string>
+    <string name="session_booking_seats">Seats %1$s</string>
+    <string name="session_booking_seat_yours">Seat %1$s, already yours</string>
+    <string name="session_booking_companion_not_for_sale">Companion seat %1$s, sold only with its wheelchair space</string>
+    <string name="session_booking_seat_unavailable">Seat %1$s, not available</string>
+    <string name="session_booking_seat_withheld">Seat %1$s, not for sale</string>
+    <string name="session_booking_companion_paired">Companion seat %1$s, sold with wheelchair space %2$s</string>
+    <string name="session_booking_wheelchair_space">Wheelchair space %1$s</string>
+    <string name="session_booking_accessible">Accessible</string>
+    <string name="session_booking_obstructed">Obstructed view</string>
+    <string name="session_booking_tap_seat">Tap a seat to hold it while you check out.</string>
+    <plurals name="session_booking_seats_to_pick">
+        <item quantity="one">Pick %1$d more seat, one for each ticket.</item>
+        <item quantity="other">Pick %1$d more seats, one for each ticket.</item>
+    </plurals>
+    <string name="session_booking_seat_taken">Seat %1$s was just taken. Pick another.</string>
+    <string name="session_booking_space_taken">The wheelchair space beside seat %1$s was just taken. Pick another seat.</string>
+    <string name="session_booking_hold_failed">Couldn’t hold that seat. Try again.</string>
+    <string name="session_booking_seat_map">Seat map</string>
+    <string name="session_booking_screen">Screen</string>
+    <string name="session_booking_stage">Stage</string>
+    <string name="session_booking_legend_available">Available</string>
+    <string name="session_booking_legend_selected">Selected</string>
+    <string name="session_booking_legend_taken">Taken</string>
+    <string name="session_booking_legend_withheld">Not for sale</string>
+
+    <!-- Checkout -->
+    <string name="session_booking_join_waitlist">Join waitlist</string>
+    <string name="session_booking_joined_hint">We’ll let you know if a spot opens up.</string>
+    <string name="session_booking_joined_automatic">You’ll be booked automatically if a spot opens up.</string>
+    <string name="session_booking_no_charge">You won’t be charged now.</string>
+    <string name="session_booking_add_code">Add a discount or gift card code</string>
+    <string name="session_booking_discount_code">Discount code</string>
+    <string name="session_booking_gift_card_code">Gift card code</string>
+    <string name="session_booking_apply">Apply</string>
+    <string name="session_booking_book">Book</string>
+    <string name="session_booking_buy_tickets">Buy tickets</string>
+    <string name="session_booking_payments_unavailable">Payments aren’t available for this business right now.</string>
+    <string name="session_booking_fulfil_failed">Your payment went through, but the booking didn’t finish. Try again to finish it.</string>
+
+    <!-- Who's attending -->
+    <string name="session_booking_who_attending">Who’s attending</string>
+    <string name="session_booking_myself">Myself</string>
+    <string name="session_booking_a_guest">A guest</string>
+    <string name="session_booking_child_age">%1$s (age %2$d)</string>
+    <string name="session_booking_not_eligible">%1$s · not eligible</string>
+    <string name="session_booking_ineligible">They don’t meet this session’s age requirement.</string>
+    <string name="session_booking_guest_name">Guest name</string>
+    <string name="session_booking_guest_email">Guest email</string>
+    <!-- Waiting room of a sellout on-sale (the web's sessionSheet.waitingRoom). -->
+    <string name="waiting_room_heading">You’re in line</string>
+    <string name="waiting_room_joining">Finding your place in line…</string>
+    <string name="waiting_room_next">You’re next</string>
+    <plurals name="waiting_room_ahead">
+        <item quantity="one">%1$s person ahead of you</item>
+        <item quantity="other">%1$s people ahead of you</item>
+    </plurals>
+    <string name="waiting_room_wait_under_minute">Less than a minute</string>
+    <plurals name="waiting_room_wait_minutes">
+        <item quantity="one">About %1$d minute</item>
+        <item quantity="other">About %1$d minutes</item>
+    </plurals>
+    <string name="waiting_room_body">This show is expected to sell out, so buyers go through a few at a time. Keep this open: your tickets appear here when it’s your turn.</string>
+    <string name="waiting_room_admitted">It’s your turn. Check out by %1$s.</string>
+    <string name="waiting_room_action">Waiting for your turn</string>
+
+    <!-- Place holds: Continue holds a capped session's places; the countdown beside Pay (the web's sessionSheet.placeHold.*). -->
+    <string name="place_hold_pay_until">You have until %1$s to pay for %2$s.</string>
+    <string name="place_hold_one_minute_left">1 minute left to finish checking out.</string>
+    <string name="place_hold_renewed">You have another %1$s to pay.</string>
+    <string name="place_hold_sold_out_while_checking_out">Sold out while you were checking out</string>
+    <string name="place_hold_hold_ended">Your hold has ended</string>
+    <string name="place_hold_only_left">Only %1$s left</string>
+    <string name="place_hold_sold_out">Sold out</string>
+    <string name="place_hold_go_back">Change your order</string>
+    <string name="place_hold_adjusted">We’ve changed your order to match.</string>
+    <string name="place_hold_remove_to_continue">Remove %1$s to continue.</string>
+    <string name="place_hold_none_left">None left right now</string>
+    <string name="place_hold_none_left_body">Other buyers are checking out with the last ones. They often come back — check again in a few minutes.</string>
+    <string name="place_hold_sold_out_body">There’s nothing left for this date.</string>
+    <string name="place_hold_not_charged">You weren’t charged.</string>
+    <string name="place_hold_not_charged_join_waitlist">You weren’t charged. You can join the waitlist instead.</string>
+    <string name="place_hold_held_for_you">%1$s held for you</string>
+    <plurals name="place_hold_spots">
+        <item quantity="one">%1$d spot</item>
+        <item quantity="other">%1$d spots</item>
+    </plurals>
+    <string name="place_hold_hold_ended_body">Pay now and we’ll check they’re still available.</string>
+    <string name="place_hold_time_left">%1$s left</string>
+    <plurals name="place_hold_minutes_short">
+        <item quantity="one">%1$d min</item>
+        <item quantity="other">%1$d min</item>
+    </plurals>
+    <plurals name="place_hold_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+
+    <!-- Who’s coming: the buyer’s own place and every guest they bring. -->
+    <string name="session_booking_party_heading">Who’s coming</string>
+    <string name="session_booking_party_you">You</string>
+    <string name="session_booking_party_guest">Guest %1$d</string>
+    <string name="session_booking_party_add">Bring a guest</string>
+    <string name="session_booking_party_remove">Remove %1$s</string>
+    <string name="session_booking_party_pick_spot">Pick a spot</string>
+    <string name="session_booking_party_name">Name</string>
+    <string name="session_booking_party_email">Email</string>
+    <string name="session_booking_party_email_error">Check this email address.</string>
+    <string name="session_booking_party_name_error">Add their name.</string>
+    <!-- In a field the business doesn’t ask for. -->
+    <string name="session_booking_party_optional">Optional</string>
+
+    <!-- The booking’s steps: each sheet names itself, and a thin meter over its button says which. -->
+    <string name="session_booking_your_booking">Your booking</string>
+    <string name="session_booking_checkout_heading">Checkout</string>
+    <string name="session_booking_step">Step %1$d of %2$d</string>
+
+    <!-- A class’s places are spots, not tickets: only a performance says tickets. -->
+    <string name="session_booking_prices_heading">Prices</string>
+    <string name="session_booking_choose_spots">Choose spots</string>
+    <string name="session_booking_spot">Spot %1$s</string>
+    <string name="session_booking_spots">Spots %1$s</string>
+    <string name="session_booking_you_have_spot">You have %1$s · Spot %2$s</string>
+    <string name="session_booking_spot_yours">Spot %1$s, already yours</string>
+    <string name="session_booking_spot_unavailable">Spot %1$s, not available</string>
+    <string name="session_booking_spot_withheld">Spot %1$s, not for sale</string>
+    <!-- A picked seat or spot as TalkBack reads it: its name, then that it is picked (the web's spotSelected). -->
+    <string name="session_booking_place_selected">%1$s, selected</string>
+    <string name="session_booking_spot_taken">Spot %1$s was just taken. Pick another.</string>
+    <string name="session_booking_spot_hold_failed">Couldn’t hold that spot. Try again.</string>
+    <string name="session_booking_spot_map">Spot map</string>
+    <plurals name="session_booking_spots_to_pick">
+        <item quantity="one">Pick %1$d more spot.</item>
+        <item quantity="other">Pick %1$d more spots.</item>
+    </plurals>
+    <string name="session_booking_ticket_fee_line">%1$s (%2$s × %3$d)</string>
+    <!-- The subdued line under a ticket type's price on the picker: the per-ticket fee inside it, the fee's name in lower case — "Includes $2.50 booking fee". -->
+    <string name="session_booking_includes_fee">Includes %1$s %2$s</string>
+    <!-- The subdued line under a group rate's price on the picker: the fee is charged on each ticket in the set — "Includes $1.00 booking fee each". -->
+    <string name="session_booking_includes_fee_each">Includes %1$s %2$s each</string>
+    <string name="session_booking_ticket_fee">Fee</string>
+    <string name="session_booking_ticket_line">%1$d× %2$s</string>
+    <string name="session_booking_ticket_set">%1$d tickets · %2$s</string>
+    <!-- "Buy a pass" at checkout: a pass bought with the booking and spent on it. -->
+    <string name="session_booking_buy_pass">Buy a pass</string>
+    <string name="session_booking_buy_pass_hint">Use it for this booking</string>
+    <string name="session_booking_buy_pass_book_with_it">Your pass is in your account. Book again to use it.</string>
+    <plurals name="session_booking_credit_count">
+        <item quantity="one">%d credit</item>
+        <item quantity="other">%d credits</item>
+    </plurals>
+    <string name="session_booking_credit_included">Included</string>
+    <string name="session_booking_order_summary">Order summary</string>
+    <string name="session_booking_order_summary_show">Show the order summary</string>
+    <string name="session_booking_credit_plus_money">%1$s + %2$s</string>
+    <string name="session_booking_party_removed">%1$s removed</string>
+    <string name="session_booking_party_undo">Undo</string>
+    <string name="session_booking_party_guest_generic">Guest</string>
+    <string name="session_booking_party_add_another">Bring another guest</string>
+    <string name="session_booking_party_add_ticket">Add another ticket</string>
+    <string name="manage_update_no_charge">No charge</string>
+    <string name="manage_update_back">%1$s back</string>
+</resources>

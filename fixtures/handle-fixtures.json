@@ -1,0 +1,37 @@
+{
+  "description": "Sessions Kit business-handle normalization, read by both platforms' tests (contract 5). Rules: trim, then a full Sessions link (with a scheme, or starting with a host such as go.sessions.website or business.sessions.website) gives its first path segment; then surrounding slashes go, one leading @ is optional, and it is lowercased. What's left must match ^[a-z0-9](?:[a-z0-9_-]*[a-z0-9])?$ (the server's business-app handle pattern), else the business is invalid (null): the element draws nothing and logs once, never throws.",
+  "cases": [
+    {"input": "harbour-yoga-4f2a", "handle": "harbour-yoga-4f2a"},
+    {"input": "@harbour-yoga-4f2a", "handle": "harbour-yoga-4f2a"},
+    {"input": "  @Harbour-Yoga-4F2A \n", "handle": "harbour-yoga-4f2a"},
+    {"input": "/@pulse-strength-demo/", "handle": "pulse-strength-demo"},
+    {
+      "input": "https://go.sessions.website/@harbour-yoga-4f2a",
+      "handle": "harbour-yoga-4f2a"
+    },
+    {
+      "input": "https://go.sessions.website/@harbour-yoga-4f2a/schedule?view=week",
+      "handle": "harbour-yoga-4f2a"
+    },
+    {
+      "input": "https://go.sessions.website/pulse-strength-demo#top",
+      "handle": "pulse-strength-demo"
+    },
+    {"input": "go.sessions.website/@my_gym", "handle": "my_gym"},
+    {"input": "business.sessions.website/@my-gym", "handle": "my-gym"},
+    {
+      "input": "https://business.sessions.website/@my-gym/settings",
+      "handle": "my-gym"
+    },
+    {"input": "", "handle": null},
+    {"input": "   @ ", "handle": null},
+    {"input": "@@my-gym", "handle": null},
+    {"input": "my gym", "handle": null},
+    {"input": "my\tgym", "handle": null},
+    {"input": "my-gym!", "handle": null},
+    {"input": "-my-gym", "handle": null},
+    {"input": "my-gym-", "handle": null},
+    {"input": "my.gym", "handle": null},
+    {"input": "https://go.sessions.website/", "handle": null}
+  ]
+}

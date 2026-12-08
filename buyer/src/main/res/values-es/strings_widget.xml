@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_next_booking_name">Próxima reserva</string>
+    <string name="widget_next_booking_description">Tu próxima clase, cuándo empieza y tu lugar.</string>
+    <string name="widget_next_booking_next">Próximo</string>
+    <string name="widget_next_booking_empty">Nada reservado</string>
+    <string name="widget_next_booking_empty_detail">Tu próxima reserva aparecerá aquí.</string>
+    <plurals name="widget_next_booking_more">
+        <item quantity="one">+%d reserva más</item>
+        <item quantity="other">+%d reservas más</item>
+    </plurals>
+    <string name="widget_next_booking_today">Hoy</string>
+    <string name="widget_next_booking_tomorrow">Mañana</string>
+    <string name="widget_next_booking_spot_caps">LUGAR</string>
+    <string name="widget_next_booking_spots_caps">LUGARES</string>
+    <plurals name="widget_next_booking_people">
+        <item quantity="one">%d persona</item>
+        <item quantity="other">%d personas</item>
+    </plurals>
+</resources>

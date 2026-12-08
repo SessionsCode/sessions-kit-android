@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="design_accountCard_signedIn">Connecté</string>
+    <string name="design_accountCard_signIn_title">Se connecter avec Sessions</string>
+    <string name="design_accountCard_signIn_action">Se connecter</string>
+    <string name="design_accountCard_signOut">Se déconnecter</string>
+    <string name="design_accountCard_menu">Actions du compte</string>
+    <string name="design_accountCard_open">Ouvrir votre compte Sessions</string>
+    <string name="design_accountCard_loading">Chargement de votre compte</string>
+    <string name="design_accountCard_signedInAs">Connecté en tant que %1$s</string>
+    <string name="design_accountCard_settings">Paramètres du compte</string>
+    <string name="design_accountCard_passkey_title">Connectez-vous plus vite avec une clé d’accès</string>
+    <string name="design_accountCard_passkey_add">Ajouter</string>
+    <string name="design_accountCard_passkey_menu">Ajouter une clé d’accès</string>
+</resources>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The account card every app draws (SessionsAccountCard). Mirrors SessionsDesignSystem's SignIn.xcstrings `account.card.*`. -->
+<resources>
+    <string name="design_accountCard_signedIn">Signed in</string>
+    <string name="design_accountCard_signIn_title">Sign in with Sessions</string>
+    <string name="design_accountCard_signIn_action">Sign in</string>
+    <string name="design_accountCard_signOut">Sign out</string>
+    <string name="design_accountCard_menu">Account actions</string>
+    <string name="design_accountCard_open">Open your Sessions account</string>
+    <string name="design_accountCard_loading">Loading your account</string>
+    <string name="design_accountCard_signedInAs">Signed in as %1$s</string>
+    <string name="design_accountCard_settings">Account settings</string>
+    <string name="design_accountCard_passkey_title">Sign in faster with a passkey</string>
+    <string name="design_accountCard_passkey_add">Add</string>
+    <string name="design_accountCard_passkey_menu">Add a passkey</string>
+</resources>

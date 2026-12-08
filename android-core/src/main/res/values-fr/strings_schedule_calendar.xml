@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="design_schedule_mode_label">Affichage</string>
+    <string name="design_schedule_mode_list">Liste</string>
+    <string name="design_schedule_mode_week">Semaine</string>
+    <string name="design_schedule_mode_month">Mois</string>
+    <string name="design_schedule_previousWeek">Semaine précédente</string>
+    <string name="design_schedule_nextWeek">Semaine suivante</string>
+    <string name="design_schedule_previousMonth">Mois précédent</string>
+    <string name="design_schedule_nextMonth">Mois suivant</string>
+    <string name="design_schedule_week_empty">Rien de réservé cette semaine</string>
+    <string name="design_schedule_day_empty">Rien de réservé ce jour-là</string>
+    <string name="design_schedule_day_booked">Réservé</string>
+</resources>

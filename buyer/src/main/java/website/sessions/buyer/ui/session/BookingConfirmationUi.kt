@@ -1,0 +1,669 @@
+package website.sessions.buyer.ui.session
+
+import website.sessions.core.vocabulary.Vocabulary
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.layout.layout
+import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Map
+import androidx.compose.runtime.LaunchedEffect
+import android.content.ClipData
+import android.content.ClipboardManager
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.EditCalendar
+import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
+import website.sessions.core.design.Avatar
+import website.sessions.core.design.initials
+import java.time.Duration
+import java.time.Instant
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Undo
+import androidx.compose.material.icons.outlined.ConfirmationNumber
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.MailOutline
+import androidx.compose.material.icons.outlined.MeetingRoom
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import website.sessions.buyer.R
+import website.sessions.buyer.data.BookedPayment
+import website.sessions.buyer.data.NextStep
+import website.sessions.core.design.LocalBrandTheme
+import website.sessions.core.design.LocalToastCenter
+import website.sessions.core.design.SessionsType
+import website.sessions.core.design.Spacing
+import website.sessions.core.util.Money
+import website.sessions.core.util.formatShortDateTime
+import java.time.ZoneId
+import java.util.Locale
+
+/**
+ * The line under "You’re in!": what paid and what is left — "Drop-In Class · 2 remaining", a card's
+ * amount — or null when nothing paid. The web's booked row (`BookingStatusSecondary`).
+ */
+@Composable
+fun bookedPaymentLine(payment: BookedPayment?, currency: String): String? = when (payment) {
+    null -> null
+    is BookedPayment.Card -> Money.format(payment.amount, currency)
+    is BookedPayment.Credit -> when (val remaining = payment.remaining) {
+        null -> payment.name
+        0 -> "${payment.name} · ${stringResource(R.string.booking_confirmation_none_remaining)}"
+        else -> "${payment.name} · ${pluralStringResource(R.plurals.booking_confirmation_remaining, remaining, remaining)}"
+    }
+}
+
+/**
+ * The booking's confirmation code: a "CONFIRMATION" eyebrow over the code in monospace, and a copy
+ * button that puts it on the clipboard and says so. The web's `ConfirmationCodeChip`.
+ */
+@Composable
+fun ConfirmationCodeChip(code: String, modifier: Modifier = Modifier) {
+    val brand = LocalBrandTheme.current
+    val context = LocalContext.current
+    val toasts = LocalToastCenter.current
+    val copied = stringResource(R.string.booking_confirmation_code_copied)
+    val eyebrow = stringResource(R.string.booking_confirmation_code_eyebrow)
+    Row(
+        modifier
+            .background(brand.surfaceTertiaryBackground, brand.radii.mdShape)
+            .padding(start = Spacing.md, top = Spacing.xs, bottom = Spacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // Read out a character at a time ("A B 1 2 C D"), as it is read to the desk — never as a word.
+        val spelled = remember(code) { spelledOut(code) }
+        Column(Modifier.semantics(mergeDescendants = true) { contentDescription = "$eyebrow, $spelled" }) {
+            Text(
+                eyebrow.uppercase(Locale.getDefault()),
+                style = SessionsType.captionStrong,
+                color = brand.surfacePrimaryTextSubdued,
+            )
+            Text(
+                code,
+                style = SessionsType.rowTitle.copy(fontFamily = FontFamily.Monospace),
+                color = brand.surfacePrimaryText,
+            )
+        }
+        IconButton(onClick = {
+            context.getSystemService(ClipboardManager::class.java)
+                ?.setPrimaryClip(ClipData.newPlainText(eyebrow, code))
+            toasts.show(copied)
+        }) {
+            Icon(
+                Icons.Outlined.ContentCopy,
+                contentDescription = stringResource(R.string.booking_confirmation_code_copy),
+                tint = brand.surfacePrimaryTextSubdued,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+    }
+}
+
+/**
+ * A booking's confirmation code as one quiet line at the foot of a booked view: a thin wrapper
+ * over android-core's [website.sessions.core.design.ConfirmationCodeLine], kept under its old
+ * name so the buyer's other booked views keep calling it.
+ */
+@Composable
+fun ConfirmationCodeLine(code: String, modifier: Modifier = Modifier) =
+    website.sessions.core.design.ConfirmationCodeLine(code, modifier)
+
+/**
+ * Where the check-in is, for its timeline step: the address, and Open in Maps / Copy address; with
+ * the place's coordinates and the platform Mapbox token (root `services.mapBox.token`), its map.
+ */
+data class CheckInPlace(
+    val address: String?,
+    val onOpenMaps: () -> Unit,
+    val onCopyAddress: (() -> Unit)?,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val mapboxToken: String? = null,
+)
+
+@Composable
+private fun CheckInPlaceRow(place: CheckInPlace) {
+    val brand = LocalBrandTheme.current
+    var menuOpen by remember { mutableStateOf(false) }
+    // One card under the step's time: the place's map edge to edge across its top, then a pin and
+    // the address with ⋯ (Open in Maps, Copy address); the card itself opens maps — the web's
+    // `CheckInPlaceCard`. The app has no map SDK, so the map is a Mapbox Static Images tile (as the
+    // home page's location block draws it); no token or no coordinates, and the card is the row alone.
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+    val mapUrl = if (place.latitude != null && place.longitude != null && !place.mapboxToken.isNullOrBlank()) {
+        website.sessions.buyer.ui.home.blocks.mapboxStaticMapUrl(
+            place.latitude,
+            place.longitude,
+            brand.accent.toArgb(),
+            brand.colorScheme == website.sessions.core.design.BrandColorScheme.Dark,
+            place.mapboxToken,
+        )
+    } else {
+        null
+    }
+    Column(
+        Modifier
+            .padding(top = Spacing.sm)
+            .fillMaxWidth()
+            .clip(shape)
+            .background(brand.surfacePrimaryText.copy(alpha = 0.05f))
+            .border(1.dp, brand.surfacePrimaryText.copy(alpha = 0.1f), shape)
+            .clickable(onClick = place.onOpenMaps),
+    ) {
+        if (mapUrl != null) {
+            var loaded by remember(mapUrl) { mutableStateOf(false) }
+            var failed by remember(mapUrl) { mutableStateOf(false) }
+            if (!failed) {
+                Box(Modifier.fillMaxWidth().height(112.dp).background(brand.surfacePrimaryText.copy(alpha = 0.06f))) {
+                    if (!loaded) website.sessions.core.design.SkeletonView(Modifier.matchParentSize(), shape = androidx.compose.ui.graphics.RectangleShape)
+                    coil.compose.AsyncImage(
+                        model = mapUrl,
+                        // Decorative: the address is right below as text.
+                        contentDescription = null,
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        onSuccess = { loaded = true },
+                        onError = { failed = true },
+                        modifier = Modifier.matchParentSize(),
+                    )
+                }
+            }
+        }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = Spacing.md)
+            .heightIn(min = 48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Outlined.Place, contentDescription = null, tint = brand.accentText, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(Spacing.sm))
+        Text(
+            place.address ?: "",
+            style = SessionsType.rowSubtitle,
+            color = brand.surfacePrimaryText,
+            modifier = Modifier.weight(1f),
+        )
+        Box {
+            IconButton(onClick = { menuOpen = true }) {
+                Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.session_directions), tint = brand.surfacePrimaryTextSubdued)
+            }
+            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.homeblocks_location_open_in_maps)) },
+                    leadingIcon = { Icon(Icons.Outlined.Map, contentDescription = null) },
+                    onClick = {
+                        menuOpen = false
+                        place.onOpenMaps()
+                    },
+                )
+                place.onCopyAddress?.let { copy ->
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.session_copy_address)) },
+                        leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null) },
+                        onClick = {
+                            menuOpen = false
+                            copy()
+                        },
+                    )
+                }
+            }
+        }
+    }
+    }
+}
+
+/** [code] with a space between its characters, so a screen reader spells it: "AB12" → "A B 1 2". */
+internal fun spelledOut(code: String): String = website.sessions.core.design.spelledOutCode(code)
+
+/**
+ * "Spot 18", or "Spots 18 and 27" in number order however they were picked; "Seat E11" / "Seats W1, C1"
+ * where the places are tickets ([spots] false). Null without a label.
+ */
+@Composable
+internal fun placesSeatsLabel(labels: List<String>, spots: Boolean): String? = when {
+    labels.isEmpty() -> null
+    !spots && labels.size == 1 -> stringResource(R.string.session_booking_seat, labels[0])
+    !spots -> stringResource(R.string.session_booking_seats, labels.joinToString(", "))
+    labels.size == 1 -> stringResource(R.string.session_booking_spot, labels[0])
+    else -> stringResource(
+        R.string.session_booking_spots,
+        labels.sortedWith(compareBy({ it.toIntOrNull() ?: Int.MAX_VALUE }, { it })).let { sorted ->
+            stringResource(R.string.alerts_list_and, sorted.dropLast(1).joinToString(", "), sorted.last())
+        },
+    )
+}
+
+/**
+ * Who is coming and where, under "You’re in!" as on iPhone: "2 people · Spot 3" for a class booked
+ * for a party, "Spot 4" for one place on a spot map, "2 tickets · Seats A1, A2" where the places are
+ * [tickets]; null for one unseated place.
+ */
+@Composable
+fun bookedPartyLine(admissions: Int, seatLabels: List<String>, tickets: Boolean): String? {
+    val count = when {
+        tickets && admissions >= 1 -> pluralStringResource(R.plurals.session_booking_tickets, admissions, admissions)
+        admissions > 1 -> pluralStringResource(R.plurals.manage_people, admissions, admissions)
+        else -> null
+    }
+    return listOfNotNull(count, placesSeatsLabel(seatLabels, spots = !tickets))
+        .takeIf { it.isNotEmpty() }
+        ?.joinToString(" · ")
+}
+
+/**
+ * "What happens next" for a confirmed booking, as the web's `WhatHappensNext` draws it: each step
+ * behind a round icon, the icons joined by a rail, in the order they happen. Dates are short
+ * ("Tue, Dec 1 · 4:30 PM") on [zone]'s clock — the business's.
+ */
+@Composable
+fun WhatHappensNextTimeline(
+    steps: List<NextStep>,
+    zone: ZoneId,
+    modifier: Modifier = Modifier,
+    /** The check-in's address and its ⋮ (Open in Maps, Copy address): the step the buyer acts on. */
+    checkInPlace: CheckInPlace? = null,
+    /**
+     * Drawn under steps already done (the booked card's "You’re booked" and "Paid"): the door rings
+     * in the accent rather than filling, so the filled check at the head stays the one piece of news.
+     */
+    ringsDoor: Boolean = false,
+) {
+    if (steps.isEmpty()) return
+    Column(modifier.fillMaxWidth()) {
+        steps.forEachIndexed { index, step ->
+            when (step) {
+                is NextStep.ConfirmationSent -> TimelineRow(
+                    icon = Icons.Outlined.MailOutline,
+                    title = stringResource(if (step.tickets) R.string.booking_next_tickets_sent else R.string.booking_next_confirmation_sent),
+                    inlineTime = stringResource(R.string.booking_next_sent_today),
+                    past = true,
+                    last = index == steps.lastIndex,
+                )
+                is NextStep.FreeCancellationCloses -> TimelineRow(
+                    icon = Icons.AutoMirrored.Outlined.Undo,
+                    title = stringResource(R.string.booking_next_free_cancellation),
+                    time = remember(step.at, zone) { formatShortDateTime(step.at, zone) },
+                    detail = stringResource(R.string.booking_next_free_cancellation_detail),
+                    last = index == steps.lastIndex,
+                )
+                is NextStep.CheckIn -> TimelineRow(
+                    icon = Icons.Outlined.MeetingRoom,
+                    title = step.place?.let { stringResource(R.string.booking_next_check_in, it) }
+                        ?: stringResource(R.string.booking_next_check_in_no_place),
+                    time = remember(step.at, zone) { formatShortDateTime(step.at, zone) },
+                    last = index == steps.lastIndex,
+                    strong = !ringsDoor,
+                    ringed = ringsDoor,
+                    place = checkInPlace,
+                )
+                is NextStep.ShowTickets -> TimelineRow(
+                    icon = Icons.Outlined.ConfirmationNumber,
+                    title = step.place?.let { stringResource(R.string.booking_next_show_tickets_at, it) }
+                        ?: stringResource(R.string.booking_next_show_tickets),
+                    time = remember(step.at, zone) { formatShortDateTime(step.at, zone) },
+                    last = index == steps.lastIndex,
+                    ringed = ringsDoor,
+                    // The door's map and address, as a check-in's: the place said once, here.
+                    place = checkInPlace,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * One step: its icon (filled once it has happened, outlined while it is ahead) with the rail running
+ * down to the next, then the title — the time beside it for a step already done ("Confirmation sent
+ * Today"), under it for one ahead — and any detail.
+ */
+@Composable
+internal fun TimelineRow(
+    icon: ImageVector,
+    title: String,
+    last: Boolean,
+    time: String? = null,
+    inlineTime: String? = null,
+    detail: String? = null,
+    past: Boolean = false,
+    /** The step the buyer acts on: the icon filled in the accent. */
+    strong: Boolean = false,
+    /** The step ahead the buyer acts on, under a filled head: an accent ring and glyph. */
+    ringed: Boolean = false,
+    place: CheckInPlace? = null,
+    /** At the title row's end: the head's door button and ⋮, the paid step's View receipt. */
+    trailing: (@Composable () -> Unit)? = null,
+    /** Under the title, time and detail: the head's confirmation code. */
+    extra: (@Composable () -> Unit)? = null,
+) {
+    val brand = LocalBrandTheme.current
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+        Column(Modifier.fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(
+                Modifier
+                    .size(TimelineIconSize)
+                    .then(
+                        if (strong) {
+                            Modifier.background(brand.accent, brand.radii.roundShape)
+                        } else if (ringed) {
+                            Modifier
+                                .background(brand.surfaceTertiaryBackground, brand.radii.roundShape)
+                                .border(1.5.dp, brand.accent, brand.radii.roundShape)
+                        } else if (past) {
+                            Modifier.background(brand.surfaceTertiaryBackground, brand.radii.roundShape)
+                        } else {
+                            Modifier.border(1.dp, brand.surfacePrimaryBorder, brand.radii.roundShape)
+                        },
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    icon,
+                    contentDescription = null,
+                    tint = if (strong) brand.accentOn else if (ringed) brand.accentText else if (past) brand.surfacePrimaryText else brand.surfacePrimaryTextSubdued,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+            if (!last) {
+                Box(
+                    if (strong) {
+                        // From the filled head, the step that's done hands off down the rail: the
+                        // accent fading into the timeline's grey by the time it leaves the row, the
+                        // web booked card's rail.
+                        Modifier
+                            .padding(top = Spacing.xs)
+                            .width(3.dp)
+                            .weight(1f)
+                            .background(
+                                Brush.verticalGradient(0f to brand.accent, 0.85f to brand.surfacePrimaryBorder),
+                                RoundedCornerShape(topStart = 1.5.dp, topEnd = 1.5.dp),
+                            )
+                    } else {
+                        Modifier
+                            .padding(vertical = Spacing.xs)
+                            .width(2.dp)
+                            .weight(1f)
+                            .background(brand.surfacePrimaryBorder)
+                    },
+                )
+            }
+        }
+        Column(
+            Modifier
+                .weight(1f)
+                .padding(top = Spacing.xs, bottom = if (last) 0.dp else Spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                Column(
+                    Modifier.weight(1f).semantics(mergeDescendants = true) {},
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        Text(
+                            title,
+                            style = if (past) SessionsType.rowTitleStrong else SessionsType.rowTitle,
+                            color = brand.surfacePrimaryText,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        inlineTime?.let {
+                            Text(it, style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    time?.let { Text(it, style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued) }
+                    detail?.let { Text(it, style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued) }
+                }
+                trailing?.let {
+                    // Its 48dp targets centred on the title's line (and so the icon), taking only
+                    // that line's height, so they never push the title or the next step down.
+                    Box(
+                        Modifier.layout { measurable, constraints ->
+                            val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
+                            val line = 24.dp.roundToPx()
+                            layout(placeable.width, line) { placeable.place(0, (line - placeable.height) / 2) }
+                        },
+                    ) { it() }
+                }
+            }
+            extra?.let {
+                // Its 48dp touch targets overhang the line rather than spacing it out.
+                Box(
+                    Modifier.layout { measurable, constraints ->
+                        val placeable = measurable.measure(constraints)
+                        val top = 6.dp.roundToPx()
+                        val bottom = 12.dp.roundToPx()
+                        layout(placeable.width, (placeable.height - top - bottom).coerceAtLeast(0)) { placeable.place(0, -top) }
+                    },
+                ) { it() }
+            }
+            place?.let { CheckInPlaceRow(it) }
+        }
+    }
+}
+
+private val TimelineIconSize = 32.dp
+
+/**
+ * The booked view's lead, as the web's booked row says it the moment a place lands: the title, who
+ * is coming and where ([partyLine], "2 people · Spot 3"), the line of what paid, then the code chip.
+ * [title] is "You’re in!" (or the guest's own).
+ */
+@Composable
+fun BookedHeadline(title: String, paymentLine: String?, modifier: Modifier = Modifier, partyLine: String? = null) {
+    val brand = LocalBrandTheme.current
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(title, style = SessionsType.sectionTitle, color = brand.surfacePrimaryText, modifier = Modifier.semantics { heading() })
+        partyLine?.let { Text(it, style = SessionsType.rowSubtitle, color = brand.surfacePrimaryText) }
+        paymentLine?.let { Text(it, style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued) }
+    }
+}
+
+/**
+ * One "Add to calendar" control in place of two links that truncated side by side: an outlined button
+ * opening a menu of "Calendar app" (the .ics feed, which Android hands to the calendar app) and
+ * "Google Calendar". iPhone draws the same choice as a `Menu` of Apple Calendar and Google Calendar.
+ * Nothing when the session has neither link.
+ */
+@Composable
+fun AddToCalendarButton(
+    calendarUrl: String?,
+    googleCalendarUrl: String?,
+    onOpen: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    if (calendarUrl == null && googleCalendarUrl == null) return
+    val brand = LocalBrandTheme.current
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        OutlinedButton(
+            onClick = { open = true },
+            enabled = enabled,
+            shape = brand.radii.buttonShape,
+            // The web's default button: a neutral surface, never the accent — the booking's strong
+            // colour is for the booking itself.
+            border = BorderStroke(1.dp, brand.surfacePrimaryBorder),
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = brand.surfacePrimaryText.copy(alpha = 0.05f),
+                contentColor = brand.surfacePrimaryText,
+            ),
+            contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.md),
+        ) {
+            Icon(Icons.Outlined.EditCalendar, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(Spacing.sm))
+            Text(stringResource(R.string.session_calendar_add), style = SessionsType.rowTitleStrong)
+        }
+        DropdownMenu(
+            expanded = open,
+            onDismissRequest = { open = false },
+            containerColor = brand.surfacePrimaryBackground,
+        ) {
+            calendarUrl?.let { url ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.session_calendar_app), color = brand.surfacePrimaryText) },
+                    leadingIcon = { Icon(Icons.Outlined.CalendarMonth, contentDescription = null, tint = brand.surfacePrimaryText) },
+                    onClick = {
+                        open = false
+                        onOpen(url)
+                    },
+                )
+            }
+            googleCalendarUrl?.let { url ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.session_calendar_google), color = brand.surfacePrimaryText) },
+                    leadingIcon = { Icon(Icons.Outlined.Event, contentDescription = null, tint = brand.surfacePrimaryText) },
+                    onClick = {
+                        open = false
+                        onOpen(url)
+                    },
+                )
+            }
+        }
+    }
+}
+
+/**
+ * "Add to calendar" as a row of a booked card's ⋯ menu, where the outlined [AddToCalendarButton]
+ * used to sit under the card: one link opens straight away; both open the same choice the button
+ * offered — "Calendar app" (the .ics feed, which Android hands to the calendar app) or "Google
+ * Calendar" — beside the row. [close] closes the ⋯ menu. Nothing when the session has neither link.
+ */
+@Composable
+fun AddToCalendarMenuItem(calendarUrl: String?, googleCalendarUrl: String?, onOpen: (String) -> Unit, close: () -> Unit) {
+    if (calendarUrl == null && googleCalendarUrl == null) return
+    val brand = LocalBrandTheme.current
+    var choosing by remember { mutableStateOf(false) }
+    Box {
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.session_calendar_add), color = brand.surfacePrimaryText) },
+            leadingIcon = { Icon(Icons.Outlined.EditCalendar, contentDescription = null, tint = brand.surfacePrimaryText) },
+            onClick = {
+                val only = if (calendarUrl == null) googleCalendarUrl else if (googleCalendarUrl == null) calendarUrl else null
+                if (only != null) {
+                    close()
+                    onOpen(only)
+                } else {
+                    choosing = true
+                }
+            },
+        )
+        DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }, containerColor = brand.surfacePrimaryBackground) {
+            listOfNotNull(
+                calendarUrl?.let { Triple(R.string.session_calendar_app, Icons.Outlined.CalendarMonth, it) },
+                googleCalendarUrl?.let { Triple(R.string.session_calendar_google, Icons.Outlined.Event, it) },
+            ).forEach { (label, icon, url) ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(label), color = brand.surfacePrimaryText) },
+                    leadingIcon = { Icon(icon, contentDescription = null, tint = brand.surfacePrimaryText) },
+                    onClick = {
+                        choosing = false
+                        close()
+                        onOpen(url)
+                    },
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The booked sheet's way back to the session, as the web's: the instructor's photo, "About this
+ * class", "Lucy Hua · 50 minutes" (the length from start to end), a chevron. One TalkBack stop.
+ */
+@Composable
+fun AboutSessionRow(
+    activityType: String?,
+    instructorName: String?,
+    instructorImageUrl: String?,
+    startAt: Instant,
+    endAt: Instant?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val brand = LocalBrandTheme.current
+    val minutes = endAt?.let { Duration.between(startAt, it).toMinutes().toInt() }?.takeIf { it > 0 }
+    val line = listOfNotNull(
+        instructorName?.takeIf { it.isNotBlank() },
+        minutes?.let { pluralStringResource(R.plurals.booking_about_minutes, it, it) },
+    ).takeIf { it.isNotEmpty() }?.joinToString(" · ")
+    ListItem(
+        headlineContent = { Text(aboutHeading(activityType), style = SessionsType.rowTitleStrong) },
+        supportingContent = line?.let { { Text(it, style = SessionsType.rowSubtitle) } },
+        leadingContent = instructorName?.takeIf { it.isNotBlank() }?.let { name ->
+            { Avatar(instructorImageUrl, initials(name), diameter = 44.dp) }
+        },
+        trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+        colors = ListItemDefaults.colors(
+            containerColor = brand.surfacePrimaryBackground,
+            headlineColor = brand.surfacePrimaryText,
+            supportingColor = brand.surfacePrimaryTextSubdued,
+            trailingIconColor = brand.surfacePrimaryTextSubdued,
+        ),
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) {},
+    )
+}
+
+/** "About this class", "… session", "… appointment", "… game", "… show": the web's `aboutHeading`. */
+@Composable
+internal fun aboutHeading(activityType: String?): String = stringResource(
+    when {
+        // A show (`performance.theater`, `film.screening` …) by android-core's one list, as the
+        // booked page's About row asks it. An untyped activity is not a show here.
+        activityType != null && Vocabulary.activitySaysTickets(activityType) -> R.string.booking_about_showtime
+        else -> when (activityType?.lowercase()) {
+            "class" -> R.string.booking_about_class
+            "appointment" -> R.string.booking_about_appointment
+            "game", "match", "fixture" -> R.string.booking_about_game
+            "performance", "showtime", "show" -> R.string.booking_about_showtime
+            else -> R.string.booking_about_session
+        }
+    },
+)

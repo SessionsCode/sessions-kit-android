@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      Theme.Sessions: what a Views host's SessionsElementView draws with when
+      its theme source is "app". Each defaults to the host theme's own
+      attribute (see themes_kit.xml); override any in a style that extends
+      Theme.Sessions.
+    -->
+    <attr name="sessionsAccentColor" format="color" />
+    <attr name="sessionsBackgroundColor" format="color" />
+    <attr name="sessionsSurfaceColor" format="color" />
+    <attr name="sessionsTextColor" format="color" />
+    <attr name="sessionsCornerRadius" format="dimension" />
+
+    <declare-styleable name="SessionsElementView">
+        <!-- Which Sessions element the view shows. -->
+        <attr name="sessionsElement" format="enum">
+            <enum name="schedule" value="0" />
+            <enum name="appointments" value="1" />
+            <enum name="products" value="2" />
+            <enum name="account" value="3" />
+            <enum name="reservations" value="4" />
+            <enum name="passes" value="5" />
+            <enum name="memberCard" value="6" />
+        </attr>
+        <!-- Where its look comes from: the business's brand (default), or the app's theme. -->
+        <attr name="sessionsThemeSource" format="enum">
+            <enum name="business" value="0" />
+            <enum name="app" value="1" />
+        </attr>
+    </declare-styleable>
+</resources>

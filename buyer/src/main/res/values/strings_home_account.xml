@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The home page's "You at <business>" account card (ui/home/BusinessHomeAccountCard).
+  The same copy as the web's (pages.businessPublic.homeAccount) and iPhone's card.
+-->
+<resources>
+    <string name="home_account_title">You at %1$s</string>
+    <string name="home_account_account_link">Sessions account</string>
+    <string name="home_account_up_next">Up next</string>
+    <string name="home_account_waitlisted">On the waitlist</string>
+    <string name="home_account_spot">Spot %1$s</string>
+    <string name="home_account_more">+%1$d</string>
+    <string name="home_account_book_more">Book more</string>
+    <string name="home_account_empty_title">Nothing booked</string>
+    <string name="home_account_empty_body">Your next booking shows up here</string>
+    <string name="home_account_empty_action">Find a time</string>
+    <string name="home_account_passes_title">Get a pass</string>
+    <string name="home_account_passes_body">See what’s on offer</string>
+    <string name="home_account_progress">%1$d of %2$d</string>
+    <string name="home_account_goal_met">Goal met</string>
+    <string name="home_account_next_milestone">Next milestone</string>
+    <string name="home_account_unlimited">Unlimited</string>
+    <string name="home_account_renews">Renews %1$s</string>
+    <string name="home_account_on_hold">On hold</string>
+    <string name="home_account_on_hold_until">On hold until %1$s</string>
+    <string name="home_account_hold_scheduled">On hold from %1$s to %2$s</string>
+    <string name="home_account_ends">Ends %1$s</string>
+    <string name="home_account_billing_issue">Payment didn’t go through</string>
+    <string name="home_account_expires">Expires %1$s</string>
+    <string name="home_account_gift_balance">Balance %1$s</string>
+    <plurals name="home_account_tickets">
+        <item quantity="one">%1$d ticket</item>
+        <item quantity="other">%1$d tickets</item>
+    </plurals>
+    <plurals name="home_account_left">
+        <item quantity="one">%1$d left</item>
+        <item quantity="other">%1$d left</item>
+    </plurals>
+    <plurals name="home_account_to_go">
+        <item quantity="one">%1$d to go</item>
+        <item quantity="other">%1$d to go</item>
+    </plurals>
+    <plurals name="home_account_more_seats">
+        <item quantity="one">%1$d more seat</item>
+        <item quantity="other">%1$d more seats</item>
+    </plurals>
+    <plurals name="home_account_more_passes">
+        <item quantity="one">%1$d more pass</item>
+        <item quantity="other">%1$d more passes</item>
+    </plurals>
+    <string name="milestone_title">Your milestones</string>
+    <string name="milestone_attended">attended</string>
+    <string name="milestone_next_at">Next milestone: %1$d</string>
+    <string name="milestone_book_next">See the schedule</string>
+    <string name="milestone_reached">reached</string>
+    <string name="home_account_next_eyebrow">Next</string>
+    <string name="home_account_book">Book</string>
+    <string name="home_account_fraction">%1$d/%2$d</string>
+    <string name="home_account_menu">Account actions</string>
+    <string name="home_account_menu_settings">Account settings</string>
+    <string name="home_account_menu_sign_out">Sign out</string>
+    <plurals name="home_account_all_booked">
+        <item quantity="one">%1$d booked</item>
+        <item quantity="other">%1$d booked</item>
+    </plurals>
+    <plurals name="home_account_milestone_unit">
+        <item quantity="one">class</item>
+        <item quantity="other">classes</item>
+    </plurals>
+</resources>

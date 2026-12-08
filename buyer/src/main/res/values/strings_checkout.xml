@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Guest checkout fields and shared checkout copy. -->
+<resources>
+    <string name="checkout_guest_heading">Your details</string>
+    <string name="checkout_guest_name">Name</string>
+    <string name="checkout_guest_email">Email</string>
+    <string name="checkout_guest_account_note">We’ll email your confirmation, and make you a Sessions account you can sign in to later</string>
+    <string name="checkout_no_payments">Payments aren’t available for this business right now</string>
+    <!-- Product checkout preview and codes -->
+    <string name="checkout_apply_code">Apply</string>
+    <string name="checkout_remove_code">Remove</string>
+    <string name="checkout_code_applied">%1$s · %2$s</string>
+    <string name="checkout_discount_invalid">Discount code not recognized. Check for typos and try again.</string>
+    <string name="checkout_gift_card_invalid">Gift card not recognized. Check for typos and try again.</string>
+    <string name="checkout_subtotal">Subtotal</string>
+    <string name="checkout_discount">Discount</string>
+    <string name="checkout_tax">Tax</string>
+    <string name="checkout_gift_card">Gift card</string>
+    <string name="checkout_amount_due">Amount due</string>
+    <string name="checkout_pay_amount">Pay %1$s</string>
+    <string name="product_subscribe_amount">Subscribe · %1$s</string>
+</resources>

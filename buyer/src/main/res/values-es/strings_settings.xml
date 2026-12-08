@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Account settings and the debug Settings tab. Mirrors the iOS settings.* keys. -->
+<resources>
+    <string name="settings_title">Configuración</string>
+    <string name="settings_account_title">Cuenta</string>
+    <string name="settings_name">Nombre</string>
+    <string name="settings_email">Correo electrónico</string>
+
+    <string name="settings_payment_methods">Métodos de pago</string>
+    <string name="settings_no_cards_title">No hay tarjetas guardadas</string>
+    <string name="settings_no_cards_message">Las tarjetas que agregues aparecen aquí</string>
+    <string name="settings_add_card">Agregar una tarjeta</string>
+    <string name="settings_card_added">Se agregó tu tarjeta</string>
+    <string name="settings_add_card_failure">No se pudo empezar a agregar una tarjeta</string>
+    <string name="settings_default">Predeterminada</string>
+    <string name="settings_make_default">Hacer predeterminada</string>
+    <string name="settings_make_default_success">%1$s es ahora tu tarjeta predeterminada</string>
+    <string name="settings_make_default_failure">No se pudo hacer que %1$s sea tu tarjeta predeterminada</string>
+    <string name="settings_remove">Quitar</string>
+    <string name="settings_card_expiry">Vence %1$d/%2$d</string>
+
+    <string name="settings_remove_card_title">Quitar %1$s</string>
+    <string name="settings_remove_card_message">No podrás pagar con esta tarjeta de nuevo a menos que la vuelvas a agregar.</string>
+    <string name="settings_remove_card_button">Quitar tarjeta</string>
+    <string name="settings_remove_card_success">Se quitó %1$s</string>
+    <string name="settings_remove_card_failure">No se pudo quitar %1$s</string>
+
+    <string name="settings_section_danger">Zona de peligro</string>
+    <string name="settings_sign_out">Cerrar sesión</string>
+    <string name="settings_account_pitch">Reserva más rápido y ten tus pases y reservas en un solo lugar.</string>
+    <string name="settings_delete_account">Eliminar cuenta</string>
+    <string name="settings_delete_account_message">Esto elimina tu cuenta de forma permanente y no se puede deshacer.</string>
+    <string name="settings_delete_account_success">Se eliminó tu cuenta</string>
+    <string name="settings_delete_account_failure">No se pudo eliminar tu cuenta</string>
+
+    <string name="settings_section_business">Negocio</string>
+    <string name="settings_business_handle">Identificador del negocio</string>
+    <string name="settings_apply_business">Aplicar negocio</string>
+    <string name="settings_loaded_business">Cargado: %1$s</string>
+    <string name="settings_section_environment">Entorno</string>
+    <string name="settings_host">Host</string>
+    <string name="settings_graphql_endpoint">Endpoint de GraphQL</string>
+</resources>

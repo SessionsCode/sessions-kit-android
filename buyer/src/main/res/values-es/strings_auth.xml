@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sign-in sheet copy. Mirrors the iOS signIn.* keys. -->
+<resources>
+    <string name="auth_prompt">Usa tu clave de acceso o recibe un código de inicio de sesión por correo.</string>
+    <string name="auth_prompt_code">Recibe un código de inicio de sesión por correo.</string>
+    <string name="auth_error_invalid_email">Ingresa un correo electrónico válido</string>
+    <string name="auth_error_code_length">Ingresa el código de 6 dígitos</string>
+    <string name="auth_error_send_failed">No se pudo enviar el código. Inténtalo de nuevo.</string>
+    <string name="auth_error_code_failed">Ese código no funcionó. Inténtalo de nuevo.</string>
+</resources>

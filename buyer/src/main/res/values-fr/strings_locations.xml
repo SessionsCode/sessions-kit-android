@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="location_switcher_label">Choisir un emplacement</string>
+    <string name="location_switcher_all">Tous les emplacements</string>
+    <plurals name="location_switcher_all_detail">
+        <item quantity="one">%d emplacement</item>
+        <item quantity="many">%d emplacements</item>
+        <item quantity="other">%d emplacements</item>
+    </plurals>
+    <!-- The place switcher on a business in an organization (a franchise brand). -->
+    <!-- The brand's own page, atop the switcher on one of its businesses. -->
+    <string name="location_switcher_all_organization">Tous les emplacements %1$s</string>
+    <string name="location_switcher_near_you">Près de vous</string>
+    <!-- Heading over the brand's other businesses, after this business's own locations. -->
+    <string name="location_switcher_more_from">Aussi chez %1$s</string>
+    <!-- The switcher's trigger on a business of a brand: the brand's location count and name. -->
+    <plurals name="location_switcher_organization_count">
+        <item quantity="one">%1$d emplacement %2$s</item>
+        <item quantity="many">%1$d emplacements %2$s</item>
+        <item quantity="other">%1$d emplacements %2$s</item>
+    </plurals>
+</resources>

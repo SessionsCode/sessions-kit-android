@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="challenges_eyebrow">Défi</string>
+    <string name="challenges_leaderboard_heading">Classement</string>
+    <string name="challenges_leaderboard_anonymous">Anonyme</string>
+    <string name="challenges_leaderboard_complete">Terminé</string>
+    <string name="challenges_leaderboard_you">Vous</string>
+    <string name="challenges_rank">Rang %d</string>
+    <string name="challenges_join_title">Rejoindre le défi</string>
+    <string name="challenges_joined_title">Vous participez à ce défi</string>
+    <string name="challenges_joined_title_complete">Défi terminé</string>
+    <string name="challenges_stat_participants">inscrits</string>
+    <string name="challenges_not_found_heading">Défi introuvable</string>
+    <string name="challenges_not_found_text">Ce défi n’existe pas ou n’est plus disponible.</string>
+    <string name="challenges_error_heading">Impossible de charger cette page</string>
+    <string name="challenges_error_description">Veuillez réessayer. Si le problème persiste, faites-le nous savoir.</string>
+    <string name="challenges_retry">Réessayer</string>
+    <string name="challenges_finished_rank_and_date">Terminé #%1$d · %2$s</string>
+    <string name="challenges_finished_date">Terminé le %s</string>
+    <string name="challenges_date_range">%1$s — %2$s</string>
+    <string name="challenges_celebration_heading">Défi terminé</string>
+    <string name="challenges_celebration_heading_first">Vous avez terminé en premier</string>
+    <string name="challenges_celebration_done">Terminé</string>
+    <string name="challenges_celebration_rank_sentence">Vous avez franchi la ligne au rang %d.</string>
+    <string name="challenges_share">Partager</string>
+    <string name="challenges_share_error">Partage impossible. Veuillez réessayer.</string>
+
+    <!-- Existing league / challenge screens (design-language pass) -->
+    <string name="challenges_not_found_title">Défi introuvable</string>
+    <string name="challenges_not_found_message">Il est peut-être terminé ou a été retiré</string>
+    <string name="challenges_complete">Défi terminé</string>
+    <plurals name="challenges_remaining">
+        <item quantity="one">Plus que %1$d séance</item>
+        <item quantity="many">Plus que %1$d séances</item>
+        <item quantity="other">Plus que %1$d séances</item>
+    </plurals>
+    <plurals name="challenges_completed_of">
+        <item quantity="one">%1$d sur %2$d séance</item>
+        <item quantity="many">%1$d sur %2$d séances</item>
+        <item quantity="other">%1$d sur %2$d séances</item>
+    </plurals>
+    <string name="challenges_percent">%1$d %%</string>
+    <string name="challenges_about">À propos</string>
+    <string name="challenges_goal">Objectif</string>
+    <string name="challenges_participants">Participants</string>
+    <string name="challenges_joined">Vous participez à ce défi</string>
+    <string name="challenges_join">Rejoindre le défi</string>
+    <string name="challenges_join_failed">Impossible de rejoindre ce défi</string>
+
+    <!-- Choose your leaderboard name: a pass purchase's sign-up on an alias board. -->
+    <string name="challenges_name_heading">Choisissez votre nom pour le classement</string>
+    <string name="challenges_name_description">Vous figurez comme Anonyme au classement de ce défi tant que vous n’avez pas choisi de nom.</string>
+    <string name="challenges_name_callout">Choisir un nom</string>
+    <string name="challenges_name_label">Nom pour le classement</string>
+    <string name="challenges_name_help">Affiché à côté de votre position au classement public. Une fois enregistré, il ne peut plus être modifié.</string>
+    <string name="challenges_name_save">Choisir un nom</string>
+    <string name="challenges_name_failed">Impossible d’enregistrer votre nom pour le classement</string>
+    <string name="challenges_name_saved">Vous figurez au classement sous le nom %1$s</string>
+</resources>

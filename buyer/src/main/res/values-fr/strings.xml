@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Onglets -->
+    <string name="tab_home">Accueil</string>
+    <string name="tab_schedule">Horaire</string>
+    <string name="tab_products">Produits</string>
+    <string name="tab_account">Compte</string>
+    <string name="tab_settings">Réglages</string>
+
+    <!-- Générique -->
+    <string name="common_back">Retour</string>
+    <string name="common_close">Fermer</string>
+    <string name="common_more_actions">Plus d’actions</string>
+    <string name="common_done">Terminé</string>
+    <string name="common_cancel">Annuler</string>
+    <string name="common_continue">Continuer</string>
+    <string name="common_free">Gratuit</string>
+    <string name="common_see_all">Tout voir</string>
+    <string name="common_payment_failed">Le paiement a échoué</string>
+</resources>

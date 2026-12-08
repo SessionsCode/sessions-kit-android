@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Purchase-page blocks and the product sheet's checkout (agreements,
+     signatures, codes). Copied from the web's
+     pages.businessPublic.products.modal.blocks.* translations. -->
+<resources>
+    <!-- Purchase-page blocks (product sheet). Copied from the web's
+         pages.businessPublic.products.modal.blocks.* translations. -->
+    <string name="purchase_block_contract_accept">I have read and agree</string>
+    <string name="purchase_block_acknowledge_fallback">I understand</string>
+    <string name="purchase_block_form_field_fallback">Your answer</string>
+    <string name="purchase_block_form_field_choose">Choose…</string>
+    <string name="purchase_block_signature_label">Sign here</string>
+    <string name="purchase_block_signature_clear">Clear</string>
+    <string name="purchase_block_membership_contract_default">By purchasing this membership you agree to its ongoing terms, including the recurring billing schedule shown above. Your membership renews automatically each billing period until you cancel, and you can cancel anytime from your account.</string>
+    <string name="purchase_block_membership_billing_consent_default">I authorize recurring charges to my payment method until I cancel, and I understand I can cancel anytime from my account.</string>
+    <string name="purchase_block_membership_contract_default_with_minimum">By purchasing this membership you agree to its ongoing terms, including the recurring billing schedule shown above. Your membership renews automatically each billing period. You commit to at least %1$s; after that you can cancel anytime from your account.</string>
+    <string name="purchase_block_membership_billing_consent_default_with_minimum">I authorize recurring charges to my payment method until I cancel, and I understand I commit to at least %1$s, then can cancel anytime from my account.</string>
+
+    <!-- Product sheet checkout -->
+    <string name="purchase_block_required">Required</string>
+    <string name="purchase_block_signature_signed">Signed</string>
+    <string name="purchase_block_signature_empty">Not signed</string>
+    <string name="purchase_blocks_incomplete_hint">Complete the required items above</string>
+    <string name="checkout_discount_code">Discount code</string>
+    <string name="checkout_gift_card_code">Gift card code</string>
+    <string name="product_subscribe">Subscribe</string>
+    <string name="product_buy_now">Buy now</string>
+</resources>

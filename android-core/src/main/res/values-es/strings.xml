@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Design-system copy, shared by both Android apps. Mirrors SessionsDesignSystem's Localizable.xcstrings. -->
+<resources>
+    <string name="design_loading">Cargando</string>
+    <string name="design_load_error_title">No se pudo cargar</string>
+    <string name="design_load_error_message">Revisa tu conexión e inténtalo de nuevo</string>
+    <string name="design_load_error_retry">Intentar de nuevo</string>
+    <string name="design_confirmation_keep">Volver</string>
+    <string name="design_signOut_heading">Cerrar sesión en Sessions</string>
+    <string name="design_toast_dismiss">Descartar</string>
+    <!-- The settings chrome every app shares (SettingsChrome.kt). -->
+    <string name="design_chrome_settings">Ajustes</string>
+    <string name="design_chrome_close">Cerrar</string>
+    <string name="design_chrome_back">Atrás</string>
+    <string name="design_chrome_about_version">Versión %1$s</string>
+    <string name="design_chrome_about_by">por</string>
+    <!-- A gifted pass or membership: the Gift row, resend sheet and keep / give confirmation. Mirrors the web's components.purchaseGift. -->
+    <string name="gift_row_label">Regalo</string>
+    <string name="gift_row_value">Para %1$s</string>
+    <string name="gift_status_sent">Enviado el %1$s · aún sin reclamar</string>
+    <string name="gift_status_scheduled">Se envía el %1$s</string>
+    <string name="gift_status_not_sent">Aún sin enviar</string>
+    <string name="gift_status_kept_buyer">Tuyo desde el %1$s</string>
+    <string name="gift_status_kept_staff">Devuelto a %1$s el %2$s</string>
+    <string name="gift_status_claimed">Reclamado el %1$s</string>
+    <string name="gift_menu">Acciones del regalo para %1$s</string>
+    <string name="gift_menu_resend">Reenviar el correo del regalo</string>
+    <string name="gift_menu_change">Editar el correo del destinatario</string>
+    <string name="gift_menu_keep_buyer">Quedarme con el regalo</string>
+    <string name="gift_menu_keep_staff">Devolver a %1$s</string>
+    <string name="gift_resend_title">Reenviar el correo del regalo</string>
+    <string name="gift_change_title">Editar el correo del destinatario</string>
+    <string name="gift_resend_email_label">Correo del destinatario</string>
+    <string name="gift_resend_helper">%1$s recibe el mismo enlace para reclamarlo. Si cambias la dirección, el enlace del correo anterior deja de funcionar.</string>
+    <string name="gift_change_helper">El correo del regalo se seguirá enviando el %1$s.</string>
+    <string name="gift_resend_send">Enviar</string>
+    <string name="gift_change_save">Guardar</string>
+    <string name="gift_resend_sent">Correo del regalo enviado</string>
+    <string name="gift_resend_updated">Correo del destinatario actualizado</string>
+    <string name="gift_keep_title_buyer">Quedarme con el regalo</string>
+    <string name="gift_keep_message_buyer">Desde hoy puedes usar %1$s. El enlace del correo de %2$s dejará de funcionar.</string>
+    <string name="gift_keep_message_buyer_scheduled">Desde hoy puedes usar %1$s. El correo del regalo para %2$s previsto para el %3$s no se enviará.</string>
+    <string name="gift_keep_confirm_buyer">Quedarme con el regalo</string>
+    <string name="gift_keep_success_buyer">Ya es tuyo</string>
+    <string name="gift_keep_title_staff">Devolver el regalo a %1$s</string>
+    <string name="gift_keep_message_staff">Desde hoy %1$s puede usar %2$s. No se emite ningún reembolso. El enlace del correo de %3$s dejará de funcionar.</string>
+    <string name="gift_keep_message_staff_scheduled">Desde hoy %1$s puede usar %2$s. No se emite ningún reembolso. El correo del regalo para %3$s previsto para el %4$s no se enviará.</string>
+    <string name="gift_keep_confirm_staff">Devolver a %1$s</string>
+    <string name="gift_keep_success_staff">Regalo devuelto a %1$s</string>
+    <string name="gift_resend_error">No se pudo enviar el correo del regalo. Inténtalo de nuevo.</string>
+    <string name="gift_keep_error">No se pudo pasar este regalo a tu cuenta. Inténtalo de nuevo.</string>
+    <string name="gift_give_error">No se pudo devolver este regalo a %1$s. Inténtalo de nuevo.</string>
+    <string name="appearance_heading">Apariencia</string>
+    <string name="appearance_automatic">Automático</string>
+    <string name="appearance_light">Claro</string>
+    <string name="appearance_dark">Oscuro</string>
+    <string name="appearance_footer">Se aplica a esta aplicación en este dispositivo. Automático sigue la configuración de tu dispositivo.</string>
+    <string name="appearance_footer_branded">Se aplica a esta aplicación en este dispositivo. Automático sigue la configuración de tu dispositivo. Las páginas de un negocio mantienen el aspecto de su marca.</string>
+</resources>

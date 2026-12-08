@@ -1,0 +1,108 @@
+{
+  "$comment": "Links to the Sessions Go host that the buyer apps (Go and white label on iPhone, white label on Android) open natively. Every port reads these the same way: the AASA generator's test (app-links.test.ts) checks `claimed` against the generated apple-app-site-association, BuyerAppLinkTests.swift and BuyerAppLinkTest.kt check `expect` against each app's parser. `claimed` is what the iPhone AASA reaches; `claimed: true` with `expect: null` is a link the pattern reaches but no app can read, which the app hands to the browser. Android's intent filters can't match a query string, so the token-less family accept pages reach the Android app too, and it hands them to the browser the same way.",
+  "host": "go.sessions.website",
+  "cases": [
+    {
+      "name": "an unaffiliated team's invite",
+      "url": "https://go.sessions.website/teams/invite/tok_123",
+      "claimed": true,
+      "expect": {"teamInvite": "tok_123"}
+    },
+    {
+      "name": "a business-scoped team invite, as the email CTA prints it",
+      "url": "https://go.sessions.website/@riverside/teams/invite/tok_123",
+      "claimed": true,
+      "expect": {"teamInvite": "tok_123"}
+    },
+    {
+      "name": "a team invite with tracking on it",
+      "url": "https://go.sessions.website/@riverside/teams/invite/tok_123?utm_source=email",
+      "claimed": true,
+      "expect": {"teamInvite": "tok_123"}
+    },
+    {
+      "name": "a family invite",
+      "url": "https://go.sessions.website/account/family/accept?invite=fam_456",
+      "claimed": true,
+      "expect": {"familyInvite": "fam_456"}
+    },
+    {
+      "name": "a family invite with another parameter first",
+      "url": "https://go.sessions.website/account/family/accept?utm_source=email&invite=fam_456",
+      "claimed": true,
+      "expect": {"familyInvite": "fam_456"}
+    },
+    {
+      "name": "a team invite with an extra segment",
+      "url": "https://go.sessions.website/teams/invite/tok_123/extra",
+      "claimed": true,
+      "expect": null
+    },
+    {
+      "name": "a scoped team invite under two handles",
+      "url": "https://go.sessions.website/@riverside/@other/teams/invite/tok_123",
+      "claimed": true,
+      "expect": null
+    },
+    {
+      "name": "a family accept page without a token",
+      "url": "https://go.sessions.website/account/family/accept",
+      "claimed": false,
+      "expect": null
+    },
+    {
+      "name": "a family accept page with an empty token",
+      "url": "https://go.sessions.website/account/family/accept?invite=",
+      "claimed": false,
+      "expect": null
+    },
+    {
+      "name": "the team invite index",
+      "url": "https://go.sessions.website/teams/invite/",
+      "claimed": false,
+      "expect": null
+    },
+    {
+      "name": "a team page",
+      "url": "https://go.sessions.website/@riverside/teams/team_1",
+      "claimed": false,
+      "expect": null
+    },
+    {
+      "name": "a business's home page",
+      "url": "https://go.sessions.website/@riverside",
+      "claimed": false,
+      "expect": null
+    },
+    {
+      "name": "a session",
+      "url": "https://go.sessions.website/@riverside/schedule/session_1",
+      "claimed": false,
+      "expect": null
+    },
+    {
+      "name": "the rest of the account",
+      "url": "https://go.sessions.website/account/family",
+      "claimed": false,
+      "expect": null
+    },
+    {
+      "name": "the sign-in link a family invite email carries",
+      "url": "https://go.sessions.website/auth/sign-in/redeem/jwt_789",
+      "claimed": false,
+      "expect": null
+    },
+    {
+      "name": "a team invite on a handle without its @",
+      "url": "https://go.sessions.website/riverside/teams/invite/tok_123",
+      "claimed": false,
+      "expect": null
+    },
+    {
+      "name": "a team invite on another host",
+      "url": "https://example.com/teams/invite/tok_123",
+      "claimed": false,
+      "expect": null
+    }
+  ]
+}

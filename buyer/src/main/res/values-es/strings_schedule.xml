@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Schedule tab and filter sheet copy. -->
+<resources>
+    <string name="schedule_filter">Filtrar</string>
+    <string name="schedule_filter_active">Filtrar, filtros activos</string>
+    <string name="schedule_filter_title">Filtros</string>
+    <string name="schedule_filter_clear">Restablecer</string>
+    <string name="schedule_filter_locations">Ubicaciones</string>
+    <string name="schedule_filter_activities">Actividades</string>
+    <string name="schedule_filter_instructors">Instructores</string>
+    <string name="schedule_filter_selected">Seleccionado</string>
+    <string name="schedule_clear_filters">Borrar filtros</string>
+    <string name="schedule_filter_mine">Mis reservas</string>
+    <!-- The My bookings filter's own page, signed out (Sessions Go's account schedule). -->
+    <string name="schedule_mine_signed_out_title">Inicia sesión para ver tus reservas</string>
+    <!-- The own-bookings filter at a performance business, whose buyers hold tickets. -->
+    <string name="schedule_filter_mine_tickets">Mis entradas</string>
+    <string name="schedule_filter_count">Filtros · %1$d</string>
+</resources>

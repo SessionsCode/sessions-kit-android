@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- generic, monochrome: the rounded flat art's card with its chip cut out. Drawn in one colour; CardBrandIcon tints it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="40dp" android:height="25.64dp" android:viewportWidth="780" android:viewportHeight="500">
+    <path android:fillColor="#FF000000" android:fillType="evenOdd" android:pathData="M40 0h700c22.092 0 40 17.909 40 40v420c0 22.092-17.908 40-40 40H40c-22.091 0-40-17.908-40-40V40C0 17.909 17.909 0 40 0 M66.908 106.91h110.32v99.679H66.908z" />
+</vector>

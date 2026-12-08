@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="appfunctions_error_sign_in">Abre la app e inicia sesión primero.</string>
+    <string name="appfunctions_error_other_business">Esta app solo reserva con %1$s.</string>
+    <string name="appfunctions_error_business_not_found">Ningún negocio en Sessions coincide con «%1$s».</string>
+    <string name="appfunctions_error_session_not_found">Esa sesión no está en el horario de este negocio.</string>
+    <string name="appfunctions_error_booking_not_found">No tienes ninguna reserva con ese ID aquí.</string>
+    <string name="appfunctions_error_already_cancelled">Esa reserva ya está cancelada.</string>
+    <string name="appfunctions_error_cancel_not_allowed">Esta reserva no se puede cancelar desde la app. Comunícate con el negocio para cancelarla.</string>
+    <string name="appfunctions_error_cancel_failed">La reserva no se canceló: %1$s</string>
+    <string name="appfunctions_error_no_waitlist">Esta sesión no tiene lista de espera.</string>
+    <string name="appfunctions_error_not_full">Esta sesión todavía tiene lugares. Resérvala en su lugar.</string>
+    <string name="appfunctions_error_already_in">Ya tienes una reserva o un lugar en la lista de espera de esta sesión.</string>
+    <string name="appfunctions_error_needs_app">Unirse a esta lista de espera requiere datos que solo pide la app. Abre la sesión en la app para unirte.</string>
+    <string name="appfunctions_error_waitlist_failed">No se te agregó a la lista de espera: %1$s Abre la sesión en la app para unirte.</string>
+    <string name="appfunctions_error_unavailable">No se pudo conectar con Sessions. Inténtalo de nuevo en un momento.</string>
+</resources>

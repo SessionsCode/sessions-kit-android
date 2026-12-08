@@ -1,0 +1,117 @@
+{
+  "description": "Sessions Kit custom-theme fixtures, read by both platforms' tests (Android: packages/android-kit ThemeFixturesTest; iOS: SessionsKitTests). For each case the custom theme (accent, optional background, surface, text; systemDark is the system appearance when no background is given) must resolve to isDark, and every text pair must read at minimumContrast or more: text and subdued text on the page, card (surface), tertiary and raised surfaces; accent-on ink on the accent; the accent as text on the page and card. isDark follows toneOf in packages/core/branding.ts: dark when white has at least as much contrast on the background as black.",
+  "minimumContrast": 4.5,
+  "cases": [
+    {
+      "name": "mid grey page",
+      "accent": "#5b8def",
+      "background": "#808080",
+      "isDark": false
+    },
+    {
+      "name": "grey just over the crossover",
+      "accent": "#e07a5f",
+      "background": "#777777",
+      "isDark": false
+    },
+    {
+      "name": "grey just under the crossover",
+      "accent": "#e07a5f",
+      "background": "#707070",
+      "isDark": true
+    },
+    {
+      "name": "navy page, card and text given dark",
+      "accent": "#5b8def",
+      "background": "#14213d",
+      "surface": "#1f2d4d",
+      "text": "#333333",
+      "isDark": true
+    },
+    {
+      "name": "terracotta page",
+      "accent": "#5b8def",
+      "background": "#e07a5f",
+      "isDark": false
+    },
+    {
+      "name": "sky page",
+      "accent": "#e07a5f",
+      "background": "#7fb3d5",
+      "isDark": false
+    },
+    {
+      "name": "blue page",
+      "accent": "#ffffff",
+      "background": "#5b8def",
+      "isDark": false
+    },
+    {
+      "name": "white page",
+      "accent": "#e07a5f",
+      "background": "#ffffff",
+      "isDark": false
+    },
+    {
+      "name": "black page",
+      "accent": "#7fb3d5",
+      "background": "#000000",
+      "isDark": true
+    },
+    {
+      "name": "pale accent on white",
+      "accent": "#7fb3d5",
+      "background": "#ffffff",
+      "surface": "#ffffff",
+      "isDark": false
+    },
+    {
+      "name": "grey accent, grey text on grey",
+      "accent": "#808080",
+      "background": "#808080",
+      "surface": "#808080",
+      "text": "#777777",
+      "isDark": false
+    },
+    {
+      "name": "host text too light",
+      "accent": "#5b8def",
+      "background": "#ffffff",
+      "surface": "#f7f7f7",
+      "text": "#bbbbbb",
+      "isDark": false
+    },
+    {
+      "name": "system light, no background",
+      "accent": "#5b8def",
+      "systemDark": false,
+      "isDark": false
+    },
+    {
+      "name": "system dark, no background",
+      "accent": "#5b8def",
+      "systemDark": true,
+      "isDark": true
+    },
+    {
+      "name": "Halcyon example (Android): violet on cream",
+      "accent": "#5b4bdb",
+      "background": "#f6f1e7",
+      "surface": "#fffcf6",
+      "text": "#2a2522",
+      "isDark": false
+    },
+    {
+      "name": "Lumen Ride example (iOS): plum on paper",
+      "accent": "#5b2a6e",
+      "background": "#f6efe4",
+      "isDark": false
+    },
+    {
+      "name": "Lumen Ride example (iOS), dark appearance: plum on night",
+      "accent": "#c28bd6",
+      "background": "#211b22",
+      "isDark": true
+    }
+  ]
+}

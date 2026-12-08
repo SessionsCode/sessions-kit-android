@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Account settings and the debug Settings tab. Mirrors the iOS settings.* keys. -->
+<resources>
+    <string name="settings_title">Settings</string>
+    <string name="settings_account_title">Account</string>
+    <string name="settings_name">Name</string>
+    <string name="settings_email">Email</string>
+
+    <string name="settings_payment_methods">Payment methods</string>
+    <string name="settings_no_cards_title">No saved cards</string>
+    <string name="settings_no_cards_message">Cards you add show here</string>
+    <string name="settings_add_card">Add a card</string>
+    <string name="settings_card_added">Added your card</string>
+    <string name="settings_add_card_failure">Couldn’t start adding a card</string>
+    <string name="settings_default">Default</string>
+    <string name="settings_make_default">Make default</string>
+    <string name="settings_make_default_success">%1$s is now your default card</string>
+    <string name="settings_make_default_failure">Couldn’t make %1$s your default card</string>
+    <string name="settings_remove">Remove</string>
+    <string name="settings_card_display" translatable="false">%1$s •••• %2$s</string>
+    <string name="settings_card_expiry">Expires %1$d/%2$d</string>
+
+    <string name="settings_remove_card_title">Remove %1$s</string>
+    <string name="settings_remove_card_message">You won’t be able to pay with this card again unless you add it back.</string>
+    <string name="settings_remove_card_button">Remove card</string>
+    <string name="settings_remove_card_success">Removed %1$s</string>
+    <string name="settings_remove_card_failure">Couldn’t remove %1$s</string>
+
+    <string name="settings_section_danger">Danger zone</string>
+    <string name="settings_sign_out">Sign out</string>
+    <string name="settings_account_pitch">Book faster, and keep your passes and bookings in one place.</string>
+    <string name="settings_delete_account">Delete account</string>
+    <string name="settings_delete_account_message">This permanently deletes your account and cannot be undone.</string>
+    <string name="settings_delete_account_success">Deleted your account</string>
+    <string name="settings_delete_account_failure">Couldn’t delete your account</string>
+
+    <string name="settings_section_business">Business</string>
+    <string name="settings_business_handle">Business handle</string>
+    <string name="settings_apply_business">Apply business</string>
+    <string name="settings_loaded_business">Loaded: %1$s</string>
+    <string name="settings_section_environment">Environment</string>
+    <string name="settings_host">Host</string>
+    <string name="settings_graphql_endpoint">GraphQL endpoint</string>
+</resources>

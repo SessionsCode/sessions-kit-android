@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Showtimes: the home block, production cards and the production page. -->
+<resources>
+    <string name="showtimes_title">Représentations</string>
+    <string name="showtimes_showtimes">Représentations</string>
+    <string name="showtimes_performances">Représentations</string>
+    <string name="showtimes_now_playing">À l’affiche</string>
+    <string name="showtimes_coming_soon">Prochainement</string>
+    <string name="showtimes_none">Aucune représentation</string>
+    <string name="showtimes_all">Toutes les représentations</string>
+    <string name="showtimes_run">%1$s – %2$s</string>
+    <string name="showtimes_run_from">À partir du %1$s</string>
+    <string name="showtimes_run_until">Jusqu’au %1$s</string>
+    <string name="showtimes_runtime_minutes">%1$d min</string>
+    <string name="showtimes_runtime_hours">%1$d h</string>
+    <string name="showtimes_runtime_hours_minutes">%1$d h %2$d min</string>
+    <string name="showtimes_rated">Classé %1$s</string>
+    <string name="showtimes_format_digital">Numérique</string>
+    <string name="showtimes_accessibility_relaxed">Détendue</string>
+    <string name="showtimes_sold_out">Complet</string>
+    <string name="showtimes_production_missing_title">Production non disponible</string>
+    <string name="showtimes_production_missing_message">Elle a peut-être terminé ses représentations ou été retirée de l’horaire</string>
+    <plurals name="showtimes_seats_left">
+        <item quantity="one">%1$d place restante</item>
+        <item quantity="many">%1$d places restantes</item>
+        <item quantity="other">%1$d places restantes</item>
+    </plurals>
+    <!-- A one-off or featured event: its action, price and the dates after the next. -->
+    <string name="showtimes_get_tickets">Obtenir des billets</string>
+    <!-- A featured night the viewer already holds a place on (one that sells no tickets). -->
+    <string name="showtimes_view_booking">Voir la réservation</string>
+    <string name="showtimes_book">Réserver</string>
+    <string name="showtimes_see_dates">Voir les dates</string>
+    <string name="showtimes_watch_trailer">Voir la bande-annonce</string>
+    <string name="showtimes_view_event">Voir l’événement</string>
+    <string name="showtimes_price_from">À partir de %1$s</string>
+    <string name="showtimes_price_each_in_group">%1$s par personne en groupe de %2$d</string>
+    <string name="showtimes_featured_event">Événement en vedette</string>
+    <plurals name="showtimes_more_dates">
+        <item quantity="one">+%1$d autre date</item>
+        <item quantity="many">+%1$d autres dates</item>
+        <item quantity="other">+%1$d autres dates</item>
+    </plurals>
+    <string name="showtimes_all_performances">Toutes les représentations</string>
+    <string name="showtimes_all_performances_label">Toutes les représentations de %1$s</string>
+</resources>

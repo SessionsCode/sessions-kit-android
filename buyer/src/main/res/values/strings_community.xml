@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Community parity: dispute with a corrected scoreline, team icon upload,
+     the challenge join sheet and attendance calendar. Copy from the web's
+     disputeSheet, teamAppearance and challengeDetails strings. -->
+<resources>
+    <string name="community_dispute_need_reason">Tell the organizer what’s wrong so they can review it.</string>
+    <string name="community_dispute_option_score">The score is wrong</string>
+    <string name="community_dispute_detail_score">Correct the scoreline below.</string>
+    <string name="community_dispute_detail_score_blank">Enter the final score.</string>
+    <string name="community_dispute_option_other">Something else</string>
+    <string name="community_dispute_detail_other">Anything a scoreline can’t say.</string>
+    <string name="community_dispute_note_label">Note (optional)</string>
+    <string name="community_dispute_note_placeholder">The ref’s signed score sheet shows we won.</string>
+    <string name="community_dispute_need_score">Enter at least one score, with one team ahead.</string>
+    <string name="community_dispute_need_different_score">Change the score you’re contesting, or pick “Something else”.</string>
+    <string name="community_dispute_recorded_value">Recorded: %1$s</string>
+    <string name="community_icon_label">Icon</string>
+    <string name="community_icon_upload">Upload an icon</string>
+    <string name="community_icon_replace">Replace icon</string>
+    <string name="community_icon_remove">Remove icon</string>
+    <string name="community_icon_upload_network">Couldn’t upload the icon. Check your connection and try again.</string>
+    <string name="community_icon_upload_failed">Couldn’t upload that image. Try a square PNG or JPEG under 5 MB.</string>
+    <string name="community_challenge_join">Join</string>
+    <string name="community_challenge_joined">You joined %1$s</string>
+    <string name="community_challenge_alias_label">Leaderboard alias</string>
+    <string name="community_challenge_name_note_first">You’ll appear as your first name on the public leaderboard.</string>
+    <string name="community_challenge_name_note_full">You’ll appear as your full name on the public leaderboard.</string>
+    <string name="community_calendar_heading">Your %1$s</string>
+    <string name="community_calendar_day">%1$s — %2$s</string>
+    <string name="community_calendar_today">%1$s, today</string>
+    <string name="community_icon_uploading">Uploading icon</string>
+    <plurals name="community_calendar_caption">
+        <item quantity="one">Attended on %1$d day</item>
+        <item quantity="other">Attended on %1$d days</item>
+    </plurals>
+</resources>

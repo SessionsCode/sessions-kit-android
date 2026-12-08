@@ -1,0 +1,184 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The home page blocks (ui/home/blocks) and the Home tab around them. Copy is
+  the web's `pages.businessPublic.homeBlocks` / `carousel` / `products` /
+  `reviews` strings.
+-->
+<resources>
+    <!-- Home tab -->
+    <string name="homeblocks_tab_title">Home</string>
+    <string name="homeblocks_error_title">This page didn’t load</string>
+    <string name="homeblocks_error_body">Check your connection, then try again.</string>
+    <string name="homeblocks_retry">Try again</string>
+
+    <!-- Default section titles -->
+    <string name="homeblocks_staff_title">Meet the team</string>
+    <string name="homeblocks_activities_title">What we offer</string>
+    <string name="homeblocks_media_title">Gallery</string>
+    <string name="homeblocks_links_title">Links</string>
+    <string name="homeblocks_products_title">Shop</string>
+    <string name="homeblocks_reviews_title">Reviews</string>
+    <string name="homeblocks_schedule_title">Schedule</string>
+    <string name="homeblocks_up_next">Up next</string>
+    <string name="homeblocks_view_schedule">View schedule</string>
+    <string name="homeblocks_see_all">See all</string>
+    <string name="homeblocks_faq_title">Frequently asked questions</string>
+    <string name="homeblocks_location_title">Find us</string>
+    <string name="homeblocks_location_closed">Closed</string>
+    <string name="homeblocks_location_open_in_maps">Open in Maps</string>
+    <string name="homeblocks_video_player_title">Video player</string>
+    <string name="homeblocks_video_play">Play</string>
+    <string name="homeblocks_photo">Photo</string>
+    <string name="homeblocks_close">Close</string>
+
+    <!-- Countdown -->
+    <string name="homeblocks_countdown_days">days</string>
+    <string name="homeblocks_countdown_hours">hours</string>
+    <string name="homeblocks_countdown_minutes">min</string>
+    <string name="homeblocks_countdown_seconds">sec</string>
+
+    <!-- Reviews -->
+    <string name="homeblocks_reviews_write">Write a review</string>
+    <plurals name="homeblocks_reviews_count">
+        <item quantity="one">%1$d review</item>
+        <item quantity="other">%1$d reviews</item>
+    </plurals>
+    <string name="homeblocks_reviews_stars">%1$d out of 5 stars</string>
+    <string name="homeblocks_reviews_response">Response from the business</string>
+
+    <!-- Lead capture -->
+    <string name="homeblocks_lead_title">Stay in the loop</string>
+    <string name="homeblocks_lead_button">Subscribe</string>
+    <string name="homeblocks_lead_success">Thanks — you’re on the list!</string>
+    <string name="homeblocks_lead_email_label">Email</string>
+    <string name="homeblocks_lead_name_label">Name</string>
+    <string name="homeblocks_lead_email_required">Enter your email address to subscribe.</string>
+    <string name="homeblocks_lead_generic_error">Something went wrong. Please try again.</string>
+    <!-- The consent disclosure, worded exactly as the web's buildEmailMarketingConsentDisclosure. -->
+    <string name="homeblocks_lead_disclosure_descriptor">Yes, I\'d like to receive %1$s from %2$s by email.</string>
+    <string name="homeblocks_lead_disclosure_generic">Yes, I\'d like to receive promotional emails from %1$s.</string>
+    <string name="homeblocks_lead_disclosure_unsubscribe">You can unsubscribe at any time.</string>
+
+    <!-- Featured league -->
+    <string name="homeblocks_league_title">Featured league</string>
+    <string name="homeblocks_league_open">Sign-ups open</string>
+    <string name="homeblocks_league_closed">Sign-ups closed</string>
+    <string name="homeblocks_league_closes_in">Sign-ups close in</string>
+    <plurals name="homeblocks_league_spots_left">
+        <item quantity="one">%1$d spot left</item>
+        <item quantity="other">%1$d spots left</item>
+    </plurals>
+    <string name="homeblocks_league_standings">Standings</string>
+    <string name="homeblocks_league_wins">W</string>
+    <string name="homeblocks_league_losses">L</string>
+    <string name="homeblocks_league_draws">T</string>
+    <string name="homeblocks_league_played">GP</string>
+    <string name="homeblocks_league_register">Sign up now</string>
+    <string name="homeblocks_league_view">View league</string>
+
+    <!-- Challenges -->
+    <string name="homeblocks_challenge_board_title">Challenge leaderboard</string>
+    <string name="homeblocks_challenges_title">Challenges</string>
+    <string name="homeblocks_challenge_done">Done</string>
+    <string name="homeblocks_challenge_join">Join the challenge</string>
+    <string name="homeblocks_challenge_view">View challenge</string>
+    <string name="homeblocks_challenge_view_details">View challenge details</string>
+    <string name="homeblocks_challenge_empty_title">No entries</string>
+    <string name="homeblocks_challenge_empty_caption">Be the first on the board!</string>
+    <string name="homeblocks_challenge_anonymous">Anonymous</string>
+    <string name="homeblocks_challenge_you">You</string>
+    <string name="homeblocks_challenge_complete">Challenge complete</string>
+    <string name="homeblocks_challenge_date_range">%1$s — %2$s</string>
+    <plurals name="homeblocks_challenge_participants">
+        <item quantity="one">%1$d participant</item>
+        <item quantity="other">%1$d participants</item>
+    </plurals>
+
+    <!-- Products and pricing -->
+    <string name="homeblocks_pricing_title">Compare plans</string>
+    <string name="homeblocks_pricing_recommended">Recommended</string>
+    <string name="homeblocks_pricing_cta">Select</string>
+    <string name="homeblocks_pricing_included">Included</string>
+    <string name="homeblocks_pricing_not_included">Not included</string>
+    <string name="homeblocks_product_sold_out">Sold out</string>
+    <string name="homeblocks_product_buy">Buy</string>
+    <!-- A billing period: the bare word for one, a count for more (the cycle count is never a quantity of "one" in French). -->
+    <string name="homeblocks_period_week">week</string>
+    <string name="homeblocks_period_weeks">%1$d weeks</string>
+    <string name="homeblocks_period_month">month</string>
+    <string name="homeblocks_period_months">%1$d months</string>
+    <string name="homeblocks_period_year">year</string>
+    <string name="homeblocks_period_years">%1$d years</string>
+    <string name="homeblocks_billing_cadence">/%1$s</string>
+    <plurals name="homeblocks_sessions_per_cycle">
+        <item quantity="one">%1$d credit per cycle</item>
+        <item quantity="other">%1$d credits per cycle</item>
+    </plurals>
+
+    <!-- Instagram -->
+    <string name="homeblocks_instagram_view_post">View post on Instagram</string>
+    <string name="homeblocks_instagram_follow">Follow @%1$s</string>
+
+    <!-- Personalization beneath the hero -->
+    <string name="homeblocks_membership">Membership</string>
+    <string name="homeblocks_membership_active">Active</string>
+    <string name="homeblocks_membership_explore">Explore plans</string>
+    <string name="homeblocks_challenges">Challenges</string>
+    <string name="homeblocks_challenge_progress">%1$d of %2$d</string>
+    <string name="homeblocks_challenge_join_one">Join a challenge</string>
+    <string name="homeblocks_upcoming">Upcoming</string>
+    <string name="homeblocks_upcoming_empty">Sign up to book a session</string>
+    <string name="homeblocks_browse_schedule">Browse schedule</string>
+    <string name="homeblocks_signed_out_title">Sign in to see your sessions</string>
+    <string name="homeblocks_signed_out_body">Track your upcoming bookings, membership, and challenge progress all in one place.</string>
+    <string name="homeblocks_sign_in">Sign in</string>
+    <!-- Goal -->
+    <string name="homeblocks_goal_progress">%1$s of %2$s %3$s</string>
+    <string name="homeblocks_goal_default_unit">booked</string>
+    <string name="homeblocks_goal_progress_label">Progress toward the goal</string>
+    <string name="homeblocks_goal_reached">Goal reached</string>
+    <!-- The shop's price board: section headings and notes, the membership table, a row's validity. -->
+    <string name="homeblocks_shop_start_here">Start here</string>
+    <string name="homeblocks_shop_start_here_note">First purchase only</string>
+    <!-- The pay-once section (a drop-in as well as packs): %1$s is the business's singular session noun, title-cased ("Class"); %2$s the plural mid-sentence ("classes"). -->
+    <string name="homeblocks_shop_packs">%1$s passes</string>
+    <string name="homeblocks_shop_packs_note">Pay once</string>
+    <string name="homeblocks_shop_memberships">Memberships</string>
+    <string name="homeblocks_shop_gift_cards">Gift cards</string>
+    <string name="homeblocks_shop_goods">Merchandise</string>
+    <!-- A membership-table row with no allowance cap. -->
+    <string name="homeblocks_shop_unlimited">Unlimited</string>
+    <string name="homeblocks_shop_billed_week">Billed weekly</string>
+    <string name="homeblocks_shop_billed_weeks">Billed every %1$d weeks</string>
+    <string name="homeblocks_shop_billed_month">Billed monthly</string>
+    <string name="homeblocks_shop_billed_months">Billed every %1$d months</string>
+    <string name="homeblocks_shop_billed_year">Billed yearly</string>
+    <string name="homeblocks_shop_billed_years">Billed every %1$d years</string>
+    <!-- The membership table's no-commitment column. -->
+    <string name="homeblocks_shop_no_minimum_weeks">Week to week</string>
+    <string name="homeblocks_shop_no_minimum_months">Month to month</string>
+    <string name="homeblocks_shop_no_minimum_years">Year to year</string>
+    <!-- %1$s is the term, e.g. "4 months". -->
+    <string name="homeblocks_shop_minimum_term">Minimum %1$s</string>
+    <!-- %1$s is a duration, e.g. "3 months". -->
+    <string name="homeblocks_shop_valid_for">Use within %1$s</string>
+    <!-- %1$s is a date, e.g. "Mar 1, 2027". -->
+    <string name="homeblocks_shop_valid_until">Use by %1$s</string>
+    <!-- A spoken cadence for accessibility: %1$s is the period ("month"), read as "per month". -->
+    <string name="homeblocks_shop_per_period">per %1$s</string>
+    <!-- Spoken after a sale price: %1$s is the list price. -->
+    <string name="homeblocks_shop_was">was %1$s</string>
+    <!-- A pass's validity in years. -->
+    <plurals name="homeblocks_shop_years">
+        <item quantity="one">%1$d year</item>
+        <item quantity="other">%1$d years</item>
+    </plurals>
+
+    <!-- The blocks that replaced the About page. -->
+    <string name="homeblocks_highlights_title">Highlights</string>
+    <string name="homeblocks_amenities_title">Amenities</string>
+    <plurals name="homeblocks_locations_title">
+        <item quantity="one">Location</item>
+        <item quantity="other">Locations</item>
+    </plurals>
+</resources>

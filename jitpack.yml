@@ -1,0 +1,8 @@
+# JitPack builds each tag of SessionsCode/sessions-kit-android with JDK 17 and
+# publishes all three modules (android-core, buyer, kit), so
+#   implementation("com.github.SessionsCode.sessions-kit-android:kit:<tag>")
+# brings the kit and the two modules it is built on.
+jdk:
+  - openjdk17
+install:
+  - ./gradlew --no-configuration-cache -Pversion=$VERSION -Pgroup=$GROUP.$ARTIFACT :android-core:publishToMavenLocal :buyer:publishToMavenLocal :kit:publishToMavenLocal

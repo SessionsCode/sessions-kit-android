@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- A booking's shared parts (core.design.BookingSummary and SpotMapPartyPreview): the class's summary card, the quiet confirmation line and the party's places on the room's map. -->
+    <string name="booking_summary_with">with %1$s</string>
+    <string name="confirmation_code_label">Confirmation</string>
+    <string name="confirmation_code_copy">Copy confirmation code</string>
+    <string name="party_place_spot">Spot %1$s</string>
+    <string name="party_place_seat">Seat %1$s</string>
+    <string name="party_places_two_spot">Spots %1$s and %2$s</string>
+    <string name="party_places_two_seat">Seats %1$s and %2$s</string>
+    <plurals name="party_place_count_spot">
+        <item quantity="one">%d spot</item>
+        <item quantity="other">%d spots</item>
+    </plurals>
+    <plurals name="party_place_count_seat">
+        <item quantity="one">%d seat</item>
+        <item quantity="other">%d seats</item>
+    </plurals>
+</resources>

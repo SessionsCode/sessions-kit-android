@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="booking_summary_with">avec %1$s</string>
+    <string name="confirmation_code_label">Confirmation</string>
+    <string name="confirmation_code_copy">Copier le code de confirmation</string>
+    <string name="party_place_spot">Place %1$s</string>
+    <string name="party_place_seat">Siège %1$s</string>
+    <string name="party_places_two_spot">Places %1$s et %2$s</string>
+    <string name="party_places_two_seat">Sièges %1$s et %2$s</string>
+    <plurals name="party_place_count_spot">
+        <item quantity="one">%d place</item>
+        <item quantity="many">%d places</item>
+        <item quantity="other">%d places</item>
+    </plurals>
+    <plurals name="party_place_count_seat">
+        <item quantity="one">%d siège</item>
+        <item quantity="many">%d sièges</item>
+        <item quantity="other">%d sièges</item>
+    </plurals>
+</resources>

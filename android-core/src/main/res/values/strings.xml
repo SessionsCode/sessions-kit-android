@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Design-system copy, shared by both Android apps. Mirrors SessionsDesignSystem's Localizable.xcstrings. -->
+<resources>
+    <string name="design_loading">Loading</string>
+    <string name="design_load_error_title">Couldn’t load this</string>
+    <string name="design_load_error_message">Check your connection and try again</string>
+    <string name="design_load_error_retry">Try again</string>
+    <string name="design_confirmation_keep">Go back</string>
+    <string name="design_signOut_heading">Sign out of Sessions</string>
+    <string name="design_toast_dismiss">Dismiss</string>
+    <!-- The settings chrome every app shares (SettingsChrome.kt). -->
+    <string name="design_chrome_settings">Settings</string>
+    <string name="design_chrome_close">Close</string>
+    <string name="design_chrome_back">Back</string>
+    <string name="design_chrome_about_version">Version %1$s</string>
+    <string name="design_chrome_about_by">by</string>
+    <!-- A gifted pass or membership: the Gift row, resend sheet and keep / give confirmation. Mirrors the web's components.purchaseGift. -->
+    <string name="gift_row_label">Gift</string>
+    <string name="gift_row_value">For %1$s</string>
+    <string name="gift_status_sent">Sent %1$s · not claimed yet</string>
+    <string name="gift_status_scheduled">Sends %1$s</string>
+    <string name="gift_status_not_sent">Not sent yet</string>
+    <string name="gift_status_kept_buyer">Yours since %1$s</string>
+    <string name="gift_status_kept_staff">Returned to %1$s %2$s</string>
+    <string name="gift_status_claimed">Claimed %1$s</string>
+    <string name="gift_menu">Actions for the gift to %1$s</string>
+    <string name="gift_menu_resend">Resend gift email</string>
+    <string name="gift_menu_change">Update recipient email</string>
+    <string name="gift_menu_keep_buyer">Keep gift</string>
+    <string name="gift_menu_keep_staff">Give to %1$s</string>
+    <string name="gift_resend_title">Resend gift email</string>
+    <string name="gift_change_title">Update recipient email</string>
+    <string name="gift_resend_email_label">Recipient email</string>
+    <string name="gift_resend_helper">%1$s gets the same link to claim it. Changing the address turns off the link in the earlier email.</string>
+    <string name="gift_change_helper">The gift email still goes on %1$s.</string>
+    <string name="gift_resend_send">Send</string>
+    <string name="gift_change_save">Save</string>
+    <string name="gift_resend_sent">Gift email sent</string>
+    <string name="gift_resend_updated">Recipient email updated</string>
+    <string name="gift_keep_title_buyer">Keep gift</string>
+    <string name="gift_keep_message_buyer">From today, %1$s is yours to use. The link in %2$s’s email will stop working.</string>
+    <string name="gift_keep_message_buyer_scheduled">From today, %1$s is yours to use. The gift email to %2$s set for %3$s won’t go out.</string>
+    <string name="gift_keep_confirm_buyer">Keep gift</string>
+    <string name="gift_keep_success_buyer">It’s yours now</string>
+    <string name="gift_keep_title_staff">Give gift to %1$s</string>
+    <string name="gift_keep_message_staff">From today, %1$s can use %2$s. No refund is issued. The link in %3$s’s email will stop working.</string>
+    <string name="gift_keep_message_staff_scheduled">From today, %1$s can use %2$s. No refund is issued. The gift email to %3$s set for %4$s won’t go out.</string>
+    <string name="gift_keep_confirm_staff">Give to %1$s</string>
+    <string name="gift_keep_success_staff">Gift given to %1$s</string>
+    <string name="gift_resend_error">Couldn’t send the gift email. Try again.</string>
+    <string name="gift_keep_error">Couldn’t keep this gift. Try again.</string>
+    <string name="gift_give_error">Couldn’t give this gift to %1$s. Try again.</string>
+    <!-- The app appearance setting (light, dark or automatic). Mirrors SessionsDesignSystem's appearance.* strings. -->
+    <string name="appearance_heading">Appearance</string>
+    <string name="appearance_automatic">Automatic</string>
+    <string name="appearance_light">Light</string>
+    <string name="appearance_dark">Dark</string>
+    <string name="appearance_footer">Applies to this app on this device. Automatic follows your device’s setting.</string>
+    <!-- Sessions Go: its own screens follow the setting; a business page keeps its brand. -->
+    <string name="appearance_footer_branded">Applies to this app on this device. Automatic follows your device’s setting. A business’s own pages keep its brand’s look.</string>
+</resources>

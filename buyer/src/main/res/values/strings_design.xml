@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The generic error line screens fall back to. The design system's own copy lives in android-core. -->
+<resources>
+    <string name="design_generic_error">Something went wrong. Try again.</string>
+</resources>

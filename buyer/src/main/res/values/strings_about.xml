@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home footer links and the business policy pages. Copy from the web's
+     pages.businessPublic.* strings. -->
+<resources>
+    <!-- Home footer links (were the About page's). -->
+    <string name="about_open_public_page">Open public page</string>
+    <string name="about_subscribe_calendar">Subscribe to calendar</string>
+    <string name="about_google_calendar">Open Google Calendar</string>
+    <string name="about_policy_privacy">Privacy policy</string>
+    <string name="about_policy_terms">Terms of service</string>
+    <string name="about_policy_cancellation_refund">Cancellation and refunds</string>
+    <string name="about_policy_california_privacy">Do Not Sell or Share My Personal Information</string>
+    <string name="about_policy_consumer_health_data">Consumer health data privacy policy</string>
+    <string name="about_policy_contents">On this page</string>
+    <string name="about_policy_updated">Last updated %1$s</string>
+    <string name="about_policy_opens_externally">Opens in your browser</string>
+    <string name="about_policy_not_found_heading">Page not found</string>
+    <string name="about_policy_not_found_body">The page you were looking for doesn\'t exist.</string>
+    <string name="about_policy_not_found_body_with_business">We couldn\'t find that page on %1$s.</string>
+</resources>

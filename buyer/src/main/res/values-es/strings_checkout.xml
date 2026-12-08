@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Guest checkout fields and shared checkout copy. -->
+<resources>
+    <string name="checkout_guest_heading">Tus datos</string>
+    <string name="checkout_guest_name">Nombre</string>
+    <string name="checkout_guest_email">Correo electrónico</string>
+    <string name="checkout_guest_account_note">Te enviaremos la confirmación por correo y te crearemos una cuenta de Sessions con la que podrás iniciar sesión más adelante</string>
+    <string name="checkout_no_payments">Los pagos no están disponibles para este negocio en este momento</string>
+    <!-- Product checkout preview and codes -->
+    <string name="checkout_apply_code">Aplicar</string>
+    <string name="checkout_remove_code">Quitar</string>
+    <string name="checkout_code_applied">%1$s · %2$s</string>
+    <string name="checkout_discount_invalid">No reconocemos el código de descuento. Revísalo e inténtalo de nuevo.</string>
+    <string name="checkout_gift_card_invalid">No reconocemos la tarjeta regalo. Revísala e inténtalo de nuevo.</string>
+    <string name="checkout_subtotal">Subtotal</string>
+    <string name="checkout_discount">Descuento</string>
+    <string name="checkout_tax">Impuestos</string>
+    <string name="checkout_gift_card">Tarjeta regalo</string>
+    <string name="checkout_amount_due">Importe a pagar</string>
+    <string name="checkout_pay_amount">Pagar %1$s</string>
+    <string name="product_subscribe_amount">Suscribirse · %1$s</string>
+</resources>

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The product card, product sheet, checkout and purchased view (iPhone: SessionsVerticals Products.xcstrings). -->
+<resources>
+    <string name="product_card_about_gift_card">Sobre esta tarjeta de regalo</string>
+    <string name="product_card_about_membership">Sobre esta membresía</string>
+    <string name="product_card_about_pass">Sobre este pase</string>
+    <string name="product_card_about_physical">Sobre este artículo</string>
+    <string name="product_card_book_appointment">Reservar una cita</string>
+    <string name="product_card_book_class">Reservar una clase</string>
+    <string name="product_card_book_game">Reservar un partido</string>
+    <string name="product_card_book_session">Reservar una sesión</string>
+    <string name="product_card_book_showtime">Comprar entradas</string>
+    <string name="product_card_book_with_membership_appointment">Reserva una cita con tu membresía</string>
+    <string name="product_card_book_with_membership_class">Reserva una clase con tu membresía</string>
+    <string name="product_card_book_with_membership_game">Reserva un partido con tu membresía</string>
+    <string name="product_card_book_with_membership_session">Reserva una sesión con tu membresía</string>
+    <string name="product_card_book_with_membership_showtime">Compra entradas con tu membresía</string>
+    <string name="product_card_book_with_pass_appointment">Reserva una cita con tu pase</string>
+    <string name="product_card_book_with_pass_class">Reserva una clase con tu pase</string>
+    <string name="product_card_book_with_pass_game">Reserva un partido con tu pase</string>
+    <string name="product_card_book_with_pass_session">Reserva una sesión con tu pase</string>
+    <string name="product_card_book_with_pass_showtime">Compra entradas con tu pase</string>
+    <string name="product_card_card_book">Reservar</string>
+    <string name="product_card_card_expires">Vence</string>
+    <string name="product_card_card_kind_gift_card">Tarjeta de regalo</string>
+    <string name="product_card_card_kind_membership">Membresía</string>
+    <string name="product_card_card_kind_pass">Pase</string>
+    <string name="product_card_card_remaining">Restantes</string>
+    <string name="product_card_card_valid_for">Válido por</string>
+    <string name="product_card_checkout_gift_mode">Para quién</string>
+    <string name="product_card_checkout_hide_summary">Oculta el resumen del pedido</string>
+    <string name="product_card_checkout_order_summary">Resumen del pedido</string>
+    <string name="product_card_checkout_pay">Pagar</string>
+    <string name="product_card_checkout_show_summary">Muestra el resumen del pedido</string>
+    <string name="product_card_checkout_title">Pago</string>
+    <string name="product_card_purchased_book_detail_membership">Elige un horario. Tu membresía se aplica al reservar.</string>
+    <string name="product_card_purchased_book_detail_pass">Elige un horario. Tu pase se aplica al reservar.</string>
+    <string name="product_card_purchased_confirmation_sent">Confirmación enviada</string>
+    <string name="product_card_purchased_confirmation_sent_detail">Tu recibo está en tu correo</string>
+    <string name="product_card_purchased_gift_sent">Regalo en camino</string>
+    <string name="product_card_purchased_gift_sent_detail">Se lo enviamos por correo en la fecha elegida</string>
+    <string name="product_card_purchased_paid_on">%1$s con</string>
+    <string name="product_card_purchased_paid_on_card">%1$s con %2$s terminada en %3$s</string>
+    <string name="product_card_purchased_title">Compra confirmada</string>
+    <string name="product_card_tag_gift_sent">Regalo enviado</string>
+    <string name="product_card_tag_purchased">Comprado</string>
+    <string name="product_card_tag_subscribed">Suscrito</string>
+</resources>

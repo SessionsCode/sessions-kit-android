@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  A booking's tickets PDF (TicketPdfFiles) and an order's receipt PDF (ReceiptPdfFiles), handed to a
+  viewer or the share sheet through the FileProvider.
+-->
+<paths>
+    <cache-path name="tickets" path="tickets/" />
+    <cache-path name="receipts" path="receipts/" />
+</paths>

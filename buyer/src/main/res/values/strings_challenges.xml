@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The challenge page, leaderboard and completion celebration: the web's
+     pages.challengeDetails.* and pages.businessPublic.celebration.* strings
+     (session vocabulary). -->
+<resources>
+    <string name="challenges_eyebrow">Challenge</string>
+    <string name="challenges_leaderboard_heading">Leaderboard</string>
+    <string name="challenges_leaderboard_anonymous">Anonymous</string>
+    <string name="challenges_leaderboard_complete">Complete</string>
+    <string name="challenges_leaderboard_you">You</string>
+    <string name="challenges_rank">Rank %d</string>
+    <string name="challenges_join_title">Join challenge</string>
+    <string name="challenges_joined_title">You\'re in this challenge</string>
+    <string name="challenges_joined_title_complete">Challenge complete</string>
+    <string name="challenges_stat_participants">signed up</string>
+    <string name="challenges_not_found_heading">Challenge not found</string>
+    <string name="challenges_not_found_text">This challenge doesn\'t exist or is no longer available.</string>
+    <string name="challenges_error_heading">We hit a problem loading this page</string>
+    <string name="challenges_error_description">Please try again. If the issue keeps happening, let us know.</string>
+    <string name="challenges_retry">Retry</string>
+    <string name="challenges_finished_rank_and_date">Finished #%1$d · %2$s</string>
+    <string name="challenges_finished_date">Finished %s</string>
+    <string name="challenges_date_range">%1$s — %2$s</string>
+    <string name="challenges_celebration_heading">Challenge complete</string>
+    <string name="challenges_celebration_heading_first">You finished first</string>
+    <string name="challenges_celebration_done">Done</string>
+    <string name="challenges_celebration_rank_sentence">You crossed the line in rank %d.</string>
+    <string name="challenges_share">Share</string>
+    <string name="challenges_share_error">Couldn\'t share. Please try again.</string>
+
+    <!-- Existing league / challenge screens (design-language pass) -->
+    <string name="challenges_not_found_title">Challenge not found</string>
+    <string name="challenges_not_found_message">It may have ended or been removed</string>
+    <string name="challenges_complete">Challenge complete</string>
+    <plurals name="challenges_remaining">
+        <item quantity="one">%1$d session to go</item>
+        <item quantity="other">%1$d sessions to go</item>
+    </plurals>
+    <plurals name="challenges_completed_of">
+        <item quantity="one">%1$d of %2$d session</item>
+        <item quantity="other">%1$d of %2$d sessions</item>
+    </plurals>
+    <string name="challenges_percent">%1$d%%</string>
+    <string name="challenges_about">About</string>
+    <string name="challenges_goal">Goal</string>
+    <string name="challenges_participants">Participants</string>
+    <string name="challenges_joined">You’ve joined this challenge</string>
+    <string name="challenges_join">Join challenge</string>
+    <string name="challenges_join_failed">Couldn’t join this challenge</string>
+
+    <!-- Choose your leaderboard name: a pass purchase's sign-up on an alias board. -->
+    <string name="challenges_name_heading">Choose your leaderboard name</string>
+    <string name="challenges_name_description">You\'re listed as Anonymous on this challenge\'s leaderboard until you choose a name.</string>
+    <string name="challenges_name_callout">Choose name</string>
+    <string name="challenges_name_label">Leaderboard name</string>
+    <string name="challenges_name_help">Shown next to your standing on the public leaderboard. Once saved, it can\'t be changed.</string>
+    <string name="challenges_name_save">Choose name</string>
+    <string name="challenges_name_failed">Couldn’t save your leaderboard name</string>
+    <string name="challenges_name_saved">You’re on the leaderboard as %1$s</string>
+</resources>

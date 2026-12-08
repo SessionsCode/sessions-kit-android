@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Why the sign-in sheet opened. Same copy as the iOS SignInPurpose (SessionsVerticals). -->
+<resources>
+    <string name="signin_purpose_book_heading">Sign in to book</string>
+    <string name="signin_purpose_join_heading">Sign in to join</string>
+    <string name="signin_purpose_buy_heading">Sign in to buy</string>
+    <string name="signin_purpose_book">Sign in with your Sessions account to book %1$s.</string>
+    <string name="signin_purpose_join">Sign in with your Sessions account to sign up for %1$s.</string>
+    <string name="signin_purpose_buy">Sign in with your Sessions account to buy %1$s.</string>
+    <string name="signin_purpose_with">%1$s with %2$s</string>
+    <string name="signin_purpose_from">%1$s from %2$s</string>
+</resources>

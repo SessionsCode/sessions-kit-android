@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Share sheets (core.design.ShareSheet): the heading and the ways to send a link. -->
+    <string name="share_action">Partager</string>
+    <string name="share_heading">Partager</string>
+    <string name="share_copy_link">Copier le lien</string>
+    <string name="share_email">Courriel</string>
+    <string name="share_message">Message</string>
+    <string name="share_more">Plus</string>
+    <string name="share_link_copied">Lien copié</string>
+</resources>

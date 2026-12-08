@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- SessionsAccountButton, signed out: raises Sessions' sign-in. -->
+    <string name="sessions_kit_sign_in">Sign in</string>
+    <!-- SessionsAccountButton, signed in: what TalkBack says for the photo that opens the account. -->
+    <string name="sessions_kit_account">Your account</string>
+    <string name="sessions_kit_account_loading">Loading your account</string>
+</resources>

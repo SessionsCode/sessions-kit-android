@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="signin_purpose_book_heading">Connectez-vous pour réserver</string>
+    <string name="signin_purpose_join_heading">Connectez-vous pour vous inscrire</string>
+    <string name="signin_purpose_buy_heading">Connectez-vous pour acheter</string>
+    <string name="signin_purpose_book">Connectez-vous avec votre compte Sessions pour réserver %1$s.</string>
+    <string name="signin_purpose_join">Connectez-vous avec votre compte Sessions pour vous inscrire à %1$s.</string>
+    <string name="signin_purpose_buy">Connectez-vous avec votre compte Sessions pour acheter %1$s.</string>
+    <string name="signin_purpose_with">%1$s avec %2$s</string>
+    <string name="signin_purpose_from">%1$s auprès de %2$s</string>
+</resources>

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">Réglages</string>
+    <string name="settings_account_title">Compte</string>
+    <string name="settings_name">Nom</string>
+    <string name="settings_email">Courriel</string>
+
+    <string name="settings_payment_methods">Moyens de paiement</string>
+    <string name="settings_no_cards_title">Aucune carte enregistrée</string>
+    <string name="settings_no_cards_message">Les cartes que vous ajoutez s’affichent ici</string>
+    <string name="settings_add_card">Ajouter une carte</string>
+    <string name="settings_card_added">Carte ajoutée</string>
+    <string name="settings_add_card_failure">Impossible de commencer l’ajout d’une carte</string>
+    <string name="settings_default">Par défaut</string>
+    <string name="settings_make_default">Définir par défaut</string>
+    <string name="settings_make_default_success">%1$s est maintenant votre carte par défaut</string>
+    <string name="settings_make_default_failure">Impossible de définir %1$s comme carte par défaut</string>
+    <string name="settings_remove">Retirer</string>
+    <string name="settings_card_expiry">Expire %1$d/%2$d</string>
+
+    <string name="settings_remove_card_title">Retirer %1$s</string>
+    <string name="settings_remove_card_message">Vous ne pourrez plus payer avec cette carte, à moins de l’ajouter de nouveau.</string>
+    <string name="settings_remove_card_button">Retirer la carte</string>
+    <string name="settings_remove_card_success">Carte %1$s retirée</string>
+    <string name="settings_remove_card_failure">Impossible de retirer %1$s</string>
+
+    <string name="settings_section_danger">Zone sensible</string>
+    <string name="settings_sign_out">Se déconnecter</string>
+    <string name="settings_account_pitch">Réservez plus vite et gardez vos laissez-passer et réservations au même endroit.</string>
+    <string name="settings_delete_account">Supprimer le compte</string>
+    <string name="settings_delete_account_message">Cette action supprime définitivement votre compte et est irréversible.</string>
+    <string name="settings_delete_account_success">Compte supprimé</string>
+    <string name="settings_delete_account_failure">Impossible de supprimer votre compte</string>
+
+    <string name="settings_section_business">Entreprise</string>
+    <string name="settings_business_handle">Identifiant de l’entreprise</string>
+    <string name="settings_apply_business">Appliquer l’entreprise</string>
+    <string name="settings_loaded_business">Chargée : %1$s</string>
+    <string name="settings_section_environment">Environnement</string>
+    <string name="settings_host">Hôte</string>
+    <string name="settings_graphql_endpoint">Point de terminaison GraphQL</string>
+</resources>

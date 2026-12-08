@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="admission_age_minimum">%1$d+</string>
+    <string name="admission_age_photo_id">Se exige identificación con foto en la entrada</string>
+    <string name="admission_age_confirm_one">Tengo %1$d años o más y llevaré una identificación con foto</string>
+    <string name="admission_age_confirm_party">Todas las personas de mi grupo tienen %1$d años o más y llevarán una identificación con foto</string>
+    <string name="admission_age_confirm_required">Confirma para continuar</string>
+    <string name="admission_age_check_id">%1$d+ · Verificar identificación</string>
+</resources>

@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Account tab, purchase detail, gift card and About copy. Mirrors the iOS account.* / giftcard.* / about.* keys. -->
+<resources>
+    <string name="account_title">Cuenta</string>
+    <!-- Signed-out Account, word for word the web's: heading, body, three perks, Sign in and See the schedule. -->
+    <string name="account_signed_out_title">Inicia sesión para ver tu cuenta</string>
+    <string name="account_part_signed_out_upcoming">Inicia sesión para ver tus reservas</string>
+    <string name="account_part_signed_out_passes">Inicia sesión para ver tus pases</string>
+    <string name="account_signed_out_message">Reserva con un toque y ten todo lo que haces aquí en un solo lugar.</string>
+    <string name="account_signed_out_perk_calendar">Tus próximas reservas, en un calendario</string>
+    <string name="account_signed_out_perk_passes">Tus pases y membresías, con lo que queda</string>
+    <string name="account_signed_out_perk_progress">Tu progreso y tus desafíos</string>
+    <string name="account_sign_in">Iniciar sesión</string>
+
+    <string name="account_section_products">Tus productos</string>
+    <string name="account_section_challenges">Retos</string>
+
+    <string name="account_empty_products_title">Sin productos</string>
+    <string name="account_empty_products_message">Los pases y membresías que compres aparecen aquí</string>
+
+    <string name="account_challenge_progress">%1$d de %2$d</string>
+    <string name="account_challenge_percent">%1$d%%</string>
+
+    <string name="account_link_redeem">Canjear una tarjeta de regalo</string>
+
+    <plurals name="account_sessions_left">
+        <item quantity="one">Queda %d sesión</item>
+        <item quantity="many">Quedan %d sesiones</item>
+        <item quantity="other">Quedan %d sesiones</item>
+    </plurals>
+    <string name="account_unlimited">Ilimitado</string>
+    <plurals name="account_sessions_used">
+        <item quantity="one">%d sesión usada</item>
+        <item quantity="many">%d sesiones usadas</item>
+        <item quantity="other">%d sesiones usadas</item>
+    </plurals>
+    <string name="account_balance">Saldo: %1$s</string>
+    <string name="account_ends">Termina el %1$s</string>
+    <string name="account_renews">Se renueva el %1$s</string>
+    <string name="account_on_hold">En pausa</string>
+    <string name="account_on_hold_until">En pausa hasta el %1$s</string>
+    <string name="account_hold_scheduled">En pausa del %1$s al %2$s</string>
+    <string name="account_expires">Vence el %1$s</string>
+
+    <string name="account_status_active">Activa</string>
+    <string name="account_status_past_due">Pago vencido</string>
+    <string name="account_status_canceled">Cancelada</string>
+    <string name="account_status_expired">Vencida</string>
+    <string name="account_status_pending">Pendiente</string>
+    <string name="account_status_paused">En pausa</string>
+    <string name="account_status_awaiting_claim">Regalo · sin reclamar</string>
+    <string name="account_purchased_on">Comprado el %1$s</string>
+
+    <string name="account_cancel_membership">Cancelar membresía</string>
+    <string name="account_cancel_title">Cancelar %1$s</string>
+    <string name="account_cancel_message">Tu membresía deja de renovarse y termina al final del periodo actual. Puedes reanudarla hasta entonces.</string>
+    <string name="account_cancel_success">Se canceló %1$s</string>
+    <string name="account_cancel_failure">No se pudo cancelar %1$s</string>
+    <string name="account_resume_membership">Reanudar membresía</string>
+    <string name="account_resume_success">Se reanudó %1$s</string>
+    <string name="account_resume_failure_generic">No se pudo reanudar la membresía</string>
+    <string name="account_update_card">Editar tarjeta</string>
+    <string name="account_update_card_success">Se actualizó la tarjeta de %1$s</string>
+    <string name="account_update_card_failure">No se pudo actualizar la tarjeta</string>
+
+    <string name="account_redeem_title">Canjear una tarjeta de regalo</string>
+    <string name="account_redeem_message">Ingresa el código de tu tarjeta de regalo. Su saldo se suma a tu cuenta aquí y se descuenta de lo próximo que compres o reserves.</string>
+    <string name="account_redeem_code_label">Código de tarjeta de regalo</string>
+    <string name="account_redeem_submit">Canjear</string>
+    <string name="account_redeem_success">Tarjeta de regalo canjeada</string>
+    <string name="account_redeem_failed">No se pudo canjear esa tarjeta de regalo</string>
+
+    <string name="account_about_title">Acerca de</string>
+    <string name="account_about_locations">Ubicaciones</string>
+    <string name="account_about_subscribe_calendar">Suscribirse al calendario</string>
+    <string name="account_about_open_website">Abrir sitio web</string>
+    <!-- Sessions Go: Settings → Purchases, every business's. -->
+    <string name="purchases_title">Compras</string>
+</resources>

@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Appointment booking: the section, the booking screen and its checkout. -->
+<resources>
+    <string name="appointments_title">Book a time</string>
+    <string name="appointments_book_title">Book</string>
+    <string name="appointments_all_practitioners">All practitioners</string>
+    <string name="appointments_from_price">From %1$s</string>
+    <string name="appointments_duration_free">%1$d min · Free</string>
+    <string name="appointments_per_increment">%1$s per %2$d min</string>
+    <string name="appointments_minutes">%1$d min</string>
+    <string name="appointments_with">With %1$s</string>
+    <string name="appointments_service">Service</string>
+    <string name="appointments_add_ons">Add-ons</string>
+    <string name="appointments_add_on_price">+%1$s</string>
+    <string name="appointments_choose_time">Choose a time</string>
+    <string name="appointments_no_times">No times available</string>
+    <string name="appointments_next_available">Next available: %1$s</string>
+    <string name="appointments_slots_error">Couldn’t load times. Try again.</string>
+    <string name="appointments_credits_left">%1$s · %2$d left</string>
+    <string name="appointments_credits_uses">%1$s · uses %2$d of %3$d left</string>
+    <string name="appointments_tip">Tip</string>
+    <string name="appointments_no_tip">No tip</string>
+    <string name="appointments_tip_percent">%1$d%%</string>
+    <string name="appointments_tax">Tax</string>
+    <string name="appointments_total">Total</string>
+    <string name="appointments_book">Book</string>
+    <string name="appointments_request">Request booking</string>
+    <string name="appointments_booked_title">You’re booked</string>
+    <string name="appointments_requested_title">Booking requested</string>
+    <string name="appointments_requested_help">The business will confirm your time. We’ll email you when they do.</string>
+    <string name="appointments_booking_unfinished">Your payment went through, but the booking didn’t finish. Try again to finish it.</string>
+    <plurals name="appointments_spots_left">
+        <item quantity="one">%1$d left</item>
+        <item quantity="other">%1$d left</item>
+    </plurals>
+    <!-- The appointment sheet in the session sheet's design. -->
+    <string name="appointments_your_booking">Your booking</string>
+    <string name="appointments_status_booked">Booked</string>
+    <string name="appointments_status_requested">Requested</string>
+    <string name="appointments_next_request_reply">You hear back by email</string>
+    <string name="appointments_summary_with">with %1$s</string>
+    <string name="appointments_included">Included</string>
+    <string name="appointments_open_in_maps">Open in Maps</string>
+    <string name="appointments_copy_address">Copy address</string>
+    <string name="appointments_address_copied">Address copied</string>
+    <plurals name="appointments_credit_count">
+        <item quantity="one">%1$d credit</item>
+        <item quantity="other">%1$d credits</item>
+    </plurals>
+</resources>

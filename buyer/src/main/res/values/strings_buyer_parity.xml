@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Buyer parity (round 3): the booked confirmation and its timeline, the product page before checkout, purchases and the schedule's booked mark. Copy from the web's translations. -->
+<resources>
+    <!-- The booked card's title right after booking: the web's sessionSheet.successTitle. -->
+    <string name="booking_confirmation_title">You’re in</string>
+    <!-- Booked for someone else: the web's successTitleForGuest. -->
+    <string name="booking_confirmation_title_guest">%1$s is in</string>
+    <!-- What is left on the pass after this booking, after its name: "Drop-In Class · 2 remaining". -->
+    <plurals name="booking_confirmation_remaining">
+        <item quantity="one">%1$d remaining</item>
+        <item quantity="other">%1$d remaining</item>
+    </plurals>
+    <string name="booking_confirmation_none_remaining">None remaining</string>
+    <!-- The eyebrow over the confirmation code, drawn in capitals. -->
+    <string name="booking_confirmation_code_eyebrow">Confirmation</string>
+    <string name="booking_confirmation_code_copy">Copy confirmation code</string>
+    <string name="booking_confirmation_code_copied">Copied</string>
+    <string name="booking_next_confirmation_sent">Confirmation sent</string>
+    <string name="booking_next_sent_today">Today</string>
+    <string name="booking_next_free_cancellation">Free cancellation closes</string>
+    <!-- ⋮ is the status card's menu, where Cancel booking lives. -->
+    <string name="booking_next_free_cancellation_detail">Cancel from the ⋮ menu until then</string>
+    <string name="booking_next_check_in">Check in at %1$s</string>
+    <string name="booking_next_tickets_sent">Tickets and receipt sent</string>
+    <string name="booking_next_show_tickets">Show your tickets at the door</string>
+    <string name="booking_next_show_tickets_at">Show your tickets at the door of %1$s</string>
+
+    <!-- The booked session page's groups, as the web booked page labels them: what has happened, and where to go next. -->
+    <string name="session_so_far">So far</string>
+    <string name="session_so_far_booked">Booked</string>
+    <!-- Under "You’re booked" at the head of a booked session's timeline: the day the place was booked. -->
+    <string name="session_booked_on">Booked on %1$s</string>
+    <string name="session_more">More</string>
+    <string name="session_more_tickets">Get more tickets</string>
+    <string name="session_more_tickets_subtitle">Add seats to this booking</string>
+    <!-- Under "Get more tickets" on a booked general-admission night (no seat map): adding tickets, not seats. -->
+    <string name="session_more_tickets_subtitle_tickets">Add tickets to this booking</string>
+    <string name="session_book_more_at">Book more at %1$s</string>
+    <string name="session_book_more_at_subtitle">See more sessions</string>
+    <!-- Under "Book more at <business>" on a performance\'s booked page, whose schedule is shows, not sessions. -->
+    <string name="session_book_more_at_subtitle_shows">See what else is on</string>
+    <string name="booking_next_check_in_no_place">Check in</string>
+
+    <!-- The product page, before its checkout: the web's products.modal subheadings and facts. -->
+    <string name="product_detail_membership_for">Membership for %1$s</string>
+    <string name="product_detail_pass_for">Pass for %1$s</string>
+    <string name="product_detail_gift_card_for">Gift card for %1$s</string>
+    <string name="product_detail_product_by">Product by %1$s</string>
+    <string name="product_detail_price">Price</string>
+    <string name="product_detail_sessions">Sessions</string>
+    <!-- A membership's allowance: "8 per month". %2$s is the billing period ("month", "2 weeks"). -->
+    <plurals name="product_detail_sessions_per_cycle">
+        <item quantity="one">%1$d per %2$s</item>
+        <item quantity="other">%1$d per %2$s</item>
+    </plurals>
+    <!-- The same, where unused sessions carry over to the next period: "8 per month (accumulates)". -->
+    <plurals name="product_detail_sessions_per_cycle_accumulating">
+        <item quantity="one">%1$d per %2$s (accumulates)</item>
+        <item quantity="other">%1$d per %2$s (accumulates)</item>
+    </plurals>
+    <string name="product_detail_sessions_unlimited">Unlimited per %1$s</string>
+    <string name="product_detail_buy">Buy</string>
+    <!-- Read aloud for a membership's price: "$149.00 per month". %2$s is the billing period. -->
+    <string name="product_detail_price_per">%1$s per %2$s</string>
+    <!-- Read aloud after a sale price: "$149.00 per month, was $169.00". %1$s is the list price. -->
+    <string name="product_detail_price_was">was %1$s</string>
+
+    <!-- The viewer's place on a schedule row, as the web's schedule tags it. -->
+    <string name="schedule_row_booked">Booked</string>
+    <string name="schedule_row_waitlisted">Waitlisted</string>
+    <string name="schedule_row_waitlisted_at">#%1$d on waitlist</string>
+    <string name="schedule_row_offered">Spot offered</string>
+    <string name="schedule_row_checked_in">Checked in</string>
+    <string name="schedule_row_full">Full</string>
+    <string name="schedule_row_waitlist">Waitlist</string>
+    <string name="schedule_row_last_spot">1 left</string>
+    <string name="schedule_row_few_left">Few left</string>
+
+    <string name="purchases_empty_title">No purchases</string>
+    <!-- The booked sheet's row back to the session: the web's sessionSheet.aboutHeading. -->
+    <string name="booking_about_session">About this session</string>
+    <string name="booking_about_class">About this class</string>
+    <string name="booking_about_appointment">About this appointment</string>
+    <string name="booking_about_game">About this game</string>
+    <string name="booking_about_showtime">About this show</string>
+    <!-- How long the session runs, after the instructor: "Lucy Hua · 50 minutes". -->
+    <plurals name="booking_about_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <!-- The "Add to calendar" menu's choice that opens the .ics feed in the phone's calendar app. -->
+    <string name="session_calendar_app">Calendar app</string>
+</resources>

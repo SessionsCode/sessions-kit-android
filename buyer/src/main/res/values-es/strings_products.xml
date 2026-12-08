@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Products tab and product sheet copy. -->
+<resources>
+    <string name="products_intro_offer">Oferta de introducción</string>
+    <!-- An intro offer the viewer can no longer buy, having bought here before: its tag on the price board and its sheet's button. -->
+    <string name="products_first_time_only">Para quienes vienen por primera vez</string>
+    <!-- Under that greyed button on the product sheet: why the intro offer isn't theirs to buy. -->
+    <string name="products_first_time_only_reason">Esta oferta de introducción es para quienes vienen por primera vez, y ya has comprado aquí.</string>
+    <!-- Why such an offer isn't theirs to buy: the price board's tooltip (and what TalkBack reads with its row), and the line under the product sheet's greyed button. %1$s is the business. -->
+    <string name="products_first_time_only_explainer">Las ofertas de introducción son para tu primera compra en %1$s. Ya has comprado aquí, así que esta no está disponible.</string>
+    <string name="products_sale">Oferta</string>
+    <!-- The product sheet's description heading, and what it says in place of the price when none are left. -->
+    <string name="products_about">Acerca de</string>
+    <string name="products_sold_out">Agotado</string>
+    <string name="products_interval_week">Semanal</string>
+    <string name="products_interval_month">Mensual</string>
+    <string name="products_interval_year">Anual</string>
+    <string name="products_sessions_and_interval">%1$s · %2$s</string>
+    <string name="products_empty_title">No hay productos disponibles</string>
+    <string name="products_empty_message">Los pases, membresías y artículos aparecen aquí cuando este negocio los publica</string>
+    <string name="products_gifted_membership_note">Esta membresía cubre un período de facturación para quien la recibe, desde el día en que la reclama. No se renueva y no se vuelve a cobrar tu tarjeta.</string>
+    <string name="products_purchase_success">Compra completada</string>
+    <string name="products_payments_unavailable">Los pagos no están disponibles en este momento</string>
+    <string name="products_checkout_incomplete">No se pudo completar el pago</string>
+
+    <!-- Gifting a product (web: PurchasePassSheet.tsx) -->
+    <string name="product_gift_for_me">Para mí</string>
+    <string name="product_gift_as_gift">Como regalo</string>
+    <string name="product_gift_heading">Destinatario</string>
+    <string name="product_gift_recipient_name">Nombre del destinatario</string>
+    <string name="product_gift_recipient_email">Correo del destinatario</string>
+    <string name="product_gift_message">Mensaje personal (opcional)</string>
+    <string name="product_gift_sent">Se lo enviaremos por correo a %1$s.</string>
+    <string name="products_challenge_signed_up">Ya estás inscrito en %1$s</string>
+    <string name="products_challenge_see">Ver el reto</string>
+
+    <!-- The optional leaderboard name on a pass whose challenge shows chosen names. -->
+    <string name="product_leaderboard_alias_label">Nombre en la clasificación (opcional)</string>
+    <string name="product_leaderboard_alias_help_named">Cómo apareces en la clasificación del reto «%1$s». Déjalo en blanco para aparecer como Anónimo por ahora. Una vez definido, no se puede cambiar.</string>
+    <string name="product_leaderboard_alias_help">Cómo apareces en las clasificaciones de los retos incluidos. Déjalo en blanco para aparecer como Anónimo por ahora. Una vez definido, no se puede cambiar.</string>
+</resources>

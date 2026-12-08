@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="checkout_payment_heading">Paiement</string>
+    <string name="checkout_payment_card">Payer par carte</string>
+    <string name="checkout_payment_card_next">Vous saisirez votre carte à l’étape suivante. Rien n’est débité avant votre confirmation.</string>
+    <string name="checkout_payment_test_mode_tag">Mode test</string>
+    <string name="checkout_test_card_label">Carte de test</string>
+    <string name="checkout_test_card_help">Aucun paiement réel ne sera effectué — ceci vous permet de prévisualiser l’expérience de paiement.</string>
+    <string name="checkout_test_card_success">Paiement réussi</string>
+    <string name="checkout_test_card_declined">Carte refusée</string>
+    <string name="checkout_test_card_insufficient_funds">Fonds insuffisants</string>
+    <string name="checkout_test_card_authentication_required">Authentification requise</string>
+    <!-- What TalkBack reads for a test card in place of the drawn "Visa •••• 4242"; the argument is its last four digits. -->
+    <string name="checkout_test_card_spoken_card">Visa se terminant par %1$s</string>
+</resources>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- `core.push.PushNotifications` posts the apps' push notifications. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!--
+      `openInBrowser` (core.util) looks up the default browser so a verified
+      link the app can't read goes there, not back to the app that claimed
+      it. Android 11+ hides other apps without this query.
+    -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.APP_BROWSER" />
+        </intent>
+    </queries>
+</manifest>

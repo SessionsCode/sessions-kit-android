@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The sign-in steps and business picker every app draws. Mirrors SessionsDesignSystem's SignIn.xcstrings. -->
+<resources>
+    <string name="design_signIn_title">Inicia sesión en Sessions</string>
+    <string name="design_signIn_email_label">Correo electrónico</string>
+    <string name="design_signIn_email_placeholder">tu@ejemplo.com</string>
+    <string name="design_signIn_sendCode">Enviar código</string>
+    <string name="design_signIn_usePasskey">Clave de acceso</string>
+    <string name="design_signIn_code_title">Revisa tu correo</string>
+    <string name="design_signIn_code_sentTo">Enviamos un código de 6 dígitos a %1$s.</string>
+    <string name="design_signIn_code_label">Código de 6 dígitos</string>
+    <string name="design_signIn_verify">Iniciar sesión</string>
+    <string name="design_signIn_paste">Pegar código</string>
+    <string name="design_signIn_resend">Reenviar código</string>
+    <string name="design_signIn_resendIn">Reenviar en %1$d s</string>
+    <string name="design_signIn_changeEmail">Usar otro correo</string>
+    <string name="design_picker_title">Elige un negocio</string>
+    <string name="design_picker_search">Buscar negocios</string>
+    <string name="design_picker_noMatches">Ningún negocio coincide</string>
+    <string name="design_signIn_error_passkeyNone">Recibe un código de inicio de sesión por correo.</string>
+    <string name="design_signIn_error_passkeyFailed">Inténtalo de nuevo o recibe un código de inicio de sesión por correo.</string>
+    <string name="design_signIn_problem_passkeyNone_title">No hay una clave de acceso en este dispositivo</string>
+    <string name="design_signIn_problem_passkeyFailed_title">Esa clave de acceso no funcionó</string>
+    <string name="design_signIn_problem_tryAgain">Reintentar</string>
+    <string name="design_signIn_problem_useEmail">Usar el correo</string>
+    <string name="design_signIn_problem_sendCode">Enviar código</string>
+    <string name="design_signIn_problem_dismiss">Cerrar</string>
+    <string name="design_signIn_createAccount_link">Crear una cuenta</string>
+    <string name="design_signIn_createAccount_title">Crea tu cuenta</string>
+    <string name="design_signIn_createAccount_message">Te enviaremos un código por correo para confirmarla.</string>
+    <string name="design_signIn_createAccount_nameLabel">Nombre</string>
+    <string name="design_signIn_createAccount_namePlaceholder">Tu nombre</string>
+    <string name="design_signIn_createAccount_button">Crear cuenta</string>
+    <string name="design_signIn_createAccount_signInLink">Iniciar sesión</string>
+    <string name="design_signIn_error_name">Introduce tu nombre</string>
+    <string name="design_signIn_createPasskey_saved">Clave de acceso guardada. Introduce el código para terminar de crear tu cuenta.</string>
+    <string name="design_signIn_createPasskey_failed">No pudimos añadir esa clave de acceso. Puedes añadir una más tarde desde los ajustes de tu cuenta.</string>
+    <string name="design_signIn_offerPasskey_title">Sesión iniciada</string>
+    <string name="design_signIn_offerPasskey_message">Iniciaste sesión con un código. Agrega una clave de acceso y este dispositivo iniciará tu sesión la próxima vez, sin esperar un código.</string>
+    <string name="design_signIn_offerPasskey_button">Agregar una clave de acceso</string>
+    <string name="design_signIn_offerPasskey_continue">Continuar</string>
+    <string name="design_signIn_signUpPasskey_title">No vuelvas a esperar un código</string>
+    <string name="design_signIn_signUpPasskey_message">La próxima vez, inicia sesión con tu huella o el bloqueo de pantalla.</string>
+    <string name="design_signIn_signUpPasskey_button">Crear clave de acceso</string>
+    <string name="design_signIn_problem_passkeySaveFailed_title">No se pudo guardar la clave de acceso</string>
+    <string name="design_signIn_error_passkeySaveFailed">Inténtalo de nuevo o simplemente introduce el código.</string>
+</resources>

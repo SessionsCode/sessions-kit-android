@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AppFunctions: the refusals Gemini and other on-device agents relay, shared by the white label and Sessions Go (src/appfunctions). -->
+<resources>
+    <string name="appfunctions_error_sign_in">Open the app and sign in first.</string>
+    <string name="appfunctions_error_other_business">This app only books with %1$s.</string>
+    <string name="appfunctions_error_business_not_found">No business on Sessions matches “%1$s”.</string>
+    <string name="appfunctions_error_session_not_found">That session isn’t on this business’s schedule.</string>
+    <string name="appfunctions_error_booking_not_found">You have no booking with that ID here.</string>
+    <string name="appfunctions_error_already_cancelled">That booking is already cancelled.</string>
+    <string name="appfunctions_error_cancel_not_allowed">This booking can’t be cancelled from the app. Contact the business to cancel it.</string>
+    <string name="appfunctions_error_cancel_failed">The booking wasn’t cancelled: %1$s</string>
+    <string name="appfunctions_error_no_waitlist">This session has no waitlist.</string>
+    <string name="appfunctions_error_not_full">This session still has places. Book it instead.</string>
+    <string name="appfunctions_error_already_in">You’re already booked or on the waitlist for this session.</string>
+    <string name="appfunctions_error_needs_app">Joining this waitlist needs details only the app asks for. Open the session in the app to join.</string>
+    <string name="appfunctions_error_waitlist_failed">You weren’t added to the waitlist: %1$s Open the session in the app to join.</string>
+    <string name="appfunctions_error_unavailable">Sessions couldn’t be reached. Try again in a moment.</string>
+</resources>

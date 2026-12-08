@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The checkout's Payment section, above Pay: the web's, with the test cards a test-mode business (every demo business) offers in place of a card form. -->
+    <string name="checkout_payment_heading">Payment</string>
+    <string name="checkout_payment_card">Pay with card</string>
+    <string name="checkout_payment_card_next">You\'ll enter your card next. Nothing is charged until you confirm.</string>
+    <string name="checkout_payment_test_mode_tag">Test mode</string>
+    <string name="checkout_test_card_label">Test card</string>
+    <string name="checkout_test_card_help">No real charge will be made — this lets you preview the payment experience.</string>
+    <string name="checkout_test_card_success">Successful payment</string>
+    <string name="checkout_test_card_declined">Card declined</string>
+    <string name="checkout_test_card_insufficient_funds">Insufficient funds</string>
+    <string name="checkout_test_card_authentication_required">Requires authentication</string>
+    <!-- What TalkBack reads for a test card in place of the drawn "Visa •••• 4242"; the argument is its last four digits. -->
+    <string name="checkout_test_card_spoken_card">Visa ending in %1$s</string>
+</resources>

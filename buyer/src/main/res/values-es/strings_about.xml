@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Home footer links (were the About page's). -->
+    <string name="about_open_public_page">Abrir la página pública</string>
+    <string name="about_subscribe_calendar">Suscribirse al calendario</string>
+    <string name="about_google_calendar">Abrir Google Calendar</string>
+    <string name="about_policy_privacy">Política de privacidad</string>
+    <string name="about_policy_terms">Términos del servicio</string>
+    <string name="about_policy_cancellation_refund">Cancelaciones y reembolsos</string>
+    <string name="about_policy_california_privacy">No vender ni compartir mi información personal</string>
+    <string name="about_policy_consumer_health_data">Política de privacidad de datos de salud del consumidor</string>
+    <string name="about_policy_contents">En esta página</string>
+    <string name="about_policy_updated">Última actualización: %1$s</string>
+    <string name="about_policy_opens_externally">Se abre en tu navegador</string>
+    <string name="about_policy_not_found_heading">Página no encontrada</string>
+    <string name="about_policy_not_found_body">La página que buscas no existe.</string>
+    <string name="about_policy_not_found_body_with_business">No encontramos esa página en %1$s.</string>
+</resources>

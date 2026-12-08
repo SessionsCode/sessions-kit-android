@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      The Sessions Kit theme overlay for Views hosts. Apply it to an activity,
+      a layout or a SessionsElementView (android:theme), or extend it to set
+      your own values; every attribute defaults to your theme's own.
+    -->
+    <style name="Theme.Sessions" parent="">
+        <item name="sessionsAccentColor">?android:attr/colorPrimary</item>
+        <item name="sessionsBackgroundColor">?android:attr/colorBackground</item>
+        <item name="sessionsSurfaceColor">?android:attr/colorBackground</item>
+        <item name="sessionsTextColor">?android:attr/textColorPrimary</item>
+        <item name="sessionsCornerRadius">12dp</item>
+    </style>
+</resources>

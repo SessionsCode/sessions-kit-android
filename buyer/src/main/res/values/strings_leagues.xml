@@ -1,0 +1,458 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- League team features: invites, fixture answers, substitutes, disputes, availability, branding, captaincy. -->
+<resources>
+    <string name="leagues_you">You</string>
+    <string name="leagues_save">Save</string>
+    <string name="leagues_role_captain">Captain</string>
+    <string name="leagues_role_substitute">Substitute</string>
+    <string name="leagues_team_actions">Team actions</string>
+    <string name="leagues_answer_question">Your answer for this game</string>
+    <string name="leagues_answer_playing">Playing</string>
+    <string name="leagues_answer_not_playing">Absent</string>
+    <string name="leagues_answer_unsure">Unsure</string>
+    <string name="leagues_answer_awaiting">No answer</string>
+    <string name="leagues_answer_relayed">Recorded by a captain</string>
+    <string name="leagues_answer_saved">Your answer is saved: %1$s</string>
+    <string name="leagues_answer_saved_for">%1$s’s answer is saved: %2$s</string>
+    <string name="leagues_lineup_heading">Lineup · %1$s</string>
+    <string name="leagues_lineup_empty_title">No one in the lineup</string>
+    <string name="leagues_lineup_empty_message">Players appear here as they’re added to the team and the game</string>
+    <string name="leagues_lineup_other_team">Only shared with the team</string>
+    <string name="leagues_lineup_actions">Actions for %1$s</string>
+    <string name="leagues_fixture_team_page">Team page</string>
+    <string name="leagues_lineup_group_not_playing">Not playing</string>
+    <string name="leagues_fixture_team_menu_view_team">View team</string>
+    <string name="leagues_fixture_team_menu_label">%1$s: lineup and actions</string>
+    <string name="leagues_fixture_forfeit_mark_won">W</string>
+    <string name="leagues_fixture_forfeit_mark_forfeited">FF</string>
+    <string name="leagues_substitute_add">Add substitute</string>
+    <string name="leagues_substitute_name">Name</string>
+    <string name="leagues_substitute_name_placeholder">Their name</string>
+    <string name="leagues_substitute_email">Email</string>
+    <string name="leagues_substitute_email_help">Optional. If they have an account, the game shows up on their schedule.</string>
+    <string name="leagues_substitute_submit">Add substitute</string>
+    <string name="leagues_substitute_added">Added %1$s as a substitute</string>
+    <string name="leagues_substitute_remove">Remove substitute</string>
+    <string name="leagues_substitute_remove_heading">Remove %1$s from this game</string>
+    <string name="leagues_substitute_remove_body">This cancels the place they were given for this game. Their earlier games stay on the team’s record.</string>
+    <string name="leagues_substitute_removed">Removed %1$s from this game</string>
+    <string name="leagues_substitute_rule_not_allowed">This league doesn’t allow substitutes</string>
+    <string name="leagues_substitute_rule_own_team_only">Not players from other teams in this league</string>
+    <string name="leagues_substitute_rule_per_game">Up to %1$d substitutes per game</string>
+    <string name="leagues_substitute_rule_per_person">A player may fill in %1$d times a season</string>
+    <string name="leagues_dispute_action">Dispute result</string>
+    <string name="leagues_dispute_heading">Dispute result</string>
+    <string name="leagues_dispute_body">Tell the organizer what’s wrong. They review the match and decide whether the result stands.</string>
+    <string name="leagues_dispute_reason_label">What’s wrong with the result</string>
+    <string name="leagues_dispute_reason_placeholder">We won the third set 25–20, not 20–25.</string>
+    <string name="leagues_dispute_submit">Dispute result</string>
+    <string name="leagues_dispute_sent">Result disputed. The organizer will review it.</string>
+    <string name="leagues_dispute_under_review">Result disputed — the organizer is reviewing it</string>
+    <string name="leagues_dispute_under_review_with_reason">Result disputed — the organizer is reviewing it. “%1$s”</string>
+    <string name="leagues_availability_action">Set availability</string>
+    <string name="leagues_availability_own_action">Set your availability</string>
+    <string name="leagues_availability_own_heading">Your availability</string>
+    <string name="leagues_availability_available">Available</string>
+    <string name="leagues_availability_out">Out</string>
+    <string name="leagues_availability_reason">Reason</string>
+    <string name="leagues_availability_reason_none">No reason given</string>
+    <string name="leagues_availability_reason_injured">Injured</string>
+    <string name="leagues_availability_reason_away">Away</string>
+    <string name="leagues_availability_reason_other">Something else</string>
+    <string name="leagues_availability_expected_back">Expected back</string>
+    <string name="leagues_availability_not_sure">Not sure yet</string>
+    <string name="leagues_availability_pick_date">Choose date</string>
+    <string name="leagues_availability_clear_date">Clear the date</string>
+    <string name="leagues_availability_note">Note</string>
+    <string name="leagues_availability_note_help">Only the team and the club see this. The status clears itself on the expected-back date.</string>
+    <string name="leagues_availability_saved_out">%1$s is marked out</string>
+    <string name="leagues_availability_saved_available">%1$s is marked available</string>
+    <string name="leagues_availability_saved_own_out">You’re marked out</string>
+    <string name="leagues_availability_saved_own_available">You’re marked available</string>
+    <string name="leagues_availability_tag_injured">Injured</string>
+    <string name="leagues_availability_tag_away">Away</string>
+    <string name="leagues_availability_tag_out">Out</string>
+    <string name="leagues_availability_back_on">Back %1$s</string>
+    <string name="leagues_availability_out_since">Out since %1$s</string>
+    <string name="leagues_availability_out_count">%1$d out</string>
+    <string name="leagues_hand_over_action">Transfer captaincy</string>
+    <string name="leagues_hand_over_heading">Transfer captaincy</string>
+    <string name="leagues_hand_over_body_one">Transfer %1$s to %2$s. They will be able to report and dispute results for it, and you will stop being its captain.</string>
+    <string name="leagues_hand_over_body_many">Choose which of your leagues %1$s takes over. You stay captain of any you leave unselected.</string>
+    <string name="leagues_hand_over_submit">Transfer captaincy</string>
+    <string name="leagues_hand_over_success">You transferred %1$s to %2$s.</string>
+    <string name="leagues_hand_over_success_many">You transferred %1$s leagues to %2$s.</string>
+    <string name="leagues_branding_action">Update branding</string>
+    <string name="leagues_branding_abbreviation">Abbreviation</string>
+    <string name="leagues_branding_colors">Team colors</string>
+    <string name="leagues_branding_home_jersey">Home jersey</string>
+    <string name="leagues_branding_away_jersey">Away jersey</string>
+    <string name="leagues_branding_add_color">Add a color</string>
+    <string name="leagues_branding_remove_color">Remove %1$s</string>
+    <string name="leagues_branding_saved">Branding saved</string>
+    <string name="leagues_invite_title">Team invite</string>
+    <string name="leagues_invite_heading">Join %1$s</string>
+    <string name="leagues_invite_invited_by">%1$s invited you to join their team.</string>
+    <string name="leagues_invite_invited">You’ve been invited to join this team.</string>
+    <string name="leagues_invite_roster_empty">No teammates — you’d be the first</string>
+    <string name="leagues_invite_accept">Accept invite</string>
+    <string name="leagues_invite_sign_in">Sign in to accept</string>
+    <string name="leagues_invite_sign_in_context">Sign in with your Sessions account to join %1$s.</string>
+    <string name="leagues_invite_not_now">Not now</string>
+    <string name="leagues_invite_wrong_account_heading">This invite was sent to %1$s</string>
+    <string name="leagues_invite_wrong_account_text">Sign in with %1$s to join the team.</string>
+    <string name="leagues_invite_inactive_heading">Invite no longer active</string>
+    <string name="leagues_invite_inactive_text">This invite has already been used or is no longer available. Ask your captain to send a new one.</string>
+    <string name="leagues_invite_not_found_heading">Invite not found</string>
+    <string name="leagues_invite_not_found_text">This invite link doesn’t look right. Ask your captain to send a new one.</string>
+    <string name="leagues_invite_member_heading">You’re already on %1$s</string>
+    <string name="leagues_invite_member_text">This invite is for a team you already play on.</string>
+    <string name="leagues_invite_success_heading">You’re on %1$s</string>
+    <string name="leagues_invite_success_text">You’ve joined the team. You’ll see its games in your schedule as they’re planned.</string>
+    <string name="leagues_invite_view_team">View your team</string>
+    <string name="leagues_invite_error_heading">This page couldn’t load</string>
+    <string name="leagues_invite_error_text">Check your connection and try again.</string>
+    <string name="leagues_invite_error_retry">Try again</string>
+
+    <!-- Existing league / challenge screens (design-language pass) -->
+    <string name="leagues_title">Leagues</string>
+    <string name="leagues_league_title">League</string>
+    <string name="leagues_team_title">Team</string>
+    <string name="leagues_from_price">From %1$s</string>
+    <string name="leagues_season_starts">Starts %1$s</string>
+    <string name="leagues_state_open">Open</string>
+    <string name="leagues_state_full">Full</string>
+    <string name="leagues_state_closed">Closed</string>
+    <string name="leagues_tab_overview">Overview</string>
+    <string name="leagues_tab_schedule">Schedule</string>
+    <string name="leagues_tab_standings">Standings</string>
+    <string name="leagues_sign_up">Sign up</string>
+    <string name="leagues_my_teams">My teams</string>
+    <string name="leagues_price_team">Per team</string>
+    <string name="leagues_price_individual">Per individual</string>
+    <string name="leagues_location">Location</string>
+    <string name="leagues_season">Season</string>
+    <string name="leagues_about">About</string>
+    <string name="leagues_divisions">Divisions</string>
+    <string name="leagues_divisions_empty_title">No divisions</string>
+    <string name="leagues_divisions_empty_message">Divisions appear here once the organizer adds them</string>
+    <string name="leagues_standings_team">Team</string>
+    <string name="leagues_standings_empty">No results</string>
+    <string name="leagues_schedule_all_teams">All teams</string>
+    <string name="leagues_schedule_unscheduled">Date to be announced</string>
+    <string name="leagues_schedule_empty_title">No games scheduled</string>
+    <string name="leagues_schedule_empty_message">Games appear here once the schedule is published</string>
+    <string name="leagues_schedule_show_more">Show more</string>
+    <string name="leagues_schedule_error">Couldn’t load more games</string>
+    <string name="leagues_fixture_untitled">Game</string>
+    <string name="leagues_fixture_versus">%1$s vs %2$s</string>
+    <!-- A set chip's title on a fixture row: S1, S2… -->
+    <string name="leagues_fixture_set_short">S%1$d</string>
+    <!-- Spoken result of a fixture row: "Lions 2, Tigers 1" -->
+    <string name="leagues_fixture_a11y_result">%1$s %2$d, %3$s %4$d</string>
+    <string name="leagues_fixture_a11y_won">%1$s won</string>
+    <string name="leagues_fixture_a11y_won_forfeit">%1$s won by forfeit</string>
+    <string name="leagues_fixture_home">Home</string>
+    <string name="leagues_fixture_match_details">Match details</string>
+    <string name="leagues_fixture_final">Final</string>
+    <string name="leagues_fixture_up_next">Up next</string>
+    <string name="leagues_fixture_in_progress">In progress</string>
+    <string name="leagues_fixture_away">Away</string>
+    <string name="leagues_fixture_postponed">Postponed</string>
+    <string name="leagues_fixture_cancelled">Cancelled</string>
+    <string name="leagues_fixture_forfeit_short">Forfeit</string>
+    <string name="leagues_fixture_forfeit_win">%1$s win by forfeit</string>
+    <string name="leagues_fixture_double_forfeit">Double forfeit · no contest</string>
+    <string name="leagues_fixture_pending_review">Awaiting approval</string>
+    <string name="leagues_fixture_breakdown">Score by row</string>
+    <string name="leagues_fixture_disputed">Disputed: %1$s</string>
+    <string name="leagues_report_title">Report result</string>
+    <string name="leagues_report_update">Update result</string>
+    <string name="leagues_report_played">We played the match</string>
+    <string name="leagues_report_forfeit">A team forfeited</string>
+    <string name="leagues_report_postponed">Mark as postponed</string>
+    <string name="leagues_report_unpostpone">Remove postponement</string>
+    <string name="leagues_report_postponed_help">The match is owed a new date</string>
+    <string name="leagues_report_unpostpone_help">Back to its scheduled date</string>
+    <string name="leagues_report_who_forfeited">Team that forfeited</string>
+    <string name="leagues_report_side_forfeited">%1$s forfeited</string>
+    <string name="leagues_report_both_forfeited">Both teams forfeited</string>
+    <string name="leagues_report_save">Save</string>
+    <string name="leagues_score_row_final">Final score</string>
+    <string name="leagues_score_row_set">Set %1$d</string>
+    <string name="leagues_score_row_quarter">Quarter %1$d</string>
+    <string name="leagues_score_row_half">Half %1$d</string>
+    <string name="leagues_score_row_period">Period %1$d</string>
+    <string name="leagues_score_row_round">Round %1$d</string>
+    <string name="leagues_score_add_row">Add set</string>
+    <string name="leagues_score_remove_row">Remove set</string>
+    <string name="leagues_score_totals">Total %1$d – %2$d</string>
+    <string name="leagues_roster">Roster</string>
+    <string name="leagues_roster_empty">No players on this roster</string>
+    <string name="leagues_view_league">View league</string>
+    <string name="leagues_team_invite_title">Invite your teammates</string>
+    <string name="leagues_team_invite_help">Anyone with the link can join your team</string>
+    <string name="leagues_team_invite_create">Get invite link</string>
+    <string name="leagues_team_invite_share">Share invite link</string>
+    <string name="leagues_team_invite_message">Join my team on Sessions: %1$s</string>
+    <string name="leagues_team_invite_error">Couldn’t create an invite link</string>
+    <string name="leagues_signup_division">Division</string>
+    <string name="leagues_signup_joining_as">Signing up</string>
+    <string name="leagues_signup_mode_team">Team</string>
+    <string name="leagues_signup_mode_individual">Individual</string>
+    <string name="leagues_signup_individual_help">Sign up on your own and the organizer adds you to a team. Once they do, your games show up in your schedule.</string>
+    <string name="leagues_signup_team">Team</string>
+    <string name="leagues_signup_new_team">Create team</string>
+    <string name="leagues_signup_team_name">Team name</string>
+    <string name="leagues_signup_details">Details</string>
+    <string name="leagues_signup_total">Total</string>
+    <string name="leagues_signup_pay">Continue to payment</string>
+    <string name="leagues_signup_done_title">You’re signed up</string>
+    <string name="leagues_signup_unfinished">Your payment went through, but the sign-up didn’t finish. Try again to finish it.</string>
+    <plurals name="leagues_players">
+        <item quantity="one">%1$d player</item>
+        <item quantity="other">%1$d players</item>
+    </plurals>
+    <string name="leagues_teams">Teams</string>
+    <plurals name="leagues_teams">
+        <item quantity="one">%1$d team</item>
+        <item quantity="other">%1$d teams</item>
+    </plurals>
+    <string name="leagues_substitute_remove_failed">Couldn’t remove the substitute</string>
+    <plurals name="leagues_lineup_playing">
+        <item quantity="one">%d playing</item>
+        <item quantity="other">%d playing</item>
+    </plurals>
+    <plurals name="leagues_lineup_out">
+        <item quantity="one">%d out</item>
+        <item quantity="other">%d out</item>
+    </plurals>
+    <plurals name="leagues_lineup_unsure">
+        <item quantity="one">%d unsure</item>
+        <item quantity="other">%d unsure</item>
+    </plurals>
+    <plurals name="leagues_lineup_awaiting">
+        <item quantity="one">%d to answer</item>
+        <item quantity="other">%d to answer</item>
+    </plurals>
+    <plurals name="leagues_invite_roster_more">
+        <item quantity="one">+%d more teammate</item>
+        <item quantity="other">+%d more teammates</item>
+    </plurals>
+    <string name="leagues_lineup_separator">" · "</string>
+    <!-- Standings: columns, legend and form, as every client words them. -->
+    <string name="leagues_standings_col_rank">#</string>
+    <string name="leagues_standings_col_rank_name">Place</string>
+    <string name="leagues_standings_col_played">GP</string>
+    <string name="leagues_standings_col_played_name">Games played</string>
+    <string name="leagues_standings_col_wins">W</string>
+    <string name="leagues_standings_col_wins_name">Wins</string>
+    <string name="leagues_standings_col_losses">L</string>
+    <string name="leagues_standings_col_losses_name">Losses</string>
+    <string name="leagues_standings_col_draws">T</string>
+    <string name="leagues_standings_col_draws_name">Ties</string>
+    <string name="leagues_standings_col_forfeit_wins">FW</string>
+    <string name="leagues_standings_col_forfeit_wins_name">Wins by forfeit</string>
+    <string name="leagues_standings_col_forfeit_losses">FL</string>
+    <string name="leagues_standings_col_forfeit_losses_name">Losses by forfeit</string>
+    <string name="leagues_standings_col_points">PTS</string>
+    <string name="leagues_standings_col_points_name">Ranking points</string>
+    <string name="leagues_standings_col_sets_won">SW</string>
+    <string name="leagues_standings_col_sets_won_name">Sets won</string>
+    <string name="leagues_standings_col_sets_lost">SL</string>
+    <string name="leagues_standings_col_sets_lost_name">Sets lost</string>
+    <string name="leagues_standings_col_set_difference">+/-</string>
+    <string name="leagues_standings_col_set_difference_name">Set difference</string>
+    <string name="leagues_standings_col_goals_for">GF</string>
+    <string name="leagues_standings_col_goals_for_name">Goals for</string>
+    <string name="leagues_standings_col_goals_against">GA</string>
+    <string name="leagues_standings_col_goals_against_name">Goals against</string>
+    <string name="leagues_standings_col_goal_difference">GD</string>
+    <string name="leagues_standings_col_goal_difference_name">Goal difference</string>
+    <string name="leagues_standings_col_points_for">PF</string>
+    <string name="leagues_standings_col_points_for_name">Points for</string>
+    <string name="leagues_standings_col_points_against">PA</string>
+    <string name="leagues_standings_col_points_against_name">Points against</string>
+    <string name="leagues_standings_col_point_difference">+/-</string>
+    <string name="leagues_standings_col_point_difference_name">Point difference</string>
+    <string name="leagues_standings_col_runs_for">RF</string>
+    <string name="leagues_standings_col_runs_for_name">Runs for</string>
+    <string name="leagues_standings_col_runs_against">RA</string>
+    <string name="leagues_standings_col_runs_against_name">Runs against</string>
+    <string name="leagues_standings_col_run_difference">+/-</string>
+    <string name="leagues_standings_col_run_difference_name">Run difference</string>
+    <string name="leagues_standings_col_form">Form</string>
+    <string name="leagues_standings_col_form_name">Last 5 results</string>
+    <string name="leagues_standings_legend_column">%1$s — %2$s</string>
+    <string name="leagues_standings_full">Full standings</string>
+    <string name="leagues_standings_legend_columns">What the columns mean</string>
+    <string name="leagues_standings_legend_points">How points work</string>
+    <string name="leagues_standings_legend_ties">Breaking ties</string>
+    <plurals name="leagues_standings_points_win">
+        <item quantity="one">%1$s point for a win</item>
+        <item quantity="other">%1$s points for a win</item>
+    </plurals>
+    <plurals name="leagues_standings_points_draw">
+        <item quantity="one">%1$s point for a tie</item>
+        <item quantity="other">%1$s points for a tie</item>
+    </plurals>
+    <plurals name="leagues_standings_points_loss">
+        <item quantity="one">%1$s point for a loss</item>
+        <item quantity="other">%1$s points for a loss</item>
+    </plurals>
+    <plurals name="leagues_standings_points_forfeit_win">
+        <item quantity="one">%1$s point when the other team forfeits</item>
+        <item quantity="other">%1$s points when the other team forfeits</item>
+    </plurals>
+    <plurals name="leagues_standings_points_forfeit_loss">
+        <item quantity="one">%1$s point for forfeiting</item>
+        <item quantity="other">%1$s points for forfeiting</item>
+    </plurals>
+    <string name="leagues_standings_ties_intro">Teams level on points are separated by, in order:</string>
+    <string name="leagues_standings_ties_outro">Teams still level share a place.</string>
+    <string name="leagues_standings_tiebreak_head_to_head">Wins in games between the tied teams</string>
+    <string name="leagues_standings_tiebreak_wins">Most wins</string>
+    <string name="leagues_standings_tiebreak_sets_won">Most sets won</string>
+    <string name="leagues_standings_tiebreak_set_difference">Best set difference</string>
+    <string name="leagues_standings_tiebreak_sets_lost">Fewest sets lost</string>
+    <string name="leagues_standings_tiebreak_goal_difference">Best goal difference</string>
+    <string name="leagues_standings_tiebreak_point_difference">Best point difference</string>
+    <string name="leagues_standings_tiebreak_run_difference">Best run difference</string>
+    <string name="leagues_standings_tiebreak_goals_for">Most goals scored</string>
+    <string name="leagues_standings_tiebreak_points_for">Most points scored</string>
+    <string name="leagues_standings_tiebreak_runs_for">Most runs scored</string>
+    <string name="leagues_standings_tiebreak_goals_against">Fewest goals conceded</string>
+    <string name="leagues_standings_tiebreak_points_against">Fewest points conceded</string>
+    <string name="leagues_standings_tiebreak_runs_against">Fewest runs conceded</string>
+    <string name="leagues_standings_form_win">W</string>
+    <string name="leagues_standings_form_loss">L</string>
+    <string name="leagues_standings_form_draw">T</string>
+    <string name="leagues_standings_form_win_label">Won</string>
+    <string name="leagues_standings_form_loss_label">Lost</string>
+    <string name="leagues_standings_form_draw_label">Tied</string>
+    <!-- A form dot's game: "Won 2–1", then "vs Calm Yo Tips · Oct 8". -->
+    <string name="leagues_standings_form_summary">%1$s %2$s</string>
+    <string name="leagues_standings_form_win_forfeit">Won by forfeit</string>
+    <string name="leagues_standings_form_loss_forfeit">Lost by forfeit</string>
+    <string name="leagues_standings_form_versus">vs %1$s · %2$s</string>
+    <string name="leagues_standings_form_open">Open game</string>
+    <string name="leagues_standings_place_team">Place %1$s, %2$s</string>
+
+    <string name="leagues_standings_played">P</string>
+    <string name="leagues_standings_wins">W</string>
+    <string name="leagues_standings_losses">L</string>
+    <string name="leagues_standings_draws">T</string>
+    <!-- The team record card and Season card (Overview, team page). -->
+    <string name="leagues_record">Record</string>
+    <string name="leagues_team_position">Place %1$d of %2$d</string>
+    <string name="leagues_season_dates">Dates</string>
+    <string name="leagues_season_played">Games played</string>
+    <string name="leagues_open_team">Open team</string>
+    <string name="leagues_roster_see_all">Full roster</string>
+    <plurals name="leagues_team_form">
+        <item quantity="one">Last game</item>
+        <item quantity="other">Last %d games</item>
+    </plurals>
+    <!-- Round 5: the row read as one phrase, the match card, legend cards, team page. -->
+    <string name="leagues_standings_your_team">your team</string>
+    <string name="leagues_standings_spoken_difference">%1$s %2$s</string>
+    <string name="leagues_standings_form_forfeit_tag">Forfeit</string>
+    <string name="leagues_standings_tile_win">Win</string>
+    <string name="leagues_standings_tile_draw">Tie</string>
+    <string name="leagues_standings_tile_loss">Loss</string>
+    <string name="leagues_standings_tile_forfeit_win">Opponent forfeits</string>
+    <string name="leagues_standings_tile_forfeit_loss">Forfeit</string>
+    <string name="leagues_standings_tb_title_head_to_head">Head-to-head</string>
+    <string name="leagues_standings_tb_help_head_to_head">Wins in games between the teams still level</string>
+    <string name="leagues_standings_tb_help_wins">Every win counts, forfeits included</string>
+    <string name="leagues_standings_tb_help_sets_won">Sets won across every game</string>
+    <string name="leagues_standings_tb_help_set_difference">Sets won minus sets lost</string>
+    <string name="leagues_standings_tb_help_sets_lost">Sets conceded across every game</string>
+    <string name="leagues_standings_tb_help_goal_difference">Goals scored minus goals conceded</string>
+    <string name="leagues_standings_tb_help_point_difference">Points scored minus points conceded</string>
+    <string name="leagues_standings_tb_help_run_difference">Runs scored minus runs conceded</string>
+    <string name="leagues_standings_tb_help_goals_for">Goals scored across every game</string>
+    <string name="leagues_standings_tb_help_points_for">Points scored across every game</string>
+    <string name="leagues_standings_tb_help_runs_for">Runs scored across every game</string>
+    <string name="leagues_standings_tb_help_goals_against">Goals let in across every game</string>
+    <string name="leagues_standings_tb_help_points_against">Points let in across every game</string>
+    <string name="leagues_standings_tb_help_runs_against">Runs let in across every game</string>
+    <string name="leagues_standings_ties_still_level">Still level? Teams share the place.</string>
+    <string name="leagues_details_link">League details</string>
+    <string name="leagues_team_record">Record</string>
+    <string name="leagues_team_points">Points</string>
+    <string name="leagues_team_record_value">%1$s–%2$s–%3$s</string>
+    <string name="leagues_team_record_value_no_ties">%1$s–%2$s</string>
+    <string name="leagues_team_roster_update">Update</string>
+    <plurals name="leagues_standings_spoken_played">
+        <item quantity="one">%1$s game played</item>
+        <item quantity="other">%1$s games played</item>
+    </plurals>
+    <plurals name="leagues_standings_spoken_wins">
+        <item quantity="one">%1$s win</item>
+        <item quantity="other">%1$s wins</item>
+    </plurals>
+    <plurals name="leagues_standings_spoken_losses">
+        <item quantity="one">%1$s loss</item>
+        <item quantity="other">%1$s losses</item>
+    </plurals>
+    <plurals name="leagues_standings_spoken_draws">
+        <item quantity="one">%1$s tie</item>
+        <item quantity="other">%1$s ties</item>
+    </plurals>
+    <plurals name="leagues_standings_spoken_forfeit_wins">
+        <item quantity="one">%1$s win by forfeit</item>
+        <item quantity="other">%1$s wins by forfeit</item>
+    </plurals>
+    <plurals name="leagues_standings_spoken_forfeit_losses">
+        <item quantity="one">%1$s loss by forfeit</item>
+        <item quantity="other">%1$s losses by forfeit</item>
+    </plurals>
+    <plurals name="leagues_standings_spoken_points">
+        <item quantity="one">%1$s ranking point</item>
+        <item quantity="other">%1$s ranking points</item>
+    </plurals>
+    <plurals name="leagues_standings_spoken_sets_won">
+        <item quantity="one">%1$s set won</item>
+        <item quantity="other">%1$s sets won</item>
+    </plurals>
+    <plurals name="leagues_standings_spoken_sets_lost">
+        <item quantity="one">%1$s set lost</item>
+        <item quantity="other">%1$s sets lost</item>
+    </plurals>
+    <plurals name="leagues_standings_spoken_goals_for">
+        <item quantity="one">%1$s goal for</item>
+        <item quantity="other">%1$s goals for</item>
+    </plurals>
+    <plurals name="leagues_standings_spoken_goals_against">
+        <item quantity="one">%1$s goal against</item>
+        <item quantity="other">%1$s goals against</item>
+    </plurals>
+    <plurals name="leagues_standings_spoken_points_for">
+        <item quantity="one">%1$s point for</item>
+        <item quantity="other">%1$s points for</item>
+    </plurals>
+    <plurals name="leagues_standings_spoken_points_against">
+        <item quantity="one">%1$s point against</item>
+        <item quantity="other">%1$s points against</item>
+    </plurals>
+    <plurals name="leagues_standings_spoken_runs_for">
+        <item quantity="one">%1$s run scored</item>
+        <item quantity="other">%1$s runs scored</item>
+    </plurals>
+    <plurals name="leagues_standings_spoken_runs_against">
+        <item quantity="one">%1$s run allowed</item>
+        <item quantity="other">%1$s runs allowed</item>
+    </plurals>
+    <!-- The weekday a weekly league plays on, Monday first, for the team page's season line. -->
+    <string-array name="leagues_weekdays_plural">
+        <item>Mondays</item>
+        <item>Tuesdays</item>
+        <item>Wednesdays</item>
+        <item>Thursdays</item>
+        <item>Fridays</item>
+        <item>Saturdays</item>
+        <item>Sundays</item>
+    </string-array>
+    <string name="leagues_standings_how_it_works">How standings work</string>
+</resources>

@@ -1,0 +1,67 @@
+package website.sessions.buyer.data
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import website.sessions.core.model.Id
+import java.time.Instant
+
+/** The booked confirmation's facts: what paid, and which "what happens next" steps show, as the web's. */
+class BookingConfirmationTest {
+    private val now = Instant.parse("2026-11-23T12:00:00Z")
+    private val start = Instant.parse("2026-12-01T21:30:00Z")
+
+    @Test fun aPassSaysWhatIsLeftAfterThisBooking() {
+        val pass = BookingCreditOption(Id("p1"), "Drop-In Class", creditsRemaining = 3)
+        assertEquals(BookedPayment.Credit("Drop-In Class", 2), BookedPayment.of(pass, units = 1, amountDue = 0))
+        assertEquals(BookedPayment.Credit("Drop-In Class", 0), BookedPayment.of(pass, units = 3, amountDue = 0))
+    }
+
+    @Test fun anUnlimitedMembershipNamesItselfAlone() {
+        val membership = BookingCreditOption(Id("m1"), "Unlimited", creditsRemaining = null, kind = BookingCreditOption.Kind.Membership)
+        assertEquals(BookedPayment.Credit("Unlimited", null), BookedPayment.of(membership, units = 1, amountDue = 0))
+    }
+
+    @Test fun aCardSaysItsAmountAndFreeSaysNothing() {
+        assertEquals(BookedPayment.Card(4200), BookedPayment.of(null, units = 1, amountDue = 4200))
+        assertNull(BookedPayment.of(null, units = 1, amountDue = 0))
+    }
+
+    @Test fun justBookedLeadsWithTheConfirmationThenCancellationThenCheckIn() {
+        val closes = Instant.parse("2026-12-01T09:30:00Z")
+        val steps = WhatHappensNext.steps(true, closes, start, "Harbour Yoga Downtown", ticketed = false, now = now)
+        assertEquals(
+            listOf(NextStep.ConfirmationSent(), NextStep.FreeCancellationCloses(closes), NextStep.CheckIn(start, "Harbour Yoga Downtown")),
+            steps,
+        )
+    }
+
+    @Test fun reopenedLaterTheConfirmationIsLongSent() {
+        val steps = WhatHappensNext.steps(false, null, start, "Harbour Yoga Downtown", ticketed = false, now = now)
+        assertEquals(listOf(NextStep.CheckIn(start, "Harbour Yoga Downtown")), steps)
+    }
+
+    @Test fun aWindowAlreadyClosedIsLeftOut() {
+        val steps = WhatHappensNext.steps(false, now.minusSeconds(60), start, null, ticketed = false, now = now)
+        assertEquals(listOf(NextStep.CheckIn(start, null)), steps)
+    }
+
+    @Test fun aTicketedSessionShowsItsTicketsRatherThanCheckingIn() {
+        assertEquals(
+            listOf(NextStep.ConfirmationSent(tickets = true), NextStep.ShowTickets(start, "Hall")),
+            WhatHappensNext.steps(true, null, start, "Hall", ticketed = true, now = now),
+        )
+        assertEquals(
+            listOf(NextStep.ShowTickets(start, null)),
+            WhatHappensNext.steps(false, null, start, " ", ticketed = true, now = now),
+        )
+    }
+
+    @Test fun aBlankPlaceIsNoPlace() {
+        assertEquals(listOf(NextStep.CheckIn(start, null)), WhatHappensNext.steps(false, null, start, " ", ticketed = false, now = now))
+    }
+
+    @Test fun aStartedClassHasNothingLeftToCheckInTo() {
+        assertEquals(emptyList<NextStep>(), WhatHappensNext.steps(false, null, now.minusSeconds(60), "Hall", ticketed = false, now = now))
+    }
+}

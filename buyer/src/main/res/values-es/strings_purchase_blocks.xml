@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Purchase-page blocks and the product sheet's checkout (agreements,
+     signatures, codes). Copied from the web's
+     pages.businessPublic.products.modal.blocks.* translations. -->
+<resources>
+    <!-- Purchase-page blocks (product sheet). Copied from the web's
+         pages.businessPublic.products.modal.blocks.* translations. -->
+    <string name="purchase_block_contract_accept">He leído y acepto</string>
+    <string name="purchase_block_acknowledge_fallback">Entiendo</string>
+    <string name="purchase_block_form_field_fallback">Tu respuesta</string>
+    <string name="purchase_block_form_field_choose">Elegir…</string>
+    <string name="purchase_block_signature_label">Firma aquí</string>
+    <string name="purchase_block_signature_clear">Borrar</string>
+    <string name="purchase_block_membership_contract_default">Al comprar esta membresía, aceptas sus términos vigentes, incluido el calendario de facturación recurrente que se muestra arriba. Tu membresía se renueva automáticamente cada periodo de facturación hasta que canceles, y puedes cancelar en cualquier momento desde tu cuenta.</string>
+    <string name="purchase_block_membership_billing_consent_default">Autorizo cargos recurrentes a mi método de pago hasta que cancele, y entiendo que puedo cancelar en cualquier momento desde mi cuenta.</string>
+    <string name="purchase_block_membership_contract_default_with_minimum">Al comprar esta membresía, aceptas sus términos vigentes, incluido el calendario de facturación recurrente que se muestra arriba. Tu membresía se renueva automáticamente cada periodo de facturación. Te comprometes por al menos %1$s; después, puedes cancelar en cualquier momento desde tu cuenta.</string>
+    <string name="purchase_block_membership_billing_consent_default_with_minimum">Autorizo cargos recurrentes a mi método de pago hasta que cancele, y entiendo que me comprometo por al menos %1$s y que después puedo cancelar en cualquier momento desde mi cuenta.</string>
+
+    <!-- Product sheet checkout -->
+    <string name="purchase_block_required">Obligatorio</string>
+    <string name="purchase_block_signature_signed">Firmado</string>
+    <string name="purchase_block_signature_empty">Sin firmar</string>
+    <string name="purchase_blocks_incomplete_hint">Completa los elementos obligatorios de arriba</string>
+    <string name="checkout_discount_code">Código de descuento</string>
+    <string name="checkout_gift_card_code">Código de tarjeta de regalo</string>
+    <string name="product_subscribe">Suscribirse</string>
+    <string name="product_buy_now">Comprar</string>
+</resources>

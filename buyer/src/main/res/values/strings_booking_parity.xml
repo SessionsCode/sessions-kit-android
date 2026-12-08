@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Booking parity: adding seats to a booking, availability alerts (sign-ups and the Alerts list) and booking reviews. Copy from the web's translations. -->
+<resources>
+    <string name="booking_parity_adding">Adding</string>
+    <string name="booking_parity_no_seats_left">No seats left to add</string>
+    <string name="booking_parity_pick_heading">Choose seats</string>
+    <string name="booking_parity_pick_subheading">Tap the seats your new tickets go in.</string>
+    <string name="booking_parity_pick_done">Done</string>
+    <string name="booking_parity_pick_seats">Choose seats</string>
+    <string name="booking_parity_change_seats">Change seats</string>
+    <string name="booking_parity_seat_ticket_type">Ticket type for seat %1$s</string>
+    <string name="booking_parity_type_option">%1$s · %2$s</string>
+    <string name="booking_parity_review_write">Write a review</string>
+    <string name="booking_parity_review_update">Update review</string>
+    <string name="booking_parity_review_prompt_title">Review %1$s</string>
+    <string name="booking_parity_review_prompt_body">Tell %1$s how it went.</string>
+    <string name="signups_alert_heading">Notify me when sign-ups open</string>
+    <string name="signups_alert_trigger_with_date">Notify me · %1$s</string>
+    <string name="signups_alert_opens">Sign-ups open %1$s</string>
+    <!-- A league or division badge while its sign-ups open later, e.g. "Opens October 29". -->
+    <string name="leagues_state_opens">Opens %1$s</string>
+    <string name="signups_alert_trigger_set">You’ll be notified %1$s</string>
+    <string name="signups_alert_summary">We’ll notify you %1$s when sign-ups open for %2$s.</string>
+    <string name="my_alerts_heading">Alerts</string>
+    <string name="my_alerts_description">Alerts you set for sign-ups and new sessions.</string>
+    <string name="my_alerts_empty_heading">No alerts</string>
+    <string name="my_alerts_empty_body">On an activity whose sign-ups are closed, or a session you can’t book, choose Notify me to set one</string>
+    <string name="my_alerts_view_activity">View activity</string>
+    <string name="my_alerts_update">Update</string>
+    <string name="my_alerts_pause">Pause</string>
+    <string name="my_alerts_resume">Resume</string>
+    <string name="my_alerts_delete">Delete</string>
+    <string name="my_alerts_delete_heading">Delete alert</string>
+    <string name="my_alerts_delete_body">You’ll stop being notified when this opens. You can set a new alert from the activity at any time.</string>
+    <string name="my_alerts_delete_confirm">Delete alert</string>
+    <string name="my_alerts_deleted_toast">Alert deleted</string>
+    <string name="my_alerts_paused_toast">Alert paused</string>
+    <string name="my_alerts_resumed_toast">Alert resumed</string>
+    <string name="my_alerts_status_paused">Paused</string>
+    <string name="my_alerts_status_sent">Sent</string>
+    <string name="my_alerts_removed_activity">Activity no longer available</string>
+    <string name="my_alerts_channel_email">Email</string>
+    <string name="my_alerts_channel_push">App</string>
+    <string name="my_alerts_channel_text">Text</string>
+    <string name="my_alerts_staff_wide_title">%1$s with %2$s</string>
+    <string name="my_alerts_describe_sign_ups">When sign-ups open</string>
+    <string name="my_alerts_describe_sessions">New sessions</string>
+    <string name="my_alerts_describe_sessions_on">New sessions on %1$s</string>
+    <string name="my_alerts_describe_with_staff">with %1$s</string>
+    <string name="my_alerts_describe_time_between">%1$s – %2$s</string>
+    <string name="my_alerts_describe_time_after">After %1$s</string>
+    <string name="my_alerts_describe_time_before">Before %1$s</string>
+    <string name="signups_alert_sign_in_heading">Sign in to set an alert</string>
+    <string name="signups_alert_sign_in_reason">Sign in so we know where to send your alert.</string>
+    <string name="my_alerts_options">Alert options</string>
+    <string name="alerts_parity_load_error">Your alert couldn’t be loaded. Try again in a moment.</string>
+    <plurals name="booking_parity_seats_line">
+        <item quantity="one">Seat %1$s</item>
+        <item quantity="other">Seats %1$s</item>
+    </plurals>
+</resources>

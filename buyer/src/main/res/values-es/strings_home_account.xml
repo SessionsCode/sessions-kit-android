@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_account_title">Tú en %1$s</string>
+    <string name="home_account_account_link">Cuenta de Sessions</string>
+    <string name="home_account_up_next">Lo próximo</string>
+    <string name="home_account_waitlisted">En lista de espera</string>
+    <string name="home_account_spot">Lugar %1$s</string>
+    <string name="home_account_more">+%1$d</string>
+    <string name="home_account_book_more">Reservar más</string>
+    <string name="home_account_empty_title">Nada reservado</string>
+    <string name="home_account_empty_body">Tu próxima reserva aparecerá aquí</string>
+    <string name="home_account_empty_action">Buscar un horario</string>
+    <string name="home_account_passes_title">Compra un pase</string>
+    <string name="home_account_passes_body">Mira la oferta</string>
+    <string name="home_account_progress">%1$d de %2$d</string>
+    <string name="home_account_goal_met">Meta cumplida</string>
+    <string name="home_account_next_milestone">Próximo hito</string>
+    <string name="home_account_unlimited">Ilimitado</string>
+    <string name="home_account_renews">Se renueva el %1$s</string>
+    <string name="home_account_on_hold">En pausa</string>
+    <string name="home_account_on_hold_until">En pausa hasta el %1$s</string>
+    <string name="home_account_hold_scheduled">En pausa del %1$s al %2$s</string>
+    <string name="home_account_ends">Termina el %1$s</string>
+    <string name="home_account_billing_issue">El pago no se completó</string>
+    <string name="home_account_expires">Vence el %1$s</string>
+    <string name="home_account_gift_balance">Saldo %1$s</string>
+    <plurals name="home_account_tickets">
+        <item quantity="one">%1$d entrada</item>
+        <item quantity="many">%1$d entradas</item>
+        <item quantity="other">%1$d entradas</item>
+    </plurals>
+    <plurals name="home_account_left">
+        <item quantity="one">Queda %1$d</item>
+        <item quantity="many">Quedan %1$d</item>
+        <item quantity="other">Quedan %1$d</item>
+    </plurals>
+    <plurals name="home_account_to_go">
+        <item quantity="one">Falta %1$d</item>
+        <item quantity="many">Faltan %1$d</item>
+        <item quantity="other">Faltan %1$d</item>
+    </plurals>
+    <plurals name="home_account_more_seats">
+        <item quantity="one">%1$d lugar más</item>
+        <item quantity="many">%1$d lugares más</item>
+        <item quantity="other">%1$d lugares más</item>
+    </plurals>
+    <plurals name="home_account_more_passes">
+        <item quantity="one">%1$d pase más</item>
+        <item quantity="many">%1$d pases más</item>
+        <item quantity="other">%1$d pases más</item>
+    </plurals>
+    <string name="milestone_title">Tus hitos</string>
+    <string name="milestone_attended">asistencias</string>
+    <string name="milestone_next_at">Próximo hito: %1$d</string>
+    <string name="milestone_book_next">Ver el horario</string>
+    <string name="milestone_reached">alcanzado</string>
+    <string name="home_account_next_eyebrow">Próximo</string>
+    <string name="home_account_book">Reservar</string>
+    <string name="home_account_fraction">%1$d/%2$d</string>
+    <string name="home_account_menu">Acciones de la cuenta</string>
+    <string name="home_account_menu_settings">Ajustes de la cuenta</string>
+    <string name="home_account_menu_sign_out">Cerrar sesión</string>
+    <plurals name="home_account_all_booked">
+        <item quantity="one">%1$d reserva</item>
+        <item quantity="many">%1$d reservas</item>
+        <item quantity="other">%1$d reservas</item>
+    </plurals>
+    <plurals name="home_account_milestone_unit">
+        <item quantity="one">clase</item>
+        <item quantity="many">clases</item>
+        <item quantity="other">clases</item>
+    </plurals>
+</resources>

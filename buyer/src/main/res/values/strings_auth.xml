@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sign-in sheet copy. Mirrors the iOS signIn.* keys. -->
+<resources>
+    <string name="auth_prompt">Use your passkey, or get a login code by email.</string>
+    <!-- The sign-in sheet's prompt where passkeys are off (Sessions Kit, inside a business's own app). -->
+    <string name="auth_prompt_code">Get a login code by email.</string>
+    <string name="auth_error_invalid_email">Enter a valid email address</string>
+    <string name="auth_error_code_length">Enter the 6-digit code</string>
+    <string name="auth_error_send_failed">Couldn’t send the code. Try again.</string>
+    <string name="auth_error_code_failed">That code didn’t work. Try again.</string>
+</resources>

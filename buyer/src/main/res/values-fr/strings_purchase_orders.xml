@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Purchases screen's Orders section and an order's receipt (iOS Account.xcstrings `orders.*`). -->
+<resources>
+    <string name="purchases_orders_view_receipt">Voir le reçu</string>
+    <string name="purchases_orders_receipt_failed">Impossible d\'ouvrir le reçu</string>
+</resources>

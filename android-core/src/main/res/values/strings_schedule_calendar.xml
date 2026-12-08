@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A schedule's List / Week / Month switch and its calendar (ScheduleCalendar). Mirrors SessionsDesignSystem's `schedule.*`. -->
+<resources>
+    <string name="design_schedule_mode_label">View</string>
+    <string name="design_schedule_mode_list">List</string>
+    <string name="design_schedule_mode_week">Week</string>
+    <string name="design_schedule_mode_month">Month</string>
+    <string name="design_schedule_previousWeek">Previous week</string>
+    <string name="design_schedule_nextWeek">Next week</string>
+    <string name="design_schedule_previousMonth">Previous month</string>
+    <string name="design_schedule_nextMonth">Next month</string>
+    <string name="design_schedule_week_empty">Nothing booked this week</string>
+    <string name="design_schedule_day_empty">Nothing booked this day</string>
+    <string name="design_schedule_day_booked">Booked</string>
+</resources>

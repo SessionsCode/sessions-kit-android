@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The sign-in steps and business picker every app draws. Mirrors SessionsDesignSystem's SignIn.xcstrings. -->
+<resources>
+    <string name="design_signIn_title">Se connecter à Sessions</string>
+    <string name="design_signIn_email_label">Courriel</string>
+    <string name="design_signIn_email_placeholder">vous@exemple.com</string>
+    <string name="design_signIn_sendCode">Envoyer le code</string>
+    <string name="design_signIn_usePasskey">Clé d’accès</string>
+    <string name="design_signIn_code_title">Consultez vos courriels</string>
+    <string name="design_signIn_code_sentTo">Nous avons envoyé un code à 6 chiffres à %1$s.</string>
+    <string name="design_signIn_code_label">Code à 6 chiffres</string>
+    <string name="design_signIn_verify">Se connecter</string>
+    <string name="design_signIn_paste">Coller le code</string>
+    <string name="design_signIn_resend">Renvoyer le code</string>
+    <string name="design_signIn_resendIn">Renvoyer dans %1$d s</string>
+    <string name="design_signIn_changeEmail">Utiliser une autre adresse courriel</string>
+    <string name="design_picker_title">Choisir une entreprise</string>
+    <string name="design_picker_search">Rechercher une entreprise</string>
+    <string name="design_picker_noMatches">Aucune entreprise ne correspond</string>
+    <string name="design_signIn_error_passkeyNone">Recevez plutôt un code de connexion par courriel.</string>
+    <string name="design_signIn_error_passkeyFailed">Réessayez ou recevez un code de connexion par courriel.</string>
+    <string name="design_signIn_problem_passkeyNone_title">Aucune clé d’accès sur cet appareil</string>
+    <string name="design_signIn_problem_passkeyFailed_title">Cette clé d’accès n’a pas fonctionné</string>
+    <string name="design_signIn_problem_tryAgain">Réessayer</string>
+    <string name="design_signIn_problem_useEmail">Utiliser le courriel</string>
+    <string name="design_signIn_problem_sendCode">Envoyer le code</string>
+    <string name="design_signIn_problem_dismiss">Fermer</string>
+    <string name="design_signIn_createAccount_link">Créer un compte</string>
+    <string name="design_signIn_createAccount_title">Créez votre compte</string>
+    <string name="design_signIn_createAccount_message">Nous vous enverrons un code par courriel pour le confirmer.</string>
+    <string name="design_signIn_createAccount_nameLabel">Nom</string>
+    <string name="design_signIn_createAccount_namePlaceholder">Votre nom</string>
+    <string name="design_signIn_createAccount_button">Créer le compte</string>
+    <string name="design_signIn_createAccount_signInLink">Se connecter plutôt</string>
+    <string name="design_signIn_error_name">Saisissez votre nom</string>
+    <string name="design_signIn_createPasskey_saved">Clé d’accès enregistrée. Saisissez le code pour finir de créer votre compte.</string>
+    <string name="design_signIn_createPasskey_failed">Nous n’avons pas pu ajouter cette clé d’accès. Vous pourrez en ajouter une plus tard dans les paramètres de votre compte.</string>
+    <string name="design_signIn_offerPasskey_title">Connexion réussie</string>
+    <string name="design_signIn_offerPasskey_message">Connexion par code réussie. Ajoutez une clé d’accès : la prochaine fois, cet appareil vous connectera sans code.</string>
+    <string name="design_signIn_offerPasskey_button">Ajouter une clé d’accès</string>
+    <string name="design_signIn_offerPasskey_continue">Continuer</string>
+    <string name="design_signIn_signUpPasskey_title">Ne plus jamais attendre un code</string>
+    <string name="design_signIn_signUpPasskey_message">La prochaine fois, connectez-vous avec votre empreinte ou le verrouillage de l’écran.</string>
+    <string name="design_signIn_signUpPasskey_button">Créer une clé d’accès</string>
+    <string name="design_signIn_problem_passkeySaveFailed_title">Impossible d’enregistrer la clé d’accès</string>
+    <string name="design_signIn_error_passkeySaveFailed">Réessayez, ou saisissez simplement le code.</string>
+</resources>

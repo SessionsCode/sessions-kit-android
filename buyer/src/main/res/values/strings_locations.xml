@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The location switcher on a business with per-location pages
+  (`BusinessPublicChannel.locationPages`). Copy is the web's
+  `frame.main.businessPublic.locationSwitcher` strings.
+-->
+<resources>
+    <string name="location_switcher_label">Choose a location</string>
+    <string name="location_switcher_all">All locations</string>
+    <plurals name="location_switcher_all_detail">
+        <item quantity="one">%d location</item>
+        <item quantity="other">%d locations</item>
+    </plurals>
+    <!-- The place switcher on a business in an organization (a franchise brand). -->
+    <!-- The brand's own page, atop the switcher on one of its businesses. -->
+    <string name="location_switcher_all_organization">All %1$s locations</string>
+    <string name="location_switcher_near_you">Near you</string>
+    <!-- Heading over the brand's other businesses, after this business's own locations. -->
+    <string name="location_switcher_more_from">More from %1$s</string>
+    <!-- The switcher's trigger on a business of a brand: the brand's location count and name. -->
+    <plurals name="location_switcher_organization_count">
+        <item quantity="one">%1$d %2$s location</item>
+        <item quantity="other">%1$d %2$s locations</item>
+    </plurals>
+</resources>

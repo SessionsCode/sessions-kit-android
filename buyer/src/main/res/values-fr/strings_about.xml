@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- About page and business policy pages. Copy from the web's
+     pages.businessPublic.* strings. -->
+<resources>
+    <!-- Home footer links (were the About page's). -->
+    <string name="about_open_public_page">Ouvrir la page publique</string>
+    <string name="about_subscribe_calendar">S’abonner au calendrier</string>
+    <string name="about_google_calendar">Ouvrir Google Agenda</string>
+    <string name="about_policy_privacy">Politique de confidentialité</string>
+    <string name="about_policy_terms">Conditions d’utilisation</string>
+    <string name="about_policy_cancellation_refund">Annulations et remboursements</string>
+    <string name="about_policy_california_privacy">Ne pas vendre ni partager mes renseignements personnels</string>
+    <string name="about_policy_consumer_health_data">Politique de confidentialité des données de santé des consommateurs</string>
+    <string name="about_policy_contents">Sur cette page</string>
+    <string name="about_policy_updated">Dernière mise à jour le %1$s</string>
+    <string name="about_policy_opens_externally">S’ouvre dans votre navigateur</string>
+    <string name="about_policy_not_found_heading">Page introuvable</string>
+    <string name="about_policy_not_found_body">La page que vous cherchiez n’existe pas.</string>
+    <string name="about_policy_not_found_body_with_business">Nous n’avons pas trouvé cette page sur %1$s.</string>
+</resources>

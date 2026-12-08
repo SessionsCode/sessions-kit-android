@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Write, update and delete reviews. Copy from the web's pages.reviews.sheet.*,
+     pages.account.reviews.* and pages.businessPublic.reviews.* strings. -->
+<resources>
+    <string name="reviews_sheet_heading">Write a review</string>
+    <string name="reviews_sheet_edit_heading">Update review</string>
+    <string name="reviews_sheet_staff_subheading">%1$s at %2$s</string>
+    <string name="reviews_sheet_target_label">For</string>
+    <string name="reviews_sheet_rating_label">Your rating</string>
+    <string name="reviews_sheet_body_label">Your review</string>
+    <string name="reviews_sheet_body_placeholder">Share a few words about your experience (optional).</string>
+    <string name="reviews_sheet_language_label">Written in</string>
+    <string name="reviews_sheet_publish">Publish</string>
+    <string name="reviews_sheet_update">Update</string>
+    <string name="reviews_sheet_cancel">Cancel</string>
+    <string name="reviews_sheet_published_toast">Review published</string>
+    <string name="reviews_sheet_updated_toast">Review updated</string>
+    <string name="reviews_sheet_rating_required">Choose a rating from 1 to 5 stars to publish.</string>
+    <string name="reviews_rating_value">%1$d out of 5 stars</string>
+    <string name="reviews_star">%1$d stars</string>
+    <string name="reviews_language_en">English</string>
+    <string name="reviews_language_fr">French</string>
+    <string name="reviews_language_es">Spanish</string>
+    <string name="reviews_delete_action">Delete review</string>
+    <string name="reviews_delete_heading">Delete review</string>
+    <string name="reviews_delete_message">This permanently removes your review. You can always write a new one later.</string>
+    <string name="reviews_delete_toast">Review deleted</string>
+    <string name="reviews_block_write">Write a review</string>
+    <string name="reviews_block_update">Update your review</string>
+    <string name="reviews_block_empty">No reviews</string>
+    <string name="reviews_block_empty_subheading">Share your feedback to help others find this business and understand what to expect.</string>
+    <string name="reviews_sign_in_heading">Sign in to review</string>
+    <string name="reviews_sign_in_reason">Attend a session, then sign in to leave a review.</string>
+    <string name="reviews_not_eligible">You can review this business after attending one of its sessions.</string>
+    <string name="reviews_mine_row">Reviews</string>
+    <string name="reviews_mine_heading">My reviews</string>
+    <string name="reviews_mine_empty">You haven\'t written any reviews</string>
+    <string name="reviews_mine_empty_subheading">After you attend a session, share how it went to help others know what to expect.</string>
+    <string name="reviews_mine_update">Update</string>
+    <string name="reviews_mine_delete">Delete</string>
+    <string name="reviews_mine_menu_label">Review options</string>
+    <string name="reviews_mine_response_heading">Response from the business</string>
+    <string name="reviews_mine_status_flagged">Reported — under review by Sessions.</string>
+    <string name="reviews_mine_status_removed">Removed by Sessions moderation.</string>
+    <string name="reviews_error_heading">We hit a problem loading this page</string>
+    <string name="reviews_error_description">Please try again. If the issue keeps happening, let us know.</string>
+    <string name="reviews_error_retry">Retry</string>
+    <string name="reviews_error_request_failed">Something went wrong. Please try again.</string>
+    <string name="reviews_delete_failed">Couldn’t delete the review</string>
+</resources>

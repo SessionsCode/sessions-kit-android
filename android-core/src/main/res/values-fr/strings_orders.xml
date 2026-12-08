@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="orders_title">Commandes</string>
+    <string name="orders_purchases">Achats</string>
+    <string name="orders_search">Rechercher des commandes</string>
+    <string name="orders_search_purchases">Rechercher des achats</string>
+    <string name="orders_search_clear">Effacer la recherche</string>
+    <string name="orders_filter_type">Type</string>
+    <string name="orders_filter_any">Tous</string>
+    <string name="orders_kind_bookings">Réservations</string>
+    <string name="orders_kind_products">Produits</string>
+    <string name="orders_kind_passes">Forfaits</string>
+    <string name="orders_kind_memberships">Abonnements</string>
+    <string name="orders_kind_gift_cards">Cartes-cadeaux</string>
+    <string name="orders_filter_business">Entreprise</string>
+    <string name="orders_all_businesses">Toutes les entreprises</string>
+    <string name="orders_empty_title">Aucune commande</string>
+    <string name="orders_empty_search">Aucune commande ne correspond à votre recherche</string>
+    <string name="orders_purchases_empty_search">Aucun achat ne correspond à votre recherche</string>
+    <string name="orders_placed_at">%1$s · %2$s</string>
+    <string name="orders_session_when">%1$s · %2$s</string>
+    <string name="orders_session_when_where">%1$s · %2$s · %3$s</string>
+    <string name="orders_item_with_quantity">%1$d× %2$s</string>
+    <string name="orders_balance_due">%1$s à régler</string>
+    <string name="orders_awaiting_pickup">À récupérer</string>
+    <string name="orders_status_pending">En attente</string>
+    <string name="orders_status_cancelled">Annulée</string>
+    <string name="orders_view_receipt">Voir le reçu</string>
+    <string name="orders_receipt_failed">Impossible d\'ouvrir le reçu</string>
+    <string name="orders_paid_with">Payé avec %1$s</string>
+    <string name="orders_card">%1$s se terminant par %2$s</string>
+    <string name="orders_card_unknown">une carte</string>
+    <string name="orders_gift_card">carte-cadeau se terminant par %1$s</string>
+    <string name="orders_gift_card_unknown">une carte-cadeau</string>
+    <string name="orders_in_person">Payé sur place</string>
+    <string name="orders_in_person_short">Sur place</string>
+</resources>

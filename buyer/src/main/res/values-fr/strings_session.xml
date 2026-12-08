@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="session_book">Réserver</string>
+    <string name="session_see_more">Voir plus</string>
+    <string name="session_see_less">Voir moins</string>
+    <string name="session_copy_address">Copier l’adresse</string>
+    <string name="session_more_of">Autres dates pour %1$s</string>
+    <string name="session_more_from">Autres séances avec %1$s</string>
+    <string name="session_address_copied">Adresse copiée</string>
+    <!-- A staff member's role on the session, under their name (the web's staffRole* keys); _feminine for she/her. -->
+    <string name="session_staff_role_lead_instructor">Intervenant principal</string>
+    <string name="session_staff_role_lead_instructor_feminine">Intervenante principale</string>
+    <string name="session_staff_role_instructor">Intervenant</string>
+    <string name="session_staff_role_instructor_feminine">Intervenante</string>
+    <string name="session_staff_role_practitioner">Praticien</string>
+    <string name="session_staff_role_practitioner_feminine">Praticienne</string>
+    <string name="session_staff_role_host">Hôte</string>
+    <string name="session_staff_role_host_feminine">Hôtesse</string>
+    <string name="session_staff_role_referee">Arbitre</string>
+    <string name="session_staff_role_score_keeper">Marqueur</string>
+    <string name="session_staff_role_score_keeper_feminine">Marqueuse</string>
+
+    <string name="session_status_confirmed">Votre réservation est confirmée.</string>
+    <string name="session_status_waitlisted">Vous êtes sur la liste d’attente.</string>
+    <string name="session_status_waitlisted_at">Sur la liste d’attente, position nº %1$d.</string>
+    <string name="session_status_offered">Une place vous a été proposée.</string>
+    <string name="session_status_cancelled">Annulée</string>
+    <string name="session_invite_guest">Inviter un invité</string>
+    <string name="session_accept_offer">Accepter la place</string>
+    <string name="session_accept_failed">Impossible d’accepter la place. Réessayez.</string>
+    <string name="session_payments_unavailable">Les paiements ne sont pas disponibles pour cette entreprise pour le moment.</string>
+    <string name="session_calendar_add">Ajouter au calendrier</string>
+    <string name="session_calendar_google">Google Agenda</string>
+
+    <string name="session_tag_few_left">Dernières places</string>
+    <string name="session_tag_last_spot">Dernière place</string>
+    <string name="session_tag_sold_out">Complet</string>
+    <string name="session_tag_waitlist">Liste d’attente</string>
+
+    <string name="session_cancel_title">Annuler %1$s</string>
+    <string name="session_cancel_action">Annuler la réservation</string>
+    <!-- The booking card's menu item: the card is the booking, so the bare verb. -->
+    <string name="session_cancel_menu">Annuler</string>
+    <string name="session_cancel_through_business">Pour annuler, contactez %1$s</string>
+    <string name="session_cancel_leave_waitlist">Quitter la liste d’attente</string>
+    <string name="session_cancel_success">%1$s annulé</string>
+    <string name="session_cancel_success_waitlist">Vous avez quitté la liste d’attente pour %1$s</string>
+    <string name="session_cancel_failure">Impossible d’annuler %1$s</string>
+    <string name="session_cancel_failure_waitlist">Impossible de quitter la liste d’attente pour %1$s</string>
+    <string name="session_cancel_waitlist">Vous serez retiré de la liste d’attente pour %1$s.</string>
+    <string name="session_cancel_waitlist_card">Votre carte enregistrée ne sera pas débitée.</string>
+    <string name="session_cancel_generic">Votre place à %1$s sera libérée. Si vous avez payé avec un laissez-passer ou un abonnement, le crédit sera remis à votre solde.</string>
+    <string name="session_cancel_released">Votre place à %1$s sera libérée.</string>
+    <string name="session_cancel_refund">Votre carte sera remboursée de %1$s.</string>
+    <string name="session_cancel_refund_fee">Des frais d’annulation de %1$s s’appliquent — votre carte sera remboursée de %2$s.</string>
+    <string name="session_cancel_no_refund">Le délai de remboursement est passé — aucun remboursement ne sera émis.</string>
+    <string name="session_cancel_gift_card">Le solde de votre carte-cadeau sera rétabli.</string>
+    <string name="session_cancel_membership_restored">Votre crédit d’abonnement sera remis à votre solde.</string>
+    <string name="session_cancel_pass_restored">Votre crédit de laissez-passer sera remis à votre solde.</string>
+    <string name="session_cancel_credit_forfeited">Le délai d’annulation est passé — votre crédit de séance ne sera pas remis.</string>
+    <string name="session_cancel_fee_billed">Des frais d’annulation de %1$s seront facturés séparément.</string>
+
+    <string name="session_staff_upcoming">À venir</string>
+    <string name="session_staff_links">Liens</string>
+    <!-- Who performs: the session's lineup (concert, club night) or cast (theatre). -->
+    <string name="session_lineup_heading">Line-up</string>
+    <string name="session_cast_heading">Distribution</string>
+    <string name="session_lineup_b2b">b2b</string>
+    <string name="session_lineup_headliner">Tête d’affiche</string>
+    <!-- "LUNAVALE on Spotify": a lineup link's spoken name. -->
+    <string name="session_lineup_artist_link">%1$s sur %2$s</string>
+
+    <!-- A booked place: what it cost the buyer, in the list price's row ("Paid $54.62"). -->
+    <string name="session_booking_paid">%1$s payé</string>
+    <string name="session_booking_paid_with">Payé avec %1$s</string>
+    <string name="session_booking_paid_with_pass">Payé avec votre forfait</string>
+    <string name="session_booking_paid_with_membership">Payé avec votre abonnement</string>
+    <string name="session_booking_balance_due">Solde à payer · %1$s</string>
+    <string name="session_booking_refunded">%1$s remboursé</string>
+    <string name="session_booking_free">Gratuit</string>
+    <!-- Under the booking menu's Cancel: what cancelling does to the payment, said before the confirmation. -->
+    <string name="session_cancel_entry_refund">Nous rembourserons %1$s sur votre carte</string>
+    <string name="session_cancel_entry_refund_split">Nous vous rembourserons %1$s selon vos modes de paiement</string>
+    <string name="session_cancel_entry_refund_gift_card">Nous rembourserons %1$s sur votre carte-cadeau</string>
+    <string name="session_cancel_entry_refund_external">L’entreprise vous remboursera %1$s selon votre mode de paiement</string>
+    <string name="session_cancel_entry_no_refund">Délai d’annulation dépassé — aucun remboursement</string>
+    <string name="session_cancel_entry_pass_restored">Nous recréditerons le crédit sur votre forfait</string>
+    <string name="session_cancel_entry_membership_restored">Nous recréditerons le crédit sur votre abonnement</string>
+    <string name="session_cancel_entry_membership_unaffected">Votre abonnement ne sera pas affecté</string>
+    <string name="session_more_like_this">Dans le même esprit</string>
+    <string name="session_about_this_class">À propos de ce cours</string>
+    <string name="session_see_more_part_lineup">Programmation</string>
+    <string name="session_see_more_part_details">Détails</string>
+    <string name="session_staff_chip_hint">ouvrir son profil</string>
+    <string name="session_directions">Itinéraire</string>
+</resources>

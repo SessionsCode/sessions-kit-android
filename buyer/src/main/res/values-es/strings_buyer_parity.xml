@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="booking_confirmation_title">Tienes tu lugar</string>
+    <string name="booking_confirmation_title_guest">%1$s tiene su lugar</string>
+    <plurals name="booking_confirmation_remaining">
+        <item quantity="one">Queda %1$d</item>
+        <item quantity="many">Quedan %1$d</item>
+        <item quantity="other">Quedan %1$d</item>
+    </plurals>
+    <string name="booking_confirmation_none_remaining">No queda ninguno</string>
+    <string name="booking_confirmation_code_eyebrow">Confirmación</string>
+    <string name="booking_confirmation_code_copy">Copiar código de confirmación</string>
+    <string name="booking_confirmation_code_copied">Copiado</string>
+    <string name="booking_next_confirmation_sent">Confirmación enviada</string>
+    <string name="booking_next_sent_today">Hoy</string>
+    <string name="booking_next_free_cancellation">Termina la cancelación gratuita</string>
+    <string name="booking_next_free_cancellation_detail">Cancela desde el menú ⋮ hasta entonces</string>
+    <string name="booking_next_check_in">Regístrate en %1$s</string>
+    <string name="booking_next_tickets_sent">Entradas y recibo enviados</string>
+    <string name="booking_next_show_tickets">Muestra tus boletos en la entrada</string>
+    <string name="booking_next_show_tickets_at">Muestra tus boletos en la entrada de %1$s</string>
+
+    <!-- The booked session page's groups, as the web booked page labels them: what has happened, and where to go next. -->
+    <string name="session_so_far">Hasta ahora</string>
+    <string name="session_so_far_booked">Reservado</string>
+    <!-- Under "You’re booked" at the head of a booked session's timeline: the day the place was booked. -->
+    <string name="session_booked_on">Reservado el %1$s</string>
+    <string name="session_more">Más</string>
+    <string name="session_more_tickets">Obtener más entradas</string>
+    <string name="session_more_tickets_subtitle">Agrega lugares a esta reserva</string>
+    <!-- Under "Get more tickets" on a booked general-admission night (no seat map): adding tickets, not seats. -->
+    <string name="session_more_tickets_subtitle_tickets">Agrega entradas a esta reserva</string>
+    <string name="session_book_more_at">Reserva más en %1$s</string>
+    <string name="session_book_more_at_subtitle">Ver más sesiones</string>
+    <!-- Under "Book more at <business>" on a performance\'s booked page, whose schedule is shows, not sessions. -->
+    <string name="session_book_more_at_subtitle_shows">Ver qué más hay en cartelera</string>
+    <string name="booking_next_check_in_no_place">Regístrate</string>
+
+    <string name="product_detail_membership_for">Membresía para %1$s</string>
+    <string name="product_detail_pass_for">Pase para %1$s</string>
+    <string name="product_detail_gift_card_for">Tarjeta de regalo para %1$s</string>
+    <string name="product_detail_product_by">Producto de %1$s</string>
+    <string name="product_detail_price">Precio</string>
+    <string name="product_detail_sessions">Sesiones</string>
+    <plurals name="product_detail_sessions_per_cycle">
+        <item quantity="one">%1$d por %2$s</item>
+        <item quantity="many">%1$d por %2$s</item>
+        <item quantity="other">%1$d por %2$s</item>
+    </plurals>
+    <plurals name="product_detail_sessions_per_cycle_accumulating">
+        <item quantity="one">%1$d por %2$s (se acumulan)</item>
+        <item quantity="many">%1$d por %2$s (se acumulan)</item>
+        <item quantity="other">%1$d por %2$s (se acumulan)</item>
+    </plurals>
+    <string name="product_detail_sessions_unlimited">Ilimitadas por %1$s</string>
+    <string name="product_detail_buy">Comprar</string>
+    <string name="product_detail_price_per">%1$s por %2$s</string>
+    <string name="product_detail_price_was">antes %1$s</string>
+
+    <string name="schedule_row_booked">Reservado</string>
+    <string name="schedule_row_waitlisted">En lista de espera</string>
+    <string name="schedule_row_waitlisted_at">#%1$d en la lista de espera</string>
+    <string name="schedule_row_offered">Lugar ofrecido</string>
+    <string name="schedule_row_checked_in">Llegada registrada</string>
+    <string name="schedule_row_full">Lleno</string>
+    <string name="schedule_row_waitlist">Lista de espera</string>
+    <string name="schedule_row_last_spot">Queda 1</string>
+    <string name="schedule_row_few_left">Quedan pocas</string>
+
+    <string name="purchases_empty_title">No hay compras</string>
+    <string name="booking_about_session">Sobre esta sesión</string>
+    <string name="booking_about_class">Sobre esta clase</string>
+    <string name="booking_about_appointment">Sobre esta cita</string>
+    <string name="booking_about_game">Sobre este partido</string>
+    <string name="booking_about_showtime">Sobre esta función</string>
+    <plurals name="booking_about_minutes">
+        <item quantity="one">%1$d minuto</item>
+        <item quantity="many">%1$d minutos</item>
+        <item quantity="other">%1$d minutos</item>
+    </plurals>
+    <string name="session_calendar_app">App de calendario</string>
+</resources>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_next_booking_name">Next booking</string>
+    <string name="widget_next_booking_description">Your next class, when it starts and your spot.</string>
+    <string name="widget_next_booking_next">Next up</string>
+    <string name="widget_next_booking_empty">Nothing booked</string>
+    <string name="widget_next_booking_empty_detail">Your next booking shows here.</string>
+    <plurals name="widget_next_booking_more">
+        <item quantity="one">+%d more booked</item>
+        <item quantity="other">+%d more booked</item>
+    </plurals>
+    <string name="widget_next_booking_today">Today</string>
+    <string name="widget_next_booking_tomorrow">Tomorrow</string>
+    <string name="widget_next_booking_spot_caps">SPOT</string>
+    <string name="widget_next_booking_spots_caps">SPOTS</string>
+    <plurals name="widget_next_booking_people">
+        <item quantity="one">%d person</item>
+        <item quantity="other">%d people</item>
+    </plurals>
+</resources>

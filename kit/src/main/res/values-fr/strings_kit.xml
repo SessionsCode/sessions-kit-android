@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sessions_kit_sign_in">Se connecter</string>
+    <string name="sessions_kit_account">Votre compte</string>
+    <string name="sessions_kit_account_loading">Chargement de votre compte</string>
+</resources>

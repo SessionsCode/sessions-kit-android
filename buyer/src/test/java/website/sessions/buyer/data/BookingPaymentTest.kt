@@ -1,0 +1,140 @@
+package website.sessions.buyer.data
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import website.sessions.buyer.R
+import website.sessions.core.util.UiText
+
+/**
+ * The booked page's money row and the refund line under its Cancel: what the web booking page
+ * says ("Paid $54.62", "Past the refund cutoff — no refund"). The same cases as the iOS
+ * `BookingPaymentTests`.
+ */
+class BookingPaymentTest {
+    private val money: (Int) -> String = { "$%d.%02d".format(it / 100, it % 100) }
+
+    /** A string resource and its arguments, so the rules are checked without a Context. */
+    private fun UiText?.key(): Pair<Int, List<Any>>? = (this as UiText.Res?)?.let { it.id to it.args.toList() }
+
+    private fun order(total: Int, balanceDue: Int = 0, vararg fundings: Pair<String, Int>, refunded: Int = 0) =
+        BookingPayment.Order(total, balanceDue, fundings.toList(), refunded)
+
+    @Test fun aPaidTicketSaysWhatWasPaidNotTheListPrice() {
+        val payment = BookingPayment.of(listOf(order(5462, 0, "external" to 5462)), credit = null, hasItems = true)
+        assertEquals(R.string.session_booking_paid to listOf<Any>("$54.62"), payment.title(money).key())
+        assertEquals(emptyList<UiText>(), payment.subtitle(money))
+        assertTrue(payment.paidSomething)
+    }
+
+    @Test fun everyOrderCountsAndOnlyMoneyIsPaid() {
+        val payment = BookingPayment.of(
+            listOf(
+                order(4000, 0, "payment" to 3000, "giftCard" to 1000),
+                order(2000, 0, "payment" to 1500, "waived" to 500),
+            ),
+            credit = null,
+            hasItems = true,
+        )
+        assertEquals(R.string.session_booking_paid to listOf<Any>("$55.00"), payment.title(money).key())
+    }
+
+    @Test fun aBalanceStillOwedIsSaid() {
+        val deposit = BookingPayment.of(listOf(order(5000, 4000, "payment" to 1000)), credit = null, hasItems = true)
+        assertEquals(R.string.session_booking_paid to listOf<Any>("$10.00"), deposit.title(money).key())
+        assertEquals(listOf(R.string.session_booking_balance_due to listOf<Any>("$40.00")), deposit.subtitle(money).map { it.key() })
+
+        val payLater = BookingPayment.of(listOf(order(5000, 5000)), credit = null, hasItems = true)
+        assertEquals(R.string.session_booking_balance_due to listOf<Any>("$50.00"), payLater.title(money).key())
+        assertEquals(emptyList<UiText>(), payLater.subtitle(money))
+        // Nothing paid yet, so cancelling has no refund to rule out.
+        assertFalse(payLater.paidSomething)
+        assertNull(entry(preview(withinWindow = true), paid = payLater.paidSomething))
+    }
+
+    @Test fun aPartRefundIsSaidUnderThePayment() {
+        val payment = BookingPayment.of(listOf(order(6000, 0, "payment" to 6000, refunded = 2000)), credit = null, hasItems = true)
+        assertEquals(listOf(R.string.session_booking_refunded to listOf<Any>("$20.00")), payment.subtitle(money).map { it.key() })
+    }
+
+    @Test fun aPassOrMembershipNamesWhatPaid() {
+        val pass = BookingPayment.of(
+            listOf(order(0)),
+            credit = BookingPayment.Credit(BookingPayment.Credit.Kind.Pass, "10-class pass"),
+            hasItems = true,
+        )
+        assertEquals(R.string.session_booking_paid_with to listOf<Any>("10-class pass"), pass.title(money).key())
+        val unnamed = BookingPayment.of(emptyList(), BookingPayment.Credit(BookingPayment.Credit.Kind.Membership, null), hasItems = true)
+        assertEquals(R.string.session_booking_paid_with_membership to emptyList<Any>(), unnamed.title(money).key())
+    }
+
+    @Test fun aCompReadsFree() {
+        assertEquals(R.string.session_booking_free to emptyList<Any>(), BookingPayment.of(emptyList(), null, hasItems = false).title(money).key())
+        assertEquals(R.string.session_booking_free to emptyList<Any>(), BookingPayment.of(listOf(order(0)), null, hasItems = true).title(money).key())
+        assertFalse(BookingPayment.of(emptyList(), null, hasItems = false).paidSomething)
+    }
+
+    // The refund line under Cancel.
+
+    private fun preview(
+        refund: Int = 0,
+        penalty: Int = 0,
+        forfeited: Int = 0,
+        withinWindow: Boolean = false,
+        restored: Int = 0,
+        sources: List<String> = emptyList(),
+    ) = CancellationPreview(refund, penalty, 0, forfeited, withinWindow, restored, "giftCard" in sources, sources)
+
+    private fun entry(
+        preview: CancellationPreview?,
+        paid: Boolean = true,
+        membership: Boolean = false,
+        pass: Boolean = false,
+        onWaitlist: Boolean = false,
+    ) = CancellationNotice.entryDetail(onWaitlist, preview, paid, membership, pass, money).key()
+
+    @Test fun pastTheCutoffCancelSaysNoRefund() {
+        assertEquals(R.string.session_cancel_entry_no_refund to emptyList<Any>(), entry(preview()))
+        // A free place has no refund to rule out; a waitlist was never charged.
+        assertNull(entry(preview(), paid = false))
+        assertNull(entry(preview(), onWaitlist = true))
+    }
+
+    @Test fun aRefundSaysHowMuchAndWhere() {
+        assertEquals(
+            R.string.session_cancel_entry_refund to listOf<Any>("$54.62"),
+            entry(preview(refund = 5462, withinWindow = true, sources = listOf("stripe"))),
+        )
+        assertEquals(
+            R.string.session_cancel_entry_refund to listOf<Any>("$40.00"),
+            entry(preview(refund = 4000, penalty = 1462, sources = listOf("stripe"))),
+        )
+        assertEquals(
+            R.string.session_cancel_entry_refund_gift_card to listOf<Any>("$20.00"),
+            entry(preview(refund = 2000, withinWindow = true, sources = listOf("giftCard"))),
+        )
+        assertEquals(
+            R.string.session_cancel_entry_refund_split to listOf<Any>("$50.00"),
+            entry(preview(refund = 5000, withinWindow = true, sources = listOf("giftCard", "stripe"))),
+        )
+        // Paid at the box office: no card is promised.
+        assertEquals(
+            R.string.session_cancel_entry_refund_external to listOf<Any>("$54.62"),
+            entry(preview(refund = 5462, withinWindow = true, sources = listOf("external"))),
+        )
+    }
+
+    @Test fun aCreditComesBackToItsPassOrMembership() {
+        assertEquals(R.string.session_cancel_entry_pass_restored to emptyList<Any>(), entry(preview(withinWindow = true, restored = 1), pass = true))
+        assertEquals(
+            R.string.session_cancel_entry_membership_restored to emptyList<Any>(),
+            entry(preview(withinWindow = true, restored = 1), membership = true),
+        )
+        // An unlimited membership spent nothing, so nothing changes.
+        assertEquals(R.string.session_cancel_entry_membership_unaffected to emptyList<Any>(), entry(preview(withinWindow = true), membership = true))
+        // A limited one past the cutoff loses the credit.
+        assertEquals(R.string.session_cancel_entry_no_refund to emptyList<Any>(), entry(preview(forfeited = 1), pass = true))
+    }
+}

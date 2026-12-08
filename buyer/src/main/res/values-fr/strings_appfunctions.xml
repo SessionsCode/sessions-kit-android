@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="appfunctions_error_sign_in">Ouvrez l’app et connectez-vous d’abord.</string>
+    <string name="appfunctions_error_other_business">Cette app ne réserve qu’auprès de %1$s.</string>
+    <string name="appfunctions_error_business_not_found">Aucune entreprise sur Sessions ne correspond à « %1$s ».</string>
+    <string name="appfunctions_error_session_not_found">Cette séance ne figure pas à l’horaire de cette entreprise.</string>
+    <string name="appfunctions_error_booking_not_found">Vous n’avez aucune réservation avec cet identifiant ici.</string>
+    <string name="appfunctions_error_already_cancelled">Cette réservation est déjà annulée.</string>
+    <string name="appfunctions_error_cancel_not_allowed">Cette réservation ne peut pas être annulée depuis l’app. Communiquez avec l’entreprise pour l’annuler.</string>
+    <string name="appfunctions_error_cancel_failed">La réservation n’a pas été annulée : %1$s</string>
+    <string name="appfunctions_error_no_waitlist">Cette séance n’a pas de liste d’attente.</string>
+    <string name="appfunctions_error_not_full">Cette séance a encore des places. Réservez-la plutôt.</string>
+    <string name="appfunctions_error_already_in">Vous avez déjà une réservation ou une place en liste d’attente pour cette séance.</string>
+    <string name="appfunctions_error_needs_app">L’inscription à cette liste d’attente demande des renseignements que seule l’app recueille. Ouvrez la séance dans l’app pour vous inscrire.</string>
+    <string name="appfunctions_error_waitlist_failed">Vous n’avez pas été ajouté à la liste d’attente : %1$s Ouvrez la séance dans l’app pour vous inscrire.</string>
+    <string name="appfunctions_error_unavailable">Impossible de joindre Sessions. Réessayez dans un instant.</string>
+</resources>

@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Account tab, purchase detail, gift card and About copy. Mirrors the iOS account.* / giftcard.* / about.* keys. -->
+<resources>
+    <string name="account_title">Account</string>
+    <!-- Signed-out Account, word for word the web's: heading, body, three perks, Sign in and See the schedule. -->
+    <string name="account_signed_out_title">Sign in to see your account</string>
+    <!-- Sessions Kit's reservations and passes elements, signed out. -->
+    <string name="account_part_signed_out_upcoming">Sign in to see your bookings</string>
+    <string name="account_part_signed_out_passes">Sign in to see your passes</string>
+    <string name="account_signed_out_message">Book in a tap and keep everything you do here in one place.</string>
+    <string name="account_signed_out_perk_calendar">Your upcoming bookings, on a calendar</string>
+    <string name="account_signed_out_perk_passes">Your passes and memberships, with what’s left</string>
+    <string name="account_signed_out_perk_progress">Your progress and challenges</string>
+    <string name="account_sign_in">Sign in</string>
+
+    <string name="account_section_products">Your products</string>
+    <string name="account_section_challenges">Challenges</string>
+
+    <string name="account_empty_products_title">No products</string>
+    <string name="account_empty_products_message">Passes and memberships you buy show here</string>
+
+    <string name="account_challenge_progress">%1$d of %2$d</string>
+    <string name="account_challenge_percent">%1$d%%</string>
+
+    <string name="account_link_redeem">Redeem a gift card</string>
+
+    <plurals name="account_sessions_left">
+        <item quantity="one">%d session left</item>
+        <item quantity="other">%d sessions left</item>
+    </plurals>
+    <!-- An unlimited pass's purchase row, where a pack says "8 sessions left": nothing used yet. -->
+    <string name="account_unlimited">Unlimited</string>
+    <!-- An unlimited pass's purchase row once it has been used: "3 sessions used". -->
+    <plurals name="account_sessions_used">
+        <item quantity="one">%d session used</item>
+        <item quantity="other">%d sessions used</item>
+    </plurals>
+    <string name="account_balance">%1$s balance</string>
+    <string name="account_ends">Ends %1$s</string>
+    <string name="account_renews">Renews %1$s</string>
+    <string name="account_on_hold">On hold</string>
+    <string name="account_on_hold_until">On hold until %1$s</string>
+    <string name="account_hold_scheduled">On hold from %1$s to %2$s</string>
+    <string name="account_expires">Expires %1$s</string>
+
+    <string name="account_status_active">Active</string>
+    <string name="account_status_past_due">Past due</string>
+    <string name="account_status_canceled">Cancelled</string>
+    <string name="account_status_expired">Expired</string>
+    <string name="account_status_pending">Pending</string>
+    <string name="account_status_paused">Paused</string>
+    <string name="account_status_awaiting_claim">Gift · not claimed</string>
+    <string name="account_purchased_on">Purchased %1$s</string>
+
+    <string name="account_cancel_membership">Cancel membership</string>
+    <string name="account_cancel_title">Cancel %1$s</string>
+    <string name="account_cancel_message">Your membership stops renewing and ends at the close of its current term. You can resume it until then.</string>
+    <string name="account_cancel_success">Cancelled %1$s</string>
+    <string name="account_cancel_failure">Couldn’t cancel %1$s</string>
+    <string name="account_resume_membership">Resume membership</string>
+    <string name="account_resume_success">Resumed %1$s</string>
+    <string name="account_resume_failure_generic">Couldn’t resume the membership</string>
+    <string name="account_update_card">Update card</string>
+    <string name="account_update_card_success">Updated the card for %1$s</string>
+    <string name="account_update_card_failure">Couldn’t update the card</string>
+
+    <string name="account_redeem_title">Redeem a gift card</string>
+    <string name="account_redeem_message">Enter the code from your gift card. Its balance goes on your account here and comes off what you buy or book next.</string>
+    <string name="account_redeem_code_label">Gift card code</string>
+    <string name="account_redeem_submit">Redeem</string>
+    <string name="account_redeem_success">Gift card redeemed</string>
+    <string name="account_redeem_failed">Couldn’t redeem that gift card</string>
+
+    <string name="account_about_title">About</string>
+    <string name="account_about_locations">Locations</string>
+    <string name="account_about_subscribe_calendar">Subscribe to calendar</string>
+    <string name="account_about_open_website">Open website</string>
+    <!-- Sessions Go: Settings → Purchases, every business's. -->
+    <string name="purchases_title">Purchases</string>
+</resources>

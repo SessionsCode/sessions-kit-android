@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The door age rule (an activity age requirement checked at the door), shared by both Android apps. Mirrors the web's and SessionsDesignSystem's copy. -->
+<resources>
+    <!-- The chip: the minimum age, then a plus sign ("19+"). -->
+    <string name="admission_age_minimum">%1$d+</string>
+    <string name="admission_age_photo_id">Photo ID required at the door</string>
+    <!-- The checkout checkbox, for one ticket. -->
+    <string name="admission_age_confirm_one">I’m %1$d or older and will bring photo ID</string>
+    <!-- The checkout checkbox, for two or more tickets. -->
+    <string name="admission_age_confirm_party">Everyone in my party is %1$d or older and will bring photo ID</string>
+    <string name="admission_age_confirm_required">Confirm to continue</string>
+    <!-- The staff check-in badge ("19+ · Check ID"). -->
+    <string name="admission_age_check_id">%1$d+ · Check ID</string>
+</resources>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!--
+      android-core declares it for the Sessions apps' own push; the kit never
+      posts a notification in a business's app, so it doesn't ask for it.
+    -->
+    <uses-permission
+        android:name="android.permission.POST_NOTIFICATIONS"
+        tools:node="remove" />
+
+    <application>
+        <!--
+          The next-booking Home Screen widget belongs to Sessions' own buyer
+          apps (Go, Blueprint), not to a business's app that shows Sessions
+          inside it: android-buyer's manifest declares it, and the kit takes it
+          back out.
+        -->
+        <receiver
+            android:name="website.sessions.buyer.ui.widget.NextBookingWidgetReceiver"
+            tools:node="remove" />
+    </application>
+</manifest>

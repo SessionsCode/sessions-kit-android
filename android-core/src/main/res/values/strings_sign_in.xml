@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The sign-in steps and business picker every app draws. Mirrors SessionsDesignSystem's SignIn.xcstrings. -->
+<resources>
+    <string name="design_signIn_title">Sign in to Sessions</string>
+    <string name="design_signIn_email_label">Email</string>
+    <string name="design_signIn_email_placeholder">you@example.com</string>
+    <string name="design_signIn_sendCode">Send login code</string>
+    <string name="design_signIn_usePasskey">Use passkey</string>
+    <string name="design_signIn_code_title">Check your email</string>
+    <string name="design_signIn_code_sentTo">We sent a 6-digit code to %1$s.</string>
+    <string name="design_signIn_code_label">6-digit code</string>
+    <string name="design_signIn_verify">Sign in</string>
+    <string name="design_signIn_paste">Paste code</string>
+    <string name="design_signIn_resend">Resend code</string>
+    <string name="design_signIn_resendIn">Resend in %1$ds</string>
+    <string name="design_signIn_changeEmail">Use a different email</string>
+    <string name="design_picker_title">Choose a business</string>
+    <string name="design_picker_search">Search businesses</string>
+    <string name="design_picker_noMatches">No businesses match</string>
+    <string name="design_signIn_error_passkeyNone">Get a login code by email instead.</string>
+    <string name="design_signIn_error_passkeyFailed">Try again, or get a login code by email.</string>
+    <string name="design_signIn_problem_passkeyNone_title">No passkey on this device</string>
+    <string name="design_signIn_problem_passkeyFailed_title">That passkey didn’t work</string>
+    <string name="design_signIn_problem_tryAgain">Try again</string>
+    <string name="design_signIn_problem_useEmail">Use email instead</string>
+    <string name="design_signIn_problem_sendCode">Send login code</string>
+    <string name="design_signIn_problem_dismiss">Dismiss</string>
+    <string name="design_signIn_createAccount_link">Create an account</string>
+    <string name="design_signIn_createAccount_title">Create your account</string>
+    <string name="design_signIn_createAccount_message">We’ll email you a code to confirm it.</string>
+    <string name="design_signIn_createAccount_nameLabel">Name</string>
+    <string name="design_signIn_createAccount_namePlaceholder">Your name</string>
+    <string name="design_signIn_createAccount_button">Create account</string>
+    <string name="design_signIn_createAccount_signInLink">Sign in instead</string>
+    <string name="design_signIn_error_name">Enter your name</string>
+    <string name="design_signIn_createPasskey_saved">Passkey saved. Enter the code to finish creating your account.</string>
+    <string name="design_signIn_createPasskey_failed">We couldn’t add that passkey. You can add one later from your account settings.</string>
+    <string name="design_signIn_offerPasskey_title">Signed in</string>
+    <string name="design_signIn_offerPasskey_message">You signed in with a code. Add a passkey and this device will sign you in next time — no code to wait for.</string>
+    <string name="design_signIn_offerPasskey_button">Add a passkey</string>
+    <string name="design_signIn_offerPasskey_continue">Continue</string>
+    <string name="design_signIn_signUpPasskey_title">Never wait for a code again</string>
+    <string name="design_signIn_signUpPasskey_message">Next time, sign in with your fingerprint or screen lock.</string>
+    <string name="design_signIn_signUpPasskey_button">Create passkey</string>
+    <string name="design_signIn_problem_passkeySaveFailed_title">Couldn’t save a passkey</string>
+    <string name="design_signIn_error_passkeySaveFailed">Try again, or just enter the code.</string>
+</resources>

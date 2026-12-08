@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Textos compartidos. Cada área tiene su propio strings_<area>.xml junto a
+  este archivo. Reglas: sin signos de interrogación, sin "todavía" ni "aún"
+  en estados vacíos, sin puntuación final en estados vacíos.
+-->
+<resources>
+    <!-- Tabs -->
+    <string name="tab_home">Inicio</string>
+    <string name="tab_schedule">Horario</string>
+    <string name="tab_products">Productos</string>
+    <string name="tab_account">Cuenta</string>
+    <string name="tab_settings">Configuración</string>
+
+    <!-- Generic -->
+    <string name="common_back">Atrás</string>
+    <string name="common_close">Cerrar</string>
+    <string name="common_more_actions">Más acciones</string>
+    <string name="common_done">Listo</string>
+    <string name="common_continue">Continuar</string>
+    <string name="common_free">Gratis</string>
+    <string name="common_see_all">Ver todo</string>
+    <string name="common_payment_failed">El pago falló</string>
+    <string name="common_cancel">Cancelar</string>
+</resources>

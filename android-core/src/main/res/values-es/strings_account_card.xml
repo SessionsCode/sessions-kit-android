@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="design_accountCard_signedIn">Sesión iniciada</string>
+    <string name="design_accountCard_signIn_title">Inicia sesión con Sessions</string>
+    <string name="design_accountCard_signIn_action">Iniciar sesión</string>
+    <string name="design_accountCard_signOut">Cerrar sesión</string>
+    <string name="design_accountCard_menu">Acciones de la cuenta</string>
+    <string name="design_accountCard_open">Abrir tu cuenta de Sessions</string>
+    <string name="design_accountCard_loading">Cargando tu cuenta</string>
+    <string name="design_accountCard_signedInAs">Sesión iniciada como %1$s</string>
+    <string name="design_accountCard_settings">Ajustes de la cuenta</string>
+    <string name="design_accountCard_passkey_title">Inicia sesión más rápido con una clave de acceso</string>
+    <string name="design_accountCard_passkey_add">Añadir</string>
+    <string name="design_accountCard_passkey_menu">Añadir una clave de acceso</string>
+</resources>

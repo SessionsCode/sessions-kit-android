@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A product's terms on the product sheet. Same copy as the iOS products.terms.* keys. -->
+<resources>
+    <string name="terms_expiry">Expiry</string>
+    <string name="terms_sale_ends">Sign-up closes</string>
+    <string name="terms_good_for">Good for</string>
+    <string name="terms_guests">Guests</string>
+    <string name="terms_guests_value">Credits can book a guest too</string>
+    <string name="terms_after_purchase">%1$s after purchase</string>
+    <string name="terms_after_first_session">%1$s after your first class</string>
+    <string name="terms_amount_off">%1$s off</string>
+    <string name="terms_percent_off">%1$d%% off</string>
+    <plurals name="terms_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <plurals name="terms_weeks">
+        <item quantity="one">%1$d week</item>
+        <item quantity="other">%1$d weeks</item>
+    </plurals>
+    <plurals name="terms_months">
+        <item quantity="one">%1$d month</item>
+        <item quantity="other">%1$d months</item>
+    </plurals>
+    <string name="terms_challenge">Challenge</string>
+    <plurals name="terms_challenge_detail">
+        <item quantity="one">Included. Attend %1$d session by %2$s to complete it.</item>
+        <item quantity="other">Included. Attend %1$d sessions by %2$s to complete it.</item>
+    </plurals>
+</resources>

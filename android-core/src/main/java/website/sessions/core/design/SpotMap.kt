@@ -1,0 +1,744 @@
+package website.sessions.core.design
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+
+// region Drawings
+
+/** Which colour of a spot's state a part takes: the body, or a step deeper for detail. */
+enum class SpotIconTone { Body, Detail }
+
+/** One step of a part's outline, in the drawing's own units. */
+sealed interface SpotPathCommand {
+    data class Move(val x: Float, val y: Float) : SpotPathCommand
+    data class Line(val x: Float, val y: Float) : SpotPathCommand
+    data class Quad(val x1: Float, val y1: Float, val x: Float, val y: Float) : SpotPathCommand
+    data class Cubic(val x1: Float, val y1: Float, val x2: Float, val y2: Float, val x: Float, val y: Float) : SpotPathCommand
+    data object Close : SpotPathCommand
+}
+
+/** A filled primitive of a drawing, as the web's `SpotIconPart`. */
+sealed interface SpotIconPart {
+    val tone: SpotIconTone
+
+    data class Rect(override val tone: SpotIconTone, val x: Float, val y: Float, val width: Float, val height: Float, val radius: Float) : SpotIconPart
+    data class Circle(override val tone: SpotIconTone, val cx: Float, val cy: Float, val r: Float) : SpotIconPart
+    data class Path(override val tone: SpotIconTone, val commands: List<SpotPathCommand>) : SpotIconPart
+}
+
+/**
+ * What a seat, a reformer or a bike looks like from above: the web map's drawing
+ * (`spotIcons.ts`), generated into `SpotIconDrawingsGenerated.kt` so the two can't
+ * drift. Faces `+y` at rotation 0, centred on the origin in a `width` × `depth` box.
+ */
+data class SpotIconDrawing(
+    val width: Float,
+    val depth: Float,
+    val labelX: Float,
+    val labelY: Float,
+    val parts: List<SpotIconPart>,
+) {
+    /** The scale that fits the drawing into the room its block gives a spot — the web's `spotIconScale`, unturned. */
+    fun scale(cellWidth: Float, cellDepth: Float) = min(cellWidth * SPOT_ICON_FILL / width, cellDepth * SPOT_ICON_FILL / depth)
+}
+
+private fun SpotIconPart.path(): Path = Path().also { path ->
+    when (this) {
+        is SpotIconPart.Rect -> path.addRoundRect(RoundRect(Rect(x, y, x + width, y + height), CornerRadius(radius, radius)))
+        is SpotIconPart.Circle -> path.addOval(Rect(cx - r, cy - r, cx + r, cy + r))
+        is SpotIconPart.Path -> commands.forEach { command ->
+            when (command) {
+                is SpotPathCommand.Move -> path.moveTo(command.x, command.y)
+                is SpotPathCommand.Line -> path.lineTo(command.x, command.y)
+                is SpotPathCommand.Quad -> path.quadraticTo(command.x1, command.y1, command.x, command.y)
+                is SpotPathCommand.Cubic -> path.cubicTo(command.x1, command.y1, command.x2, command.y2, command.x, command.y)
+                SpotPathCommand.Close -> path.close()
+            }
+        }
+    }
+}
+
+// endregion
+
+// region Spots
+
+/** A spot as the map draws it, in the map's own units. */
+data class SpotMapSpot(
+    val id: String,
+    /** The whole label ("A4"), for TalkBack and readouts. */
+    val label: String,
+    /** What the drawing carries: the spot's number in its row ("4"). */
+    val number: String,
+    val x: Float,
+    val y: Float,
+    /** Degrees, as the web map turns a spot with its row. */
+    val rotation: Float,
+    /** A `SpotIcon` name ("seat", "bike", …); null draws a plain disc. */
+    val icon: String?,
+    /** The room its block gives each spot: spot spacing across, row spacing deep. */
+    val cellWidth: Float,
+    val cellDepth: Float,
+    val wheelchair: Boolean,
+    val state: State,
+    /** An accessible seat (not itself a wheelchair space): drawn with the access mark in place of its number. */
+    val accessible: Boolean = false,
+) {
+    enum class State {
+        /** Free to pick. */
+        Available,
+
+        /** The pick being made now. */
+        Selected,
+
+        /** Already this party's: context in a picker, not the choice. */
+        Owned,
+
+        /** Sold or held by someone else. */
+        Unavailable,
+
+        /** Never on sale (a house seat, a kill): barely there, so it doesn't read as one somebody else took. */
+        Withheld,
+    }
+}
+
+/** The stage or screen the spots face, in map units. */
+data class SpotMapStageShape(
+    val x: Float,
+    val y: Float,
+    val width: Float,
+    val depth: Float,
+    val label: String,
+    /** Its mark (`SpotMapStageIcon`: "instructor", "screen", …), or null. */
+    val icon: String? = null,
+    /**
+     * `text`, `icon`, `both` or `none`: the name, the mark, the mark over the name, or just the
+     * bare edge (a mirror wall), unlabelled and unkeyed.
+     */
+    val labelDisplay: String = "text",
+    /** Degrees it is turned about its centre. */
+    val rotation: Float = 0f,
+) {
+    /** The mark drawn in place of the name, when the stage shows one. */
+    val mark: SpotIconDrawing? get() = stageMark(icon, labelDisplay)
+
+    /** Drawn as a bare edge: no name, no mark, no legend entry. */
+    val isEdge: Boolean get() = labelDisplay == "none"
+}
+
+/** A stage's mark when its display shows one: the rule the web's `StageShape` and legend run. */
+fun stageMark(icon: String?, labelDisplay: String?): SpotIconDrawing? =
+    if (icon == null || (labelDisplay ?: "text") !in setOf("icon", "both")) null else STAGE_ICON_DRAWINGS[icon]
+
+/**
+ * The condensed stage (`labelDisplay: none`): a bar the map's ink at 28%, round-ended, drawn
+ * no thinner than a hairline. The web's `.StageEdge`.
+ */
+fun DrawScope.drawStageEdge(center: Offset, width: Float, depth: Float, rotation: Float, brand: BrandTheme) {
+    val w = max(width, 2.dp.toPx())
+    val h = max(depth, 2.dp.toPx())
+    rotate(degrees = rotation, pivot = center) {
+        drawRoundRect(
+            color = spotMapInk(brand).copy(alpha = 0.28f),
+            topLeft = Offset(center.x - w / 2, center.y - h / 2),
+            size = androidx.compose.ui.geometry.Size(w, h),
+            cornerRadius = CornerRadius(min(w, h) / 2),
+        )
+    }
+}
+
+// region Room markings
+
+/**
+ * The map's own ink, `--_qui-spot-ink` on the web: the text with a quarter of the accent, so
+ * the room's lines sit in its colour family rather than a cold grey.
+ */
+fun spotMapInk(brand: BrandTheme): Color = mix(brand.surfacePrimaryText, brand.accent, 0.25f)
+
+/**
+ * A `SpotMapElement` the picker draws, in map units: the street outside (`label`), a `wall` or
+ * an `entrance`. Centred on [x]/[y], [width] along its own axis, turned [rotation] degrees. The
+ * web's `MapElements`, with its numbers.
+ */
+data class SpotMapMarking(
+    val kind: String,
+    val label: String?,
+    val x: Float,
+    val y: Float,
+    val width: Float,
+    val height: Float,
+    val rotation: Float = 0f,
+    /**
+     * Drawn on a map turned on its side ([SpotMapTurn]): its words stand upright on screen and,
+     * on end, read bottom to top, down the left where the turned map's front is.
+     */
+    val onTurnedMap: Boolean = false,
+) {
+    /** Whether the picker draws it at all: the other kinds are left as empty room. */
+    val isDrawn: Boolean
+        get() = when (kind) {
+            "label" -> !label.isNullOrBlank()
+            "wall", "entrance" -> true
+            else -> false
+        }
+
+    private val turned: Pair<Float, Float>
+        get() {
+            val radians = Math.toRadians(rotation.toDouble())
+            return abs(cos(radians)).toFloat() to abs(sin(radians)).toFloat()
+        }
+
+    /** Its box along the page's axes, after the rotation. */
+    val extentX: Float get() = width * turned.first + height * turned.second
+    val extentY: Float get() = width * turned.second + height * turned.first
+
+    companion object {
+        /**
+         * What a screen reader hears for the room's drawn names: the streets outside, then an
+         * edge stage's name, as the web map reads them.
+         */
+        fun spokenNames(markings: List<SpotMapMarking>, stage: String?): String =
+            (markings.mapNotNull { if (it.kind == "label") it.label?.trim() else null } + listOfNotNull(stage))
+                .filter { it.isNotEmpty() }
+                .joinToString(", ")
+
+        /** The largest a label is set, in map units: under the seat numbers, as on the web. */
+        const val LABEL_MAX_FONT_SIZE = 0.26f
+
+        /** `rotation` turned into (-90, 90], so text drawn at it reads upright. */
+        fun uprightRotation(rotation: Float): Float {
+            var turned = ((rotation % 360f) + 360f) % 360f
+            if (turned > 180f) turned -= 360f
+            if (turned > 90f) turned -= 180f
+            if (turned <= -90f) turned += 180f
+            return turned
+        }
+    }
+}
+
+/**
+ * Draws a [SpotMapMarking] centred on [center] (in pixels), [mapScale] pixels to the map unit:
+ * a label as small capitals between two hairlines, a wall as a hairline bar, an entrance as a
+ * dashed threshold. Quiet on purpose — it orients, it never competes with the spots.
+ */
+fun DrawScope.drawSpotMapMarking(marking: SpotMapMarking, center: Offset, mapScale: Float, brand: BrandTheme, measurer: TextMeasurer) {
+    val ink = spotMapInk(brand)
+    val half = marking.width * mapScale / 2
+    when (marking.kind) {
+        "wall" -> rotate(degrees = marking.rotation, pivot = center) {
+            val h = max(marking.height * mapScale, 1.dp.toPx())
+            drawRect(
+                ink.copy(alpha = 0.22f),
+                topLeft = Offset(center.x - half, center.y - h / 2),
+                size = androidx.compose.ui.geometry.Size(half * 2, h),
+            )
+        }
+        "entrance" -> rotate(degrees = marking.rotation, pivot = center) {
+            drawLine(
+                ink.copy(alpha = 0.4f),
+                Offset(center.x - half, center.y),
+                Offset(center.x + half, center.y),
+                strokeWidth = 1.5.dp.toPx(),
+                pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx())),
+            )
+        }
+        "label" -> {
+            val text = marking.label?.trim().orEmpty()
+            if (text.isEmpty()) return
+            // The web's size in map units, held to what a caption reads at on a phone.
+            val byMap = min(SpotMapMarking.LABEL_MAX_FONT_SIZE, marking.height * 0.7f) * mapScale
+            var fontPx = byMap.coerceIn(9.sp.toPx(), 12.sp.toPx())
+            fun style(px: Float) = TextStyle(
+                fontSize = px.toSp(),
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.14.em,
+                color = ink.copy(alpha = 0.62f),
+            )
+            var measured = measurer.measure(text.uppercase(), style(fontPx), maxLines = 1)
+            if (measured.size.width > half * 2 * 0.9f && measured.size.width > 0) {
+                fontPx = max(8.sp.toPx(), fontPx * half * 2 * 0.9f / measured.size.width)
+                measured = measurer.measure(text.uppercase(), style(fontPx), maxLines = 1, softWrap = false)
+                // Still too long at the smallest size: cut it back, as the web does.
+                var keep = text.length
+                while (measured.size.width > half * 2 * 0.9f && keep > 1) {
+                    keep -= 1
+                    measured = measurer.measure(text.take(keep).trimEnd().uppercase() + "…", style(fontPx), maxLines = 1, softWrap = false)
+                }
+            }
+            val upright = if (marking.onTurnedMap) SpotMapTurn.uprightOnScreen(marking.rotation) else SpotMapMarking.uprightRotation(marking.rotation)
+            rotate(degrees = upright, pivot = center) {
+                val ruleStart = min(half, measured.size.width / 2f + fontPx * 0.6f)
+                if (half - ruleStart >= fontPx) {
+                    val rule = ink.copy(alpha = 0.28f)
+                    val stroke = 1.dp.toPx()
+                    drawLine(rule, Offset(center.x - half, center.y), Offset(center.x - ruleStart, center.y), strokeWidth = stroke)
+                    drawLine(rule, Offset(center.x + ruleStart, center.y), Offset(center.x + half, center.y), strokeWidth = stroke)
+                }
+                drawText(measured, topLeft = Offset(center.x - measured.size.width / 2f, center.y - measured.size.height / 2f))
+            }
+        }
+    }
+}
+
+// endregion
+
+/**
+ * A stage mark's two inks: the stage label's (the map ink at 62%) for its body and a step
+ * lighter for detail, as the web's `.StageIconBody` and `.StageIconDetail`.
+ */
+fun stageInk(brand: BrandTheme): Pair<Color, Color> {
+    val ink = mix(brand.surfacePrimaryText, brand.accent, 0.25f)
+    return ink.copy(alpha = 0.62f) to ink.copy(alpha = 0.3f)
+}
+
+/** Draws [drawing] upright, [size] px across its longer side, centred on [center]. */
+fun DrawScope.drawStageIcon(drawing: SpotIconDrawing, center: Offset, size: Float, body: Color, detail: Color) {
+    val scale = size / max(drawing.width, drawing.depth)
+    translate(center.x, center.y) {
+        scale(scale, scale, pivot = Offset.Zero) {
+            drawing.parts.forEach { part -> drawPath(part.path(), if (part.tone == SpotIconTone.Body) body else detail) }
+        }
+    }
+}
+
+/**
+ * The largest a stage's mark is drawn, in map units: one spot pitch, a little under the spots
+ * themselves — the web's `STAGE_ICON_MAX_SIZE`. Scaled to the stage, a studio's instructor
+ * towered over every bike in the room; the mark is a key, not a picture of the stage.
+ */
+const val STAGE_ICON_MAX_SIZE = 0.8f
+
+/**
+ * How big to draw a stage's mark, in map units: as much of the stage's shorter side as leaves
+ * a margin, but never bigger than a spot. The web's `stageIconSize`.
+ */
+fun stageIconSize(width: Float, depth: Float): Float =
+    max(0f, min(min(width, depth) * 0.72f, STAGE_ICON_MAX_SIZE))
+
+/**
+ * A stage's mark centred in the stage's [rect] (px), with its name under it for `both` when
+ * the name fits whole — never cut short, since the legend carries it. The web's `StageShape`.
+ * [mapScale] is px per map unit, so the mark is capped at [STAGE_ICON_MAX_SIZE] — a spot's size.
+ */
+fun DrawScope.drawStageMark(mark: SpotIconDrawing, label: String, labelDisplay: String, rect: Rect, mapScale: Float, brand: BrandTheme, measurer: TextMeasurer) {
+    val (body, detail) = stageInk(brand)
+    val side = min(rect.width, rect.height)
+    val caption = if (labelDisplay == "both") {
+        val fontSize = max(side * 0.16f, 9.sp.toPx()).toSp()
+        measurer.measure(label.uppercase(), TextStyle(fontSize = fontSize, fontWeight = FontWeight.Bold, color = body))
+            .takeIf { it.size.width <= rect.width * 0.86f && side * 0.45f + it.size.height * 1.2f <= side * 0.95f }
+    } else {
+        null
+    }
+    val size = min(side * 0.72f, STAGE_ICON_MAX_SIZE * mapScale) * (if (caption != null) 0.62f else 1f)
+    val centerY = if (caption != null) rect.center.y - caption.size.height * 0.6f else rect.center.y
+    drawStageIcon(mark, Offset(rect.center.x, centerY), size, body, detail)
+    if (caption != null) {
+        drawText(caption, topLeft = Offset(rect.center.x - caption.size.width / 2f, centerY + size / 2 + caption.size.height * 0.1f))
+    }
+}
+
+/** A stage's mark as a legend swatch, keyed beside its name — the web legend's stage entry. */
+@Composable
+fun StageIconSwatch(drawing: SpotIconDrawing, modifier: Modifier = Modifier) {
+    val brand = LocalBrandTheme.current
+    Canvas(modifier) {
+        val (body, detail) = stageInk(brand)
+        drawStageIcon(drawing, center, min(size.width, size.height), body, detail)
+    }
+}
+
+// endregion
+
+/**
+ * A spot map to pick from, drawn the way the web's `SpotMapView` draws it: each spot is
+ * its block's drawing (a seat, a bike, a mat), coloured part by part from its state with
+ * the web's own mixes, its number on top. Fits its width, and scrolls sideways when the
+ * spots would get too small to tap.
+ */
+@Composable
+fun SpotMapCanvas(
+    spots: List<SpotMapSpot>,
+    stage: SpotMapStageShape?,
+    contentDescription: String,
+    spotDescription: (SpotMapSpot) -> String,
+    onTap: (SpotMapSpot) -> Unit,
+    modifier: Modifier = Modifier,
+    minimumSpot: Dp = 26.dp,
+    /** The room around the spots: the street outside, walls, the way in. */
+    markings: List<SpotMapMarking> = emptyList(),
+    /**
+     * Who is on which spot, by bare spot id: their face is drawn on the spot in place of its
+     * number, as the web map's `SpotOccupants`. The map's semantics still name every spot.
+     */
+    occupants: Map<String, SpotOccupant> = emptyMap(),
+    /**
+     * Fit the whole room into this height as well as the width (drawn centred, never scrolled),
+     * for a card of a fixed size. Null fits the width and scrolls sideways past [minimumSpot].
+     */
+    fitHeight: Dp? = null,
+) {
+    val drawnMarkings = markings.filter { it.isDrawn }
+    val brand = LocalBrandTheme.current
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val available = with(density) { maxWidth.toPx() }
+            val geometry = layout(spots, stage, drawnMarkings, available, with(density) { minimumSpot.toPx() }, fitHeight?.let { with(density) { it.toPx() } })
+            val drawn = if (occupants.isEmpty()) spots else spots.map { it.withoutNumberUnder(occupants) }
+            androidx.compose.foundation.layout.Box(Modifier.horizontalScroll(rememberScrollState())) {
+                Canvas(
+                    Modifier
+                        .width(with(density) { geometry.width.toDp() })
+                        .height(with(density) { geometry.height.toDp() })
+                        .semantics {
+                            // The street outside and an edge stage are drawn, not laid out, so they
+                            // are read with the map.
+                            val names = SpotMapMarking.spokenNames(drawnMarkings, stage?.takeIf { it.isEdge }?.label)
+                            this.contentDescription = if (names.isEmpty()) contentDescription else "$contentDescription, $names"
+                        }
+                        .pointerInput(spots, geometry) {
+                            detectTapGestures { offset -> spotAt(spots, geometry, offset)?.let(onTap) }
+                        },
+                ) {
+                    draw(drawn, stage, drawnMarkings, geometry, brand, measurer)
+                }
+                SpotOccupantFaces(spots, occupants, geometry)
+            }
+            // One node per pickable spot, so TalkBack can reach and pick them.
+            spots.filter { it.state == SpotMapSpot.State.Available || it.state == SpotMapSpot.State.Selected }.forEach { spot ->
+                androidx.compose.foundation.layout.Box(
+                    Modifier.semantics {
+                        this.contentDescription = spotDescription(spot)
+                        role = Role.Button
+                        selected = spot.state == SpotMapSpot.State.Selected
+                        onClick { onTap(spot); true }
+                    },
+                )
+            }
+        }
+        // A stage drawn as a mark is keyed with its name, as on the web — not inside a card
+        // of a fixed size, which the map already fills.
+        if (fitHeight == null) stage?.let { SpotMapStageLegend(it) }
+    }
+}
+
+/** The legend entry for a stage drawn as a mark: the mark beside the stage's name. Nothing otherwise. */
+@Composable
+fun SpotMapStageLegend(stage: SpotMapStageShape, modifier: Modifier = Modifier) {
+    val mark = stage.mark ?: return
+    val brand = LocalBrandTheme.current
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        StageIconSwatch(mark, Modifier.size(14.dp))
+        Text(stage.label, style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued)
+    }
+}
+
+internal data class MapGeometry(val minX: Float, val minY: Float, val scale: Float, val width: Float, val height: Float, val inset: Offset = Offset.Zero) {
+    fun point(x: Float, y: Float) = Offset((x - minX) * scale + inset.x, (y - minY) * scale + inset.y)
+}
+
+private fun layout(spots: List<SpotMapSpot>, stage: SpotMapStageShape?, markings: List<SpotMapMarking>, available: Float, minimumSpot: Float, fitHeight: Float? = null): MapGeometry {
+    val padding = 0.6f
+    var minX = Float.POSITIVE_INFINITY
+    var minY = Float.POSITIVE_INFINITY
+    var maxX = Float.NEGATIVE_INFINITY
+    var maxY = Float.NEGATIVE_INFINITY
+    spots.forEach {
+        minX = min(minX, it.x - it.cellWidth * padding)
+        maxX = max(maxX, it.x + it.cellWidth * padding)
+        minY = min(minY, it.y - it.cellDepth * padding)
+        maxY = max(maxY, it.y + it.cellDepth * padding)
+    }
+    stage?.let {
+        minX = min(minX, it.x - it.width / 2)
+        maxX = max(maxX, it.x + it.width / 2)
+        minY = min(minY, it.y - it.depth / 2)
+        maxY = max(maxY, it.y + it.depth / 2)
+    }
+    markings.forEach {
+        minX = min(minX, it.x - it.extentX / 2)
+        maxX = max(maxX, it.x + it.extentX / 2)
+        minY = min(minY, it.y - it.extentY / 2)
+        maxY = max(maxY, it.y + it.extentY / 2)
+    }
+    if (!minX.isFinite()) return MapGeometry(0f, 0f, 1f, available, 0f)
+    val extentX = max(maxX - minX, 1f)
+    val extentY = max(maxY - minY, 1f)
+    if (fitHeight != null && fitHeight > 0f) {
+        // Meet: the whole room in the box, centred both ways.
+        val scale = min(available / extentX, fitHeight / extentY)
+        return MapGeometry(minX, minY, scale, available, fitHeight, Offset((available - extentX * scale) / 2, (fitHeight - extentY * scale) / 2))
+    }
+    val cell = spots.minOfOrNull { min(it.cellWidth, it.cellDepth) } ?: 1f
+    val scale = max(available / extentX, minimumSpot / max(cell, 0.001f))
+    return MapGeometry(minX, minY, scale, max(available, extentX * scale), extentY * scale)
+}
+
+private fun spotAt(spots: List<SpotMapSpot>, geometry: MapGeometry, offset: Offset): SpotMapSpot? =
+    spots.filter { it.state == SpotMapSpot.State.Available || it.state == SpotMapSpot.State.Selected }
+        .map { it to geometry.point(it.x, it.y) }
+        .map { (spot, center) -> spot to hypot(center.x - offset.x, center.y - offset.y) }
+        .filter { (spot, distance) -> distance <= max(min(spot.cellWidth, spot.cellDepth) * geometry.scale * 0.6f, 42f) }
+        .minByOrNull { it.second }?.first
+
+/** `a` mixed with `b` at [amount] of `b`, as CSS `color-mix` with `b` at that share. */
+private fun mix(a: Color, b: Color, amount: Float) = lerp(a, b, amount)
+
+/**
+ * The web's state mixes (`SpotMapView.module.css`): a free spot rests in the map's neutral
+ * ink a quarter strength over the surface, a step deeper for detail — never a tint of the
+ * accent, which on a red brand made the whole room read as picked; the pick is the full
+ * accent, the only strong colour on the map; the party's own seats a deeper accent; a taken
+ * spot the ink fainter still (below the free seats' grey, so the two can't be confused).
+ */
+fun spotMapColors(state: SpotMapSpot.State, brand: BrandTheme): Triple<Color, Color, Color> {
+    val surface = brand.surfacePrimaryBackground
+    val accent = brand.accent
+    val text = brand.surfacePrimaryText
+    // The web's `--_qui-spot-ink`: the text with a quarter of the accent, so taken seats sit
+    // in the room's colour family, not a cold grey.
+    val ink = mix(text, accent, 0.25f)
+    return when (state) {
+        SpotMapSpot.State.Available -> Triple(mix(surface, ink, 0.24f), mix(surface, ink, 0.44f), mix(ink, text, 0.74f))
+        SpotMapSpot.State.Selected -> Triple(accent, mix(accent, Color.Black, 0.28f), brand.accentOn)
+        SpotMapSpot.State.Owned -> Triple(mix(text, accent, 0.58f), mix(text, accent, 0.42f), surface)
+        SpotMapSpot.State.Unavailable -> Triple(mix(surface, ink, 0.09f), mix(surface, ink, 0.15f), ink.copy(alpha = 0.36f))
+        SpotMapSpot.State.Withheld -> Triple(mix(surface, ink, 0.05f), mix(surface, ink, 0.09f), ink.copy(alpha = 0.32f))
+    }
+}
+
+internal fun DrawScope.draw(
+    spots: List<SpotMapSpot>,
+    stage: SpotMapStageShape?,
+    markings: List<SpotMapMarking>,
+    geometry: MapGeometry,
+    brand: BrandTheme,
+    measurer: TextMeasurer,
+) {
+    markings.forEach { drawSpotMapMarking(it, geometry.point(it.x, it.y), geometry.scale, brand, measurer) }
+    stage?.takeIf { it.isEdge }?.let {
+        drawStageEdge(geometry.point(it.x, it.y), it.width * geometry.scale, it.depth * geometry.scale, it.rotation, brand)
+    }
+    stage?.takeUnless { it.isEdge }?.let {
+        val center = geometry.point(it.x, it.y)
+        val w = it.width * geometry.scale
+        val h = max(it.depth * geometry.scale, 16.dp.toPx())
+        drawRoundRect(
+            color = brand.surfacePrimaryText.copy(alpha = 0.1f),
+            topLeft = Offset(center.x - w / 2, center.y - h / 2),
+            size = androidx.compose.ui.geometry.Size(w, h),
+            cornerRadius = CornerRadius(6.dp.toPx()),
+        )
+        val mark = it.mark
+        if (mark != null) {
+            drawStageMark(mark, it.label, it.labelDisplay, Rect(center.x - w / 2, center.y - h / 2, center.x + w / 2, center.y + h / 2), geometry.scale, brand, measurer)
+        } else {
+            val label = measurer.measure(it.label.uppercase(), TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = brand.surfacePrimaryTextSubdued))
+            // Along the stage's longer side: an instructor's strip down the side of a studio
+            // is deeper than it is wide, and a label laid across it ran past both edges.
+            rotate(degrees = if (h > w * 1.5f) -90f else 0f, pivot = center) {
+                drawText(label, topLeft = Offset(center.x - label.size.width / 2f, center.y - label.size.height / 2f))
+            }
+        }
+    }
+    spots.forEach { spot -> drawMapSpot(spot, geometry.point(spot.x, spot.y), geometry.scale, brand, measurer) }
+}
+
+/** Who is on a spot: their photo (and its ThumbHash), or their initials. The web's `SpotOccupant`. */
+data class SpotOccupant(
+    val key: String,
+    val name: String,
+    val imageUrl: String? = null,
+    val thumbHash: String? = null,
+)
+
+/** A spot id as the map and a booking's tickets compare them: the bare id of a `gid://` one. */
+fun bareSpotId(id: String): String = if (id.startsWith("gid://")) id.substringAfterLast('/') else id
+
+/** The spot with nothing drawn where a face goes, when somebody is on it. */
+internal fun SpotMapSpot.withoutNumberUnder(occupants: Map<String, SpotOccupant>): SpotMapSpot =
+    if (occupants.containsKey(bareSpotId(id))) copy(number = "", accessible = false) else this
+
+/**
+ * Where a spot's number sits, in pixels: its drawing's label point (a bike's saddle, a seat's
+ * cushion) turned with its row, about the spot's [center] — the point [drawMapSpot] writes the
+ * number at, and where a face takes its place.
+ */
+fun spotLabelCenter(spot: SpotMapSpot, center: Offset, mapScale: Float): Offset {
+    val drawing = spot.icon?.let { SPOT_ICON_DRAWINGS[it] }?.takeIf { !spot.wheelchair } ?: return center
+    val scale = drawing.scale(spot.cellWidth, spot.cellDepth) * mapScale
+    val radians = Math.toRadians(spot.rotation.toDouble())
+    val x = drawing.labelX * scale
+    val y = drawing.labelY * scale
+    return Offset(
+        center.x + (x * cos(radians) - y * sin(radians)).toFloat(),
+        center.y + (x * sin(radians) + y * cos(radians)).toFloat(),
+    )
+}
+
+/** How wide a face is drawn on a spot, in pixels: most of the room its number has. */
+internal fun spotFaceDiameter(spot: SpotMapSpot, mapScale: Float): Float {
+    val drawing = spot.icon?.let { SPOT_ICON_DRAWINGS[it] }?.takeIf { !spot.wheelchair }
+    val room = min(spot.cellWidth, spot.cellDepth) * SPOT_ICON_FILL * mapScale
+    val across = drawing?.let { min(it.width, it.depth) * it.scale(spot.cellWidth, spot.cellDepth) * mapScale } ?: room
+    return max(across, room * 0.7f) * 0.82f
+}
+
+/** The occupants' faces over a drawn map, each on its spot's number point. Decorative: the map's semantics name the spots. */
+@Composable
+internal fun SpotOccupantFaces(spots: List<SpotMapSpot>, occupants: Map<String, SpotOccupant>, geometry: MapGeometry) {
+    if (occupants.isEmpty()) return
+    val density = LocalDensity.current
+    val brand = LocalBrandTheme.current
+    spots.forEach { spot ->
+        val occupant = occupants[bareSpotId(spot.id)] ?: return@forEach
+        val at = spotLabelCenter(spot, geometry.point(spot.x, spot.y), geometry.scale)
+        val diameterPx = with(density) { spotFaceDiameter(spot, geometry.scale).coerceIn(14.dp.toPx(), 34.dp.toPx()) }
+        val diameter = with(density) { diameterPx.toDp() }
+        Avatar(
+            imageUrl = occupant.imageUrl,
+            initials = initials(occupant.name),
+            thumbHash = occupant.thumbHash,
+            colorSeed = occupant.name,
+            diameter = diameter,
+            modifier = Modifier
+                .offset { androidx.compose.ui.unit.IntOffset((at.x - diameterPx / 2).toInt(), (at.y - diameterPx / 2).toInt()) }
+                .border(1.5.dp, brand.accentOn, CircleShape)
+                .clearAndSetSemantics {},
+        )
+    }
+}
+
+/**
+ * One spot as every native map draws it — the staff sheet's [SpotMapCanvas] and the buyer
+ * apps' seat picker alike — so a seat looks the same wherever a person picks it, and the
+ * same as on the web: its block's drawing turned with its row (a disc when the block has
+ * none), coloured from its state, its number upright on top when there is room to read it.
+ */
+fun DrawScope.drawMapSpot(spot: SpotMapSpot, center: Offset, mapScale: Float, brand: BrandTheme, measurer: TextMeasurer) {
+    val (body, detail, ink) = spotMapColors(spot.state, brand)
+    // A seat already yours, while picking more, is striped as the web picker stripes it:
+    // never mistaken for the seat being picked.
+    val stripe = if (spot.state == SpotMapSpot.State.Owned) mix(brand.surfacePrimaryBackground, body, 0.8f) else null
+    val stripePitch = spot.cellWidth * OWNED_STRIPE_SHARE * mapScale
+    val drawing = spot.icon?.let { SPOT_ICON_DRAWINGS[it] }
+    var labelOffset = Offset.Zero
+    var room = 0f
+    translate(center.x, center.y) {
+        rotate(spot.rotation, pivot = Offset.Zero) {
+            if (drawing != null && !spot.wheelchair) {
+                val scale = drawing.scale(spot.cellWidth, spot.cellDepth) * mapScale
+                scale(scale, scale, pivot = Offset.Zero) {
+                    drawing.parts.forEach { part ->
+                        val path = part.path()
+                        drawPath(path, if (part.tone == SpotIconTone.Body) body else detail)
+                        if (stripe != null && part.tone == SpotIconTone.Body) drawStripes(path, stripePitch / scale, stripe)
+                    }
+                }
+                labelOffset = Offset(drawing.labelX * scale, drawing.labelY * scale)
+                // A narrow drawing like a bike still has its whole cell for the number.
+                room = max(drawing.width * scale, min(spot.cellWidth, spot.cellDepth) * SPOT_ICON_FILL * mapScale)
+            } else {
+                val radius = min(spot.cellWidth, spot.cellDepth) * SPOT_ICON_FILL / 2 * mapScale
+                drawCircle(body, radius, Offset.Zero)
+                if (stripe != null) {
+                    drawStripes(Path().apply { addOval(Rect(Offset.Zero, radius)) }, stripePitch, stripe)
+                }
+                room = radius * 2
+            }
+        }
+        // Upright whichever way its row turns.
+        val radians = Math.toRadians(spot.rotation.toDouble())
+        val upright = Offset(
+            (labelOffset.x * kotlin.math.cos(radians) - labelOffset.y * kotlin.math.sin(radians)).toFloat(),
+            (labelOffset.x * kotlin.math.sin(radians) + labelOffset.y * kotlin.math.cos(radians)).toFloat(),
+        )
+        if ((spot.wheelchair || spot.accessible) && spot.state != SpotMapSpot.State.Unavailable && spot.state != SpotMapSpot.State.Withheld) {
+            // The access mark in place of the number, in the number's own ink so it reads on
+            // every state's fill: a filled dot inside a ring, as the web map's marker is drawn.
+            val r = max(4.dp.toPx(), room * 0.22f)
+            drawCircle(ink, r, upright, style = androidx.compose.ui.graphics.drawscope.Stroke(width = r * 0.35f))
+            drawCircle(ink, r * 0.35f, upright)
+            return@translate
+        }
+        // A number squeezed under 8sp reads as noise; the map's own semantics still name every spot.
+        if (!spot.wheelchair && spot.number.isNotEmpty() && room * 0.42f >= 8.sp.toPx()) {
+            val size = (room * 0.42f).coerceAtMost(13.sp.toPx()).toSp()
+            val text = measurer.measure(spot.number, TextStyle(fontSize = size, fontWeight = FontWeight.SemiBold, color = ink))
+            drawText(text, topLeft = Offset(upright.x - text.size.width / 2f, upright.y - text.size.height / 2f))
+        }
+    }
+}
+
+/** One light and one dark stripe of an owned seat, as a share of its pitch — the web's `OWNED_STRIPE_SHARE`. */
+private const val OWNED_STRIPE_SHARE = 0.25f
+
+/** Light bands half a [pitch] wide across [path], at 45°. */
+private fun DrawScope.drawStripes(path: Path, pitch: Float, tone: Color) {
+    if (pitch <= 0f) return
+    val bounds = path.getBounds()
+    val reach = hypot(bounds.width, bounds.height) / 2 + pitch
+    clipPath(path) {
+        rotate(45f, pivot = bounds.center) {
+            var x = bounds.center.x - reach
+            while (x < bounds.center.x + reach) {
+                drawRect(tone, topLeft = Offset(x, bounds.center.y - reach), size = androidx.compose.ui.geometry.Size(pitch / 2, reach * 2))
+                x += pitch
+            }
+        }
+    }
+}

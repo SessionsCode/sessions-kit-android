@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Products tab and product sheet copy. -->
+<resources>
+    <string name="products_intro_offer">Intro offer</string>
+    <!-- An intro offer the viewer can no longer buy, having bought here before: its tag on the price board and its sheet's button. -->
+    <string name="products_first_time_only">For first-time visitors</string>
+    <!-- Under that greyed button on the product sheet: why the intro offer isn't theirs to buy. -->
+    <string name="products_first_time_only_reason">This intro offer is for first-time visitors, and you’ve bought here before.</string>
+    <!-- Why such an offer isn't theirs to buy: the price board's tooltip (and what TalkBack reads with its row), and the line under the product sheet's greyed button. %1$s is the business. -->
+    <string name="products_first_time_only_explainer">Intro offers are for your first purchase at %1$s. You’ve bought here before, so this one isn’t available.</string>
+    <string name="products_sale">Sale</string>
+    <!-- The product sheet's description heading, and what it says in place of the price when none are left. -->
+    <string name="products_about">About</string>
+    <string name="products_sold_out">Sold out</string>
+    <string name="products_interval_week">Weekly</string>
+    <string name="products_interval_month">Monthly</string>
+    <string name="products_interval_year">Yearly</string>
+    <string name="products_sessions_and_interval">%1$s · %2$s</string>
+    <string name="products_empty_title">No products available</string>
+    <string name="products_empty_message">Passes, memberships and items appear here once this business publishes them</string>
+    <string name="products_gifted_membership_note">This membership covers one billing period for the recipient, starting the day they claim it. It doesn’t renew, and your card isn’t charged again.</string>
+    <string name="products_purchase_success">Purchase successful</string>
+    <string name="products_payments_unavailable">Payments are unavailable right now</string>
+    <string name="products_checkout_incomplete">Couldn’t complete checkout</string>
+
+    <!-- Gifting a product (web: PurchasePassSheet.tsx) -->
+    <string name="product_gift_for_me">For me</string>
+    <string name="product_gift_as_gift">As a gift</string>
+    <string name="product_gift_heading">Recipient</string>
+    <string name="product_gift_recipient_name">Recipient name</string>
+    <string name="product_gift_recipient_email">Recipient email</string>
+    <string name="product_gift_message">Personal message (optional)</string>
+    <string name="product_gift_sent">We’ll email it to %1$s.</string>
+    <string name="products_challenge_signed_up">You’re signed up for %1$s</string>
+    <string name="products_challenge_see">See the challenge</string>
+
+    <!-- The optional leaderboard name on a pass whose challenge shows chosen names. -->
+    <string name="product_leaderboard_alias_label">Leaderboard name (optional)</string>
+    <string name="product_leaderboard_alias_help_named">How you\'re listed on the %1$s leaderboard. Leave it blank to appear as Anonymous for now. Once set, it can\'t be changed.</string>
+    <string name="product_leaderboard_alias_help">How you\'re listed on the included challenges\' leaderboards. Leave it blank to appear as Anonymous for now. Once set, it can\'t be changed.</string>
+</resources>

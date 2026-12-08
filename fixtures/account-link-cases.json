@@ -1,0 +1,134 @@
+{
+  "host": "go.sessions.website",
+  "cases": [
+    {
+      "name": "the account home",
+      "url": "https://go.sessions.website/account",
+      "expect": "home"
+    },
+    {
+      "name": "the account home with a trailing slash",
+      "url": "https://go.sessions.website/account/",
+      "expect": "home"
+    },
+    {
+      "name": "the account home from an email",
+      "url": "https://go.sessions.website/account?utm_source=email",
+      "expect": "home"
+    },
+    {
+      "name": "what's booked",
+      "url": "https://go.sessions.website/account/schedule",
+      "expect": "schedule"
+    },
+    {
+      "name": "purchases",
+      "url": "https://go.sessions.website/account/purchases",
+      "expect": "purchases"
+    },
+    {
+      "name": "account settings",
+      "url": "https://go.sessions.website/account/settings",
+      "expect": "settings"
+    },
+    {
+      "name": "reviews",
+      "url": "https://go.sessions.website/account/reviews",
+      "expect": "reviews"
+    },
+    {
+      "name": "alerts",
+      "url": "https://go.sessions.website/account/alerts",
+      "expect": "alerts"
+    },
+    {
+      "name": "one booking, which has no screen",
+      "url": "https://go.sessions.website/account/schedule/123",
+      "expect": null
+    },
+    {
+      "name": "one purchase's receipt",
+      "url": "https://go.sessions.website/account/purchases/456",
+      "expect": null
+    },
+    {
+      "name": "a league",
+      "url": "https://go.sessions.website/account/leagues",
+      "expect": null
+    },
+    {
+      "name": "favorites",
+      "url": "https://go.sessions.website/account/favorites",
+      "expect": null
+    },
+    {
+      "name": "the account home spelled out",
+      "url": "https://go.sessions.website/account/home",
+      "expect": null
+    },
+    {
+      "name": "the account home on the admin host",
+      "url": "https://business.sessions.website/account",
+      "expect": null
+    },
+    {
+      "name": "a business's account",
+      "url": "https://go.sessions.website/@tremble-ottawa/account",
+      "expect": "home",
+      "business": "tremble-ottawa"
+    },
+    {
+      "name": "a business's account with a trailing slash",
+      "url": "https://go.sessions.website/@tremble-ottawa/account/",
+      "expect": "home",
+      "business": "tremble-ottawa"
+    },
+    {
+      "name": "what's booked at a business",
+      "url": "https://go.sessions.website/@tremble-ottawa/account/schedule",
+      "expect": "schedule",
+      "business": "tremble-ottawa"
+    },
+    {
+      "name": "purchases at a business",
+      "url": "https://go.sessions.website/@tremble-ottawa/account/purchases",
+      "expect": "purchases",
+      "business": "tremble-ottawa"
+    },
+    {
+      "name": "one booking at a business, which has no screen",
+      "url": "https://go.sessions.website/@tremble-ottawa/account/schedule/123",
+      "expect": null
+    },
+    {
+      "name": "a business's leagues, which have no screen",
+      "url": "https://go.sessions.website/@tremble-ottawa/account/leagues",
+      "expect": null
+    },
+    {
+      "name": "account settings under a business, which the web doesn't have",
+      "url": "https://go.sessions.website/@tremble-ottawa/account/settings",
+      "expect": null
+    },
+    {
+      "name": "an account page with no handle",
+      "url": "https://go.sessions.website/@/account",
+      "expect": null
+    },
+    {
+      "name": "a business page that isn't the account",
+      "url": "https://go.sessions.website/@tremble-ottawa/schedule",
+      "expect": null
+    },
+    {
+      "name": "an account page deeper under a business",
+      "url": "https://go.sessions.website/@tremble-ottawa/x/account",
+      "expect": null
+    },
+    {
+      "name": "a business's schedule deeper under a business",
+      "url": "https://go.sessions.website/@tremble-ottawa/x/account/schedule",
+      "expect": null
+    }
+  ]
+}

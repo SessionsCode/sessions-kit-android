@@ -1,0 +1,159 @@
+package website.sessions.buyer.ui.session
+
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import website.sessions.buyer.R
+import website.sessions.buyer.app.Deps
+import website.sessions.buyer.data.BookedPartyMap
+import website.sessions.buyer.data.CurrentUser
+import website.sessions.buyer.data.ManagedBooking
+import website.sessions.buyer.data.MyBooking
+import website.sessions.buyer.data.SpotIds
+import website.sessions.buyer.data.absoluteAssetUrl
+import website.sessions.buyer.ui.booking.BookingManagement
+import website.sessions.core.design.BOOKED_MAP_CARD_HEIGHT
+import website.sessions.core.design.BookedMapCard
+import website.sessions.core.design.LocalBrandTheme
+import website.sessions.core.design.PartyPlaces
+import website.sessions.core.design.SkeletonView
+import website.sessions.core.design.SpotOccupant
+import website.sessions.core.design.rememberPartyPlacesWords
+import website.sessions.core.model.Id
+import website.sessions.core.util.rethrowIfCancellation
+
+/**
+ * Who sits where in a booked party, from the booking as the buyer manages it: each named
+ * ticket's face on its spot, the booker on theirs when the place has no tickets, and the
+ * party's place labels. The web's `bookedParty` for its `BookedHero`.
+ */
+internal data class BookedParty(
+    val highlight: Set<String>,
+    val occupants: Map<String, SpotOccupant>,
+    val people: List<SpotOccupant>,
+    val labels: List<String>,
+    val seat: Boolean,
+) {
+    companion object {
+        fun of(
+            booking: MyBooking,
+            managed: ManagedBooking?,
+            viewer: CurrentUser?,
+            map: BookedPartyMap,
+            origin: String,
+            you: String = "",
+            saysSeats: Boolean = managed?.spotIsSeat == true,
+        ): BookedParty {
+            val absolute = { url: String? -> url?.let { absoluteAssetUrl(origin, it) } }
+            // The viewer's own place shows them as they signed in (their account's name and
+            // photo), as the web's `bookedParty` does: never the business's record of them,
+            // which can carry another name (a participant the staff added under any name).
+            // The record only fills in what the account lacks, and an account with no name at
+            // all reads "You", never a "?". A place shared with the viewer keeps its record.
+            val ownPlace = managed?.isSharedWithViewer != true
+            val viewerName = viewer?.name?.takeIf { it.isNotBlank() && ownPlace }
+            val viewerFace = { fallbackName: String?, fallbackUrl: String?, fallbackThumbhash: String? ->
+                val url = if (ownPlace) absolute(viewer?.avatarUrl) else null
+                SpotOccupant(
+                    "viewer",
+                    viewerName ?: fallbackName?.takeIf { it.isNotBlank() } ?: you,
+                    url ?: absolute(fallbackUrl),
+                    if (url == null) fallbackThumbhash else null,
+                )
+            }
+            val tickets = managed?.tickets.orEmpty()
+            val occupants = mutableMapOf<String, SpotOccupant>()
+            val people = mutableListOf<SpotOccupant>()
+            if (tickets.isNotEmpty()) {
+                tickets.forEachIndexed { index, ticket ->
+                    // The booker's own ticket, or the first when it names nobody, is the viewer's.
+                    val isViewer = if (ticket.participantId == null) index == 0 else ticket.participantId == managed?.bookerParticipantId
+                    val face = if (isViewer) {
+                        viewerFace(ticket.participantName, ticket.avatarUrl, ticket.avatarThumbhash)
+                    } else {
+                        SpotOccupant(ticket.id.raw, ticket.participantName ?: return@forEachIndexed, absolute(ticket.avatarUrl), ticket.avatarThumbhash)
+                    }
+                    if (people.none { it.key == face.key }) people += face
+                    ticket.spotId?.let { occupants[SpotIds.bare(it.raw)] = face }
+                }
+            } else {
+                val face = viewerFace(managed?.bookerName, managed?.bookerAvatarUrl, managed?.bookerAvatarThumbhash)
+                people += face
+                managed?.spotId?.let { occupants[SpotIds.bare(it.raw)] = face }
+            }
+            // The viewer first, then their guests.
+            val ordered = people.sortedBy { if (it.key == "viewer") 0 else 1 }.ifEmpty { listOf(viewerFace(null, null, null)) }
+            val held = (tickets.mapNotNull { it.spotId } + listOfNotNull(managed?.spotId)).map { SpotIds.bare(it.raw) }.toSet()
+            val highlight = held.ifEmpty { map.viewerSpotIds }
+            // Alone and not yet read back: the viewer is on their one spot.
+            if (occupants.isEmpty() && highlight.size == 1 && booking.admissions <= 1) occupants[highlight.first()] = ordered.first()
+            val labels = tickets.mapNotNull { it.spotLabel }.ifEmpty { listOfNotNull(managed?.spotLabel ?: booking.spotLabel) }
+            return BookedParty(highlight, occupants, ordered, labels, saysSeats)
+        }
+    }
+}
+
+/**
+ * The booked view's lead card when the party holds spots on the session's map: the room with
+ * only their spots lit and their faces on them, and the "Spots 3 and 4" capsule — android-core's
+ * [BookedMapCard], as the web's booked sheet leads with its `BookedHero`. Its height is held
+ * while the map loads, and it leaves when the session turns out to have none.
+ */
+@Composable
+internal fun BookedPartyMapArea(
+    sessionId: Id,
+    booking: MyBooking,
+    management: BookingManagement?,
+    viewer: CurrentUser?,
+    // The activity's word for its places: a show's are seats, a class's spots, as iPhone and the
+    // page's own "Spot 2" say them — not whether a ticket happens to carry a row.
+    saysSeats: Boolean,
+) {
+    val managed = management?.vm?.booking?.collectAsState()?.value
+    val onMap = booking.spotLabel != null || managed?.onSpotMap == true
+    if (!onMap) return
+    val container = Deps.current
+    var map by remember(sessionId) { mutableStateOf<BookedPartyMap?>(null) }
+    var settled by remember(sessionId) { mutableStateOf(false) }
+    LaunchedEffect(sessionId, booking.id) {
+        map = try {
+            container.sessionBooking.bookedPartyMap(sessionId)
+        } catch (e: Exception) {
+            e.rethrowIfCancellation()
+            null
+        }
+        settled = true
+    }
+    val words = rememberPartyPlacesWords()
+    val you = stringResource(R.string.session_booking_party_you)
+    Box(Modifier.fillMaxWidth().animateContentSize()) {
+        val loaded = map
+        when {
+            loaded != null -> {
+                val party = BookedParty.of(booking, managed, viewer, loaded, container.origin, you, saysSeats)
+                val places = PartyPlaces.label(party.labels, party.seat, words)
+                BookedMapCard(
+                    spots = loaded.spots,
+                    stage = loaded.stage,
+                    markings = loaded.markings,
+                    highlight = party.highlight,
+                    occupants = party.occupants,
+                    people = party.people,
+                    places = places,
+                    contentDescription = listOfNotNull(places, party.occupants.values.joinToString(", ") { it.name }.ifEmpty { null }).joinToString(", "),
+                )
+            }
+            !settled -> SkeletonView(Modifier.fillMaxWidth().height(BOOKED_MAP_CARD_HEIGHT), shape = LocalBrandTheme.current.radii.mdShape)
+        }
+    }
+}

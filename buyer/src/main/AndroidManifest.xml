@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!--
+          A booking's tickets PDF and an order's receipt PDF, downloaded with the session and handed
+          to a viewer or the share sheet as a file (cache/tickets/, cache/receipts/). Merged into
+          every buyer app, under its own id.
+        -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.ticketfiles"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/ticket_file_paths" />
+        </provider>
+
+        <!-- The next-booking widget, merged into every buyer app (Go, Blueprint). -->
+        <receiver
+            android:name="website.sessions.buyer.ui.widget.NextBookingWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_next_booking_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/next_booking_widget_info" />
+        </receiver>
+    </application>
+
+</manifest>

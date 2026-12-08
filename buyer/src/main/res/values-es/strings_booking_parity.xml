@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Booking parity: adding seats to a booking, availability alerts (sign-ups and the Alerts list) and booking reviews. Copy from the web's translations. -->
+<resources>
+    <string name="booking_parity_adding">Se agregará</string>
+    <string name="booking_parity_no_seats_left">No quedan asientos para añadir</string>
+    <string name="booking_parity_pick_heading">Elegir asientos</string>
+    <string name="booking_parity_pick_subheading">Toca los asientos de tus nuevas entradas.</string>
+    <string name="booking_parity_pick_done">Listo</string>
+    <string name="booking_parity_pick_seats">Elegir asientos</string>
+    <string name="booking_parity_change_seats">Cambiar asientos</string>
+    <string name="booking_parity_seat_ticket_type">Tipo de entrada para el asiento %1$s</string>
+    <string name="booking_parity_type_option">%1$s · %2$s</string>
+    <string name="booking_parity_review_write">Escribir una reseña</string>
+    <string name="booking_parity_review_update">Editar reseña</string>
+    <string name="booking_parity_review_prompt_title">Calificar %1$s</string>
+    <string name="booking_parity_review_prompt_body">Cuéntale a %1$s qué tal te fue.</string>
+    <string name="signups_alert_heading">Avísame cuando abran las inscripciones</string>
+    <string name="signups_alert_trigger_with_date">Avísame · %1$s</string>
+    <string name="signups_alert_opens">Las inscripciones abren el %1$s</string>
+    <!-- A league or division badge while its sign-ups open later, e.g. "Opens October 29". -->
+    <string name="leagues_state_opens">Abre el %1$s</string>
+    <string name="signups_alert_trigger_set">Te avisaremos %1$s</string>
+    <string name="signups_alert_summary">Te avisaremos %1$s cuando abran las inscripciones para %2$s.</string>
+    <string name="my_alerts_heading">Avisos</string>
+    <string name="my_alerts_description">Tus avisos de inscripciones y nuevas sesiones.</string>
+    <string name="my_alerts_empty_heading">Sin avisos</string>
+    <string name="my_alerts_empty_body">En una actividad con inscripciones cerradas, o una sesión que no puedes reservar, elige Avísame para crear uno</string>
+    <string name="my_alerts_view_activity">Ver actividad</string>
+    <string name="my_alerts_update">Editar</string>
+    <string name="my_alerts_pause">Pausar</string>
+    <string name="my_alerts_resume">Reanudar</string>
+    <string name="my_alerts_delete">Eliminar</string>
+    <string name="my_alerts_delete_heading">Eliminar aviso</string>
+    <string name="my_alerts_delete_body">Dejarás de recibir avisos cuando esto abra. Puedes crear un aviso nuevo desde la actividad cuando quieras.</string>
+    <string name="my_alerts_delete_confirm">Eliminar aviso</string>
+    <string name="my_alerts_deleted_toast">Aviso eliminado</string>
+    <string name="my_alerts_paused_toast">Aviso en pausa</string>
+    <string name="my_alerts_resumed_toast">Aviso reanudado</string>
+    <string name="my_alerts_status_paused">En pausa</string>
+    <string name="my_alerts_status_sent">Enviado</string>
+    <string name="my_alerts_removed_activity">La actividad ya no está disponible</string>
+    <string name="my_alerts_channel_email">Correo</string>
+    <string name="my_alerts_channel_push">App</string>
+    <string name="my_alerts_channel_text">Mensaje de texto</string>
+    <string name="my_alerts_staff_wide_title">%1$s con %2$s</string>
+    <string name="my_alerts_describe_sign_ups">Cuando abran las inscripciones</string>
+    <string name="my_alerts_describe_sessions">Nuevas sesiones</string>
+    <string name="my_alerts_describe_sessions_on">Nuevas sesiones %1$s</string>
+    <string name="my_alerts_describe_with_staff">con %1$s</string>
+    <string name="my_alerts_describe_time_between">%1$s – %2$s</string>
+    <string name="my_alerts_describe_time_after">Después de %1$s</string>
+    <string name="my_alerts_describe_time_before">Antes de %1$s</string>
+    <string name="signups_alert_sign_in_heading">Inicia sesión para crear un aviso</string>
+    <string name="signups_alert_sign_in_reason">Inicia sesión para que sepamos adónde enviar tu aviso.</string>
+    <string name="my_alerts_options">Opciones del aviso</string>
+    <string name="alerts_parity_load_error">No se pudo cargar tu aviso. Inténtalo de nuevo en un momento.</string>
+    <plurals name="booking_parity_seats_line">
+        <item quantity="one">Asiento %1$s</item>
+        <item quantity="many">Asientos %1$s</item>
+        <item quantity="other">Asientos %1$s</item>
+    </plurals>
+</resources>

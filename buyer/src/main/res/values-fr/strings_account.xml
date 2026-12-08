@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="account_title">Compte</string>
+    <!-- Signed-out Account, word for word the web's: heading, body, three perks, Sign in and See the schedule. -->
+    <string name="account_signed_out_title">Connectez-vous pour voir votre compte</string>
+    <string name="account_part_signed_out_upcoming">Connectez-vous pour voir vos réservations</string>
+    <string name="account_part_signed_out_passes">Connectez-vous pour voir vos forfaits</string>
+    <string name="account_signed_out_message">Réservez en un geste et retrouvez tout ce que vous faites ici au même endroit.</string>
+    <string name="account_signed_out_perk_calendar">Vos réservations à venir, dans un calendrier</string>
+    <string name="account_signed_out_perk_passes">Vos forfaits et abonnements, avec ce qu’il reste</string>
+    <string name="account_signed_out_perk_progress">Votre progression et vos défis</string>
+    <string name="account_sign_in">Se connecter</string>
+
+    <string name="account_section_products">Vos produits</string>
+    <string name="account_section_challenges">Défis</string>
+
+    <string name="account_empty_products_title">Aucun produit</string>
+    <string name="account_empty_products_message">Les forfaits et abonnements que vous achetez s’affichent ici</string>
+
+    <string name="account_challenge_progress">%1$d sur %2$d</string>
+    <string name="account_challenge_percent">%1$d %%</string>
+
+    <string name="account_link_redeem">Utiliser une carte-cadeau</string>
+
+    <plurals name="account_sessions_left">
+        <item quantity="one">%d séance restante</item>
+        <item quantity="many">%d séances restantes</item>
+        <item quantity="other">%d séances restantes</item>
+    </plurals>
+    <string name="account_unlimited">Illimité</string>
+    <plurals name="account_sessions_used">
+        <item quantity="one">%d séance utilisée</item>
+        <item quantity="many">%d séances utilisées</item>
+        <item quantity="other">%d séances utilisées</item>
+    </plurals>
+    <string name="account_balance">Solde de %1$s</string>
+    <string name="account_ends">Se termine le %1$s</string>
+    <string name="account_renews">Renouvellement le %1$s</string>
+    <string name="account_on_hold">En pause</string>
+    <string name="account_on_hold_until">En pause jusqu’au %1$s</string>
+    <string name="account_hold_scheduled">En pause du %1$s au %2$s</string>
+    <string name="account_expires">Expire le %1$s</string>
+
+    <string name="account_status_active">Actif</string>
+    <string name="account_status_past_due">Paiement en retard</string>
+    <string name="account_status_canceled">Annulé</string>
+    <string name="account_status_expired">Expiré</string>
+    <string name="account_status_pending">En attente</string>
+    <string name="account_status_paused">En pause</string>
+    <string name="account_status_awaiting_claim">Cadeau · non récupéré</string>
+    <string name="account_purchased_on">Acheté le %1$s</string>
+
+    <string name="account_cancel_membership">Annuler l’abonnement</string>
+    <string name="account_cancel_title">Annuler %1$s</string>
+    <string name="account_cancel_message">Votre abonnement ne se renouvellera plus et prendra fin au terme de la période en cours. Vous pouvez le réactiver d’ici là</string>
+    <string name="account_cancel_success">Annulation de %1$s confirmée</string>
+    <string name="account_cancel_failure">Impossible d’annuler %1$s</string>
+    <string name="account_resume_membership">Réactiver l’abonnement</string>
+    <string name="account_resume_success">%1$s reprend</string>
+    <string name="account_resume_failure_generic">Impossible de réactiver l’abonnement</string>
+    <string name="account_update_card">Modifier la carte</string>
+    <string name="account_update_card_success">Carte mise à jour pour %1$s</string>
+    <string name="account_update_card_failure">Impossible de modifier la carte</string>
+
+    <string name="account_redeem_title">Utiliser une carte-cadeau</string>
+    <string name="account_redeem_message">Entrez le code de votre carte-cadeau. Son solde s’ajoute à votre compte ici et est déduit de votre prochain achat ou de votre prochaine réservation.</string>
+    <string name="account_redeem_code_label">Code de carte-cadeau</string>
+    <string name="account_redeem_submit">Utiliser</string>
+    <string name="account_redeem_success">Carte-cadeau utilisée</string>
+    <string name="account_redeem_failed">Impossible d’utiliser cette carte-cadeau</string>
+
+    <string name="account_about_title">À propos</string>
+    <string name="account_about_locations">Lieux</string>
+    <string name="account_about_subscribe_calendar">S’abonner au calendrier</string>
+    <string name="account_about_open_website">Ouvrir le site Web</string>
+    <!-- Sessions Go: Settings → Purchases, every business's. -->
+    <string name="purchases_title">Achats</string>
+</resources>

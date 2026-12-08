@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Appointment booking: the section, the booking screen and its checkout. -->
+<resources>
+    <string name="appointments_title">Réserver un moment</string>
+    <string name="appointments_book_title">Réserver</string>
+    <string name="appointments_all_practitioners">Tous les praticiens</string>
+    <string name="appointments_from_price">À partir de %1$s</string>
+    <string name="appointments_duration_free">%1$d min · Gratuit</string>
+    <string name="appointments_per_increment">%1$s par %2$d min</string>
+    <string name="appointments_minutes">%1$d min</string>
+    <string name="appointments_with">Avec %1$s</string>
+    <string name="appointments_service">Service</string>
+    <string name="appointments_add_ons">Suppléments</string>
+    <string name="appointments_add_on_price">+%1$s</string>
+    <string name="appointments_choose_time">Choisir un moment</string>
+    <string name="appointments_no_times">Aucun moment disponible</string>
+    <string name="appointments_next_available">Prochaine disponibilité : %1$s</string>
+    <string name="appointments_slots_error">Impossible de charger les moments. Réessayez.</string>
+    <string name="appointments_credits_left">%1$s · %2$d restant(s)</string>
+    <string name="appointments_credits_uses">%1$s · utilise %2$d sur %3$d restant(s)</string>
+    <string name="appointments_tip">Pourboire</string>
+    <string name="appointments_no_tip">Aucun</string>
+    <string name="appointments_tip_percent">%1$d %%</string>
+    <string name="appointments_tax">Taxes</string>
+    <string name="appointments_total">Total</string>
+    <string name="appointments_book">Réserver</string>
+    <string name="appointments_request">Demander la réservation</string>
+    <string name="appointments_booked_title">C’est réservé</string>
+    <string name="appointments_requested_title">Réservation demandée</string>
+    <string name="appointments_requested_help">L’entreprise confirmera votre moment. Nous vous écrirons une fois confirmé.</string>
+    <string name="appointments_booking_unfinished">Votre paiement a été accepté, mais la réservation n’a pas abouti. Réessayez pour la terminer.</string>
+    <plurals name="appointments_spots_left">
+        <item quantity="one">%1$d restante</item>
+        <item quantity="many">%1$d restantes</item>
+        <item quantity="other">%1$d restantes</item>
+    </plurals>
+    <!-- The appointment sheet in the session sheet's design. -->
+    <string name="appointments_your_booking">Votre réservation</string>
+    <string name="appointments_status_booked">Réservé</string>
+    <string name="appointments_status_requested">Demandé</string>
+    <string name="appointments_next_request_reply">Vous recevrez une réponse par courriel</string>
+    <string name="appointments_summary_with">avec %1$s</string>
+    <string name="appointments_included">Inclus</string>
+    <string name="appointments_open_in_maps">Ouvrir dans Maps</string>
+    <string name="appointments_copy_address">Copier l’adresse</string>
+    <string name="appointments_address_copied">Adresse copiée</string>
+    <plurals name="appointments_credit_count">
+        <item quantity="one">%1$d crédit</item>
+        <item quantity="other">%1$d crédits</item>
+    </plurals>
+</resources>

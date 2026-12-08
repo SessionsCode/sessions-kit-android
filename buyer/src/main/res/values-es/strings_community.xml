@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Community parity: dispute with a corrected scoreline, team icon upload,
+     the challenge join sheet and attendance calendar. Copy from the web's
+     disputeSheet, teamAppearance and challengeDetails strings. -->
+<resources>
+    <string name="community_dispute_need_reason">Indica al organizador qué está mal para que pueda revisarlo.</string>
+    <string name="community_dispute_option_score">El marcador es incorrecto</string>
+    <string name="community_dispute_detail_score">Corrige el marcador abajo.</string>
+    <string name="community_dispute_detail_score_blank">Introduce el marcador final.</string>
+    <string name="community_dispute_option_other">Otra cosa</string>
+    <string name="community_dispute_detail_other">Algo que el marcador no expresa.</string>
+    <string name="community_dispute_note_label">Nota (opcional)</string>
+    <string name="community_dispute_note_placeholder">Según el acta firmada por el árbitro, ganamos.</string>
+    <string name="community_dispute_need_score">Introduce al menos un marcador, con un equipo por delante.</string>
+    <string name="community_dispute_need_different_score">Cambia el marcador que impugnas, o elige «Otra cosa».</string>
+    <string name="community_dispute_recorded_value">Registrado: %1$s</string>
+    <string name="community_icon_label">Ícono</string>
+    <string name="community_icon_upload">Subir un ícono</string>
+    <string name="community_icon_replace">Reemplazar ícono</string>
+    <string name="community_icon_remove">Quitar ícono</string>
+    <string name="community_icon_upload_network">No se pudo subir el ícono. Revisa tu conexión e inténtalo de nuevo.</string>
+    <string name="community_icon_upload_failed">No se pudo subir esa imagen. Prueba con un PNG o JPEG cuadrado de menos de 5 MB.</string>
+    <string name="community_challenge_join">Unirme</string>
+    <string name="community_challenge_joined">Te uniste a %1$s</string>
+    <string name="community_challenge_alias_label">Alias en la tabla de posiciones</string>
+    <string name="community_challenge_name_note_first">Aparecerás con tu nombre en la tabla de posiciones pública.</string>
+    <string name="community_challenge_name_note_full">Aparecerás con tu nombre completo en la tabla de posiciones pública.</string>
+    <string name="community_calendar_heading">Tus %1$s</string>
+    <string name="community_calendar_day">%1$s: %2$s</string>
+    <string name="community_calendar_today">%1$s, hoy</string>
+    <string name="community_icon_uploading">Subiendo el ícono</string>
+    <plurals name="community_calendar_caption">
+        <item quantity="one">Asististe %1$d día</item>
+        <item quantity="many">Asististe %1$d días</item>
+        <item quantity="other">Asististe %1$d días</item>
+    </plurals>
+</resources>

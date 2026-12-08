@@ -1,0 +1,89 @@
+package website.sessions.buyer.data
+
+import java.time.Instant
+
+/**
+ * What paid for a booking just made, for the line under "You’re in!": the web's
+ * `summaryPayment` as the booked row says it ("Drop-In Class · 2 remaining", "$42.00").
+ */
+sealed interface BookedPayment {
+    /** A pass or membership, and what is left on it after this booking; null [remaining] is unlimited. */
+    data class Credit(val name: String, val remaining: Int?) : BookedPayment
+
+    /** A card, and what it was charged, in subunits. */
+    data class Card(val amount: Int) : BookedPayment
+
+    companion object {
+        /**
+         * The credit the booking spent ([units] places of it), else the card's [amountDue]; null
+         * when nothing paid (a free booking), which leaves the line out.
+         */
+        fun of(credit: BookingCreditOption?, units: Int, amountDue: Int): BookedPayment? = when {
+            credit != null -> Credit(
+                credit.name,
+                credit.creditsRemaining?.let { maxOf(0, it - credit.credits(units)) },
+            )
+            amountDue > 0 -> Card(amountDue)
+            else -> null
+        }
+    }
+}
+
+/**
+ * What the booking sheet hands the session page the moment a place is booked: what paid, and the
+ * code from the checkout (`purchase.confirmationCode`). The page then reads "You’re in!" with them,
+ * and "Confirmation sent · Today" leads its timeline.
+ */
+data class BookingConfirmation(
+    val payment: BookedPayment?,
+    val confirmationCode: String?,
+    /** The whole party's spots ("5", "6") on a spot-map class, for the landed card's "Spots 5 and 6". */
+    val spots: List<String> = emptyList(),
+)
+
+/**
+ * One step of a confirmed booking's "what happens next", in the order they happen — the web's
+ * `buildWhatHappensNextRows` for a confirmed outcome.
+ */
+sealed interface NextStep {
+    /** "Confirmation sent · Today" ("Tickets and receipt sent" for a ticket order): only right after booking. */
+    data class ConfirmationSent(val tickets: Boolean = false) : NextStep
+
+    /** "Free cancellation closes" at [at], with how to cancel until then. */
+    data class FreeCancellationCloses(val at: Instant) : NextStep
+
+    /** "Check in at [place]" (or just "Check in") at the session's start. */
+    data class CheckIn(val at: Instant, val place: String?) : NextStep
+
+    /**
+     * A ticketed show is entered on a ticket, not checked in to: "Show your tickets at the door of
+     * [place]" ("…at the door" with no place).
+     */
+    data class ShowTickets(val at: Instant, val place: String? = null) : NextStep
+}
+
+object WhatHappensNext {
+    /**
+     * The steps a confirmed booking shows: the confirmation only when [justBooked] (reopened later
+     * it has long been sent), free cancellation only while [freeCancellationUntil] is still ahead,
+     * and checking in at [startAt] while it is still ahead — for a [ticketed] session, showing the tickets at the door.
+     */
+    fun steps(
+        justBooked: Boolean,
+        freeCancellationUntil: Instant?,
+        startAt: Instant?,
+        place: String?,
+        ticketed: Boolean,
+        now: Instant = Instant.now(),
+    ): List<NextStep> = buildList {
+        if (justBooked) add(NextStep.ConfirmationSent(tickets = ticketed))
+        if (freeCancellationUntil != null && freeCancellationUntil.isAfter(now)) {
+            add(NextStep.FreeCancellationCloses(freeCancellationUntil))
+        }
+        // A class already started or over has nothing left to check in to, as on iPhone.
+        if (startAt != null && startAt.isAfter(now)) {
+            val named = place?.takeIf { it.isNotBlank() }
+            add(if (ticketed) NextStep.ShowTickets(startAt, named) else NextStep.CheckIn(startAt, named))
+        }
+    }
+}

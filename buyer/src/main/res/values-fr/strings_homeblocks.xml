@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- French for strings_homeblocks.xml, from the web's French translations. -->
+<resources>
+    <!-- Home tab -->
+    <string name="homeblocks_tab_title">Accueil</string>
+    <string name="homeblocks_error_title">Cette page ne s’est pas chargée</string>
+    <string name="homeblocks_error_body">Vérifiez votre connexion, puis réessayez.</string>
+    <string name="homeblocks_retry">Réessayer</string>
+
+    <!-- Default section titles -->
+    <string name="homeblocks_staff_title">Rencontrez l’équipe</string>
+    <string name="homeblocks_activities_title">Ce que nous offrons</string>
+    <string name="homeblocks_media_title">Galerie</string>
+    <string name="homeblocks_links_title">Liens</string>
+    <string name="homeblocks_products_title">Boutique</string>
+    <string name="homeblocks_reviews_title">Avis</string>
+    <string name="homeblocks_schedule_title">Horaire</string>
+    <string name="homeblocks_up_next">À venir</string>
+    <string name="homeblocks_view_schedule">Voir l’horaire</string>
+    <string name="homeblocks_see_all">Tout voir</string>
+    <string name="homeblocks_faq_title">Foire aux questions</string>
+    <string name="homeblocks_location_title">Nous trouver</string>
+    <string name="homeblocks_location_closed">Fermé</string>
+    <string name="homeblocks_location_open_in_maps">Ouvrir dans Maps</string>
+    <string name="homeblocks_video_player_title">Lecteur vidéo</string>
+    <string name="homeblocks_video_play">Lecture</string>
+    <string name="homeblocks_photo">Photo</string>
+    <string name="homeblocks_close">Fermer</string>
+
+    <!-- Countdown -->
+    <string name="homeblocks_countdown_days">jours</string>
+    <string name="homeblocks_countdown_hours">heures</string>
+    <string name="homeblocks_countdown_minutes">min</string>
+    <string name="homeblocks_countdown_seconds">sec</string>
+
+    <!-- Reviews -->
+    <string name="homeblocks_reviews_write">Rédiger un avis</string>
+    <plurals name="homeblocks_reviews_count">
+        <item quantity="one">%1$d avis</item>
+        <item quantity="many">%1$d avis</item>
+        <item quantity="other">%1$d avis</item>
+    </plurals>
+    <string name="homeblocks_reviews_stars">%1$d étoiles sur 5</string>
+    <string name="homeblocks_reviews_response">Réponse de l’entreprise</string>
+
+    <!-- Lead capture -->
+    <string name="homeblocks_lead_title">Restez à l’affût</string>
+    <string name="homeblocks_lead_button">S’abonner</string>
+    <string name="homeblocks_lead_success">Merci — vous êtes sur la liste !</string>
+    <string name="homeblocks_lead_email_label">Courriel</string>
+    <string name="homeblocks_lead_name_label">Nom</string>
+    <string name="homeblocks_lead_email_required">Entrez votre adresse courriel pour vous abonner.</string>
+    <string name="homeblocks_lead_generic_error">Une erreur est survenue. Veuillez réessayer.</string>
+    <string name="homeblocks_lead_disclosure_descriptor">Oui, j\'aimerais recevoir %1$s de %2$s par courriel.</string>
+    <string name="homeblocks_lead_disclosure_generic">Oui, j\'aimerais recevoir des courriels promotionnels de %1$s.</string>
+    <string name="homeblocks_lead_disclosure_unsubscribe">Vous pouvez vous désabonner à tout moment.</string>
+
+    <!-- Featured league -->
+    <string name="homeblocks_league_title">Ligue en vedette</string>
+    <string name="homeblocks_league_open">Inscriptions ouvertes</string>
+    <string name="homeblocks_league_closed">Inscriptions fermées</string>
+    <string name="homeblocks_league_closes_in">Les inscriptions ferment dans</string>
+    <plurals name="homeblocks_league_spots_left">
+        <item quantity="one">%1$d place restante</item>
+        <item quantity="many">%1$d places restantes</item>
+        <item quantity="other">%1$d places restantes</item>
+    </plurals>
+    <string name="homeblocks_league_standings">Classement</string>
+    <string name="homeblocks_league_wins">V</string>
+    <string name="homeblocks_league_losses">D</string>
+    <string name="homeblocks_league_draws">N</string>
+    <string name="homeblocks_league_played">MJ</string>
+    <string name="homeblocks_league_register">S’inscrire</string>
+    <string name="homeblocks_league_view">Voir la ligue</string>
+
+    <!-- Challenges -->
+    <string name="homeblocks_challenge_board_title">Classement du défi</string>
+    <string name="homeblocks_challenges_title">Défis</string>
+    <string name="homeblocks_challenge_done">Réussi</string>
+    <string name="homeblocks_challenge_join">Participer au défi</string>
+    <string name="homeblocks_challenge_view">Voir le défi</string>
+    <string name="homeblocks_challenge_view_details">Voir les détails du défi</string>
+    <string name="homeblocks_challenge_empty_title">Aucune participation</string>
+    <string name="homeblocks_challenge_empty_caption">Soyez le premier au classement !</string>
+    <string name="homeblocks_challenge_anonymous">Anonyme</string>
+    <string name="homeblocks_challenge_you">Vous</string>
+    <string name="homeblocks_challenge_complete">Défi terminé</string>
+    <string name="homeblocks_challenge_date_range">%1$s — %2$s</string>
+    <plurals name="homeblocks_challenge_participants">
+        <item quantity="one">%1$d participant</item>
+        <item quantity="many">%1$d participants</item>
+        <item quantity="other">%1$d participants</item>
+    </plurals>
+
+    <!-- Products and pricing -->
+    <string name="homeblocks_pricing_title">Comparez les formules</string>
+    <string name="homeblocks_pricing_recommended">Recommandée</string>
+    <string name="homeblocks_pricing_cta">Choisir</string>
+    <string name="homeblocks_pricing_included">Incluse</string>
+    <string name="homeblocks_pricing_not_included">Non incluse</string>
+    <string name="homeblocks_product_sold_out">Épuisé</string>
+    <string name="homeblocks_product_buy">Acheter</string>
+    <string name="homeblocks_period_week">semaine</string>
+    <string name="homeblocks_period_weeks">%1$d semaines</string>
+    <string name="homeblocks_period_month">mois</string>
+    <string name="homeblocks_period_months">%1$d mois</string>
+    <string name="homeblocks_period_year">an</string>
+    <string name="homeblocks_period_years">%1$d ans</string>
+    <string name="homeblocks_billing_cadence">/%1$s</string>
+    <plurals name="homeblocks_sessions_per_cycle">
+        <item quantity="one">%1$d crédit par cycle</item>
+        <item quantity="many">%1$d crédits par cycle</item>
+        <item quantity="other">%1$d crédits par cycle</item>
+    </plurals>
+
+    <!-- Instagram -->
+    <string name="homeblocks_instagram_view_post">Voir la publication sur Instagram</string>
+    <string name="homeblocks_instagram_follow">Suivre @%1$s</string>
+
+    <!-- Personalization beneath the hero -->
+    <string name="homeblocks_membership">Abonnement</string>
+    <string name="homeblocks_membership_active">Actif</string>
+    <string name="homeblocks_membership_explore">Voir les formules</string>
+    <string name="homeblocks_challenges">Défis</string>
+    <string name="homeblocks_challenge_progress">%1$d sur %2$d</string>
+    <string name="homeblocks_challenge_join_one">Participer à un défi</string>
+    <string name="homeblocks_upcoming">À venir</string>
+    <string name="homeblocks_upcoming_empty">Inscrivez-vous pour réserver une séance</string>
+    <string name="homeblocks_browse_schedule">Parcourir l’horaire</string>
+    <string name="homeblocks_signed_out_title">Connectez-vous pour voir vos séances</string>
+    <string name="homeblocks_signed_out_body">Suivez vos réservations à venir, votre abonnement et vos défis au même endroit.</string>
+    <string name="homeblocks_sign_in">Se connecter</string>
+    <!-- Goal -->
+    <string name="homeblocks_goal_progress">%1$s sur %2$s %3$s</string>
+    <string name="homeblocks_goal_default_unit">réservés</string>
+    <string name="homeblocks_goal_progress_label">Progression vers l’objectif</string>
+    <string name="homeblocks_goal_reached">Objectif atteint</string>
+    <!-- The shop's price board: section headings and notes, the membership table, a row's validity. -->
+    <string name="homeblocks_shop_start_here">Pour commencer</string>
+    <string name="homeblocks_shop_start_here_note">Premier achat seulement</string>
+    <string name="homeblocks_shop_packs">Cartes de %2$s</string>
+    <string name="homeblocks_shop_packs_note">Paiement unique</string>
+    <string name="homeblocks_shop_memberships">Abonnements</string>
+    <string name="homeblocks_shop_gift_cards">Cartes-cadeaux</string>
+    <string name="homeblocks_shop_goods">Boutique</string>
+    <string name="homeblocks_shop_unlimited">Illimité</string>
+    <string name="homeblocks_shop_billed_week">Facturé chaque semaine</string>
+    <string name="homeblocks_shop_billed_weeks">Facturé toutes les %1$d semaines</string>
+    <string name="homeblocks_shop_billed_month">Facturé chaque mois</string>
+    <string name="homeblocks_shop_billed_months">Facturé tous les %1$d mois</string>
+    <string name="homeblocks_shop_billed_year">Facturé chaque année</string>
+    <string name="homeblocks_shop_billed_years">Facturé tous les %1$d ans</string>
+    <string name="homeblocks_shop_no_minimum_weeks">Sans engagement</string>
+    <string name="homeblocks_shop_no_minimum_months">Sans engagement</string>
+    <string name="homeblocks_shop_no_minimum_years">Sans engagement</string>
+    <string name="homeblocks_shop_minimum_term">Engagement de %1$s</string>
+    <string name="homeblocks_shop_valid_for">À utiliser dans un délai de %1$s</string>
+    <string name="homeblocks_shop_valid_until">À utiliser jusqu’au %1$s</string>
+    <string name="homeblocks_shop_per_period">par %1$s</string>
+    <string name="homeblocks_shop_was">au lieu de %1$s</string>
+    <plurals name="homeblocks_shop_years">
+        <item quantity="one">%1$d an</item>
+        <item quantity="many">%1$d ans</item>
+        <item quantity="other">%1$d ans</item>
+    </plurals>
+
+    <!-- The blocks that replaced the About page. -->
+    <string name="homeblocks_highlights_title">Points forts</string>
+    <string name="homeblocks_amenities_title">Commodités</string>
+    <plurals name="homeblocks_locations_title">
+        <item quantity="one">Emplacement</item>
+        <item quantity="many">Emplacements</item>
+        <item quantity="other">Emplacements</item>
+    </plurals>
+</resources>

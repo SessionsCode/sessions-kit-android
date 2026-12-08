@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Showtimes: the home block, production cards and the production page. -->
+<resources>
+    <string name="showtimes_title">Showtimes</string>
+    <string name="showtimes_showtimes">Showtimes</string>
+    <string name="showtimes_performances">Performances</string>
+    <string name="showtimes_now_playing">Now playing</string>
+    <string name="showtimes_coming_soon">Coming soon</string>
+    <string name="showtimes_none">No showtimes</string>
+    <string name="showtimes_all">All showtimes</string>
+    <string name="showtimes_run">%1$s – %2$s</string>
+    <string name="showtimes_run_from">From %1$s</string>
+    <string name="showtimes_run_until">Through %1$s</string>
+    <string name="showtimes_runtime_minutes">%1$dm</string>
+    <string name="showtimes_runtime_hours">%1$dh</string>
+    <string name="showtimes_runtime_hours_minutes">%1$dh %2$dm</string>
+    <string name="showtimes_rated">Rated %1$s</string>
+    <string name="showtimes_format_digital">Digital</string>
+    <string name="showtimes_accessibility_relaxed">Relaxed</string>
+    <string name="showtimes_sold_out">Sold out</string>
+    <string name="showtimes_production_missing_title">Production unavailable</string>
+    <string name="showtimes_production_missing_message">It may have finished its run or been taken off the schedule</string>
+    <plurals name="showtimes_seats_left">
+        <item quantity="one">%1$d seat left</item>
+        <item quantity="other">%1$d seats left</item>
+    </plurals>
+    <!-- A one-off or featured event: its action, price and the dates after the next. -->
+    <string name="showtimes_get_tickets">Get tickets</string>
+    <!-- A featured night the viewer already holds a place on (one that sells no tickets). -->
+    <string name="showtimes_view_booking">View booking</string>
+    <string name="showtimes_book">Book</string>
+    <string name="showtimes_see_dates">See dates</string>
+    <string name="showtimes_watch_trailer">Watch the trailer</string>
+    <string name="showtimes_view_event">View event</string>
+    <string name="showtimes_price_from">From %1$s</string>
+    <string name="showtimes_price_each_in_group">%1$s each in a group of %2$d</string>
+    <string name="showtimes_featured_event">Featured event</string>
+    <plurals name="showtimes_more_dates">
+        <item quantity="one">+%1$d more date</item>
+        <item quantity="other">+%1$d more dates</item>
+    </plurals>
+    <string name="showtimes_all_performances">All performances</string>
+    <string name="showtimes_all_performances_label">All performances of %1$s</string>
+</resources>

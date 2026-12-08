@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A product's terms on the product sheet. Same copy as the iOS products.terms.* keys. -->
+<resources>
+    <string name="terms_expiry">Vencimiento</string>
+    <string name="terms_sale_ends">Cierre de inscripciones</string>
+    <string name="terms_good_for">Válido para</string>
+    <string name="terms_guests">Invitados</string>
+    <string name="terms_guests_value">Los créditos también sirven para reservar a un invitado</string>
+    <string name="terms_after_purchase">%1$s después de la compra</string>
+    <string name="terms_after_first_session">%1$s después de tu primera clase</string>
+    <string name="terms_amount_off">%1$s de descuento</string>
+    <string name="terms_percent_off">%1$d%% de descuento</string>
+    <plurals name="terms_days">
+        <item quantity="one">%1$d día</item>
+        <item quantity="many">%1$d días</item>
+        <item quantity="other">%1$d días</item>
+    </plurals>
+    <plurals name="terms_weeks">
+        <item quantity="one">%1$d semana</item>
+        <item quantity="many">%1$d semanas</item>
+        <item quantity="other">%1$d semanas</item>
+    </plurals>
+    <plurals name="terms_months">
+        <item quantity="one">%1$d mes</item>
+        <item quantity="many">%1$d meses</item>
+        <item quantity="other">%1$d meses</item>
+    </plurals>
+    <string name="terms_challenge">Reto</string>
+    <plurals name="terms_challenge_detail">
+        <item quantity="one">Incluido. Asiste a %1$d sesión antes del %2$s para completarlo.</item>
+        <item quantity="many">Incluido. Asiste a %1$d sesiones antes del %2$s para completarlo.</item>
+        <item quantity="other">Incluido. Asiste a %1$d sesiones antes del %2$s para completarlo.</item>
+    </plurals>
+</resources>

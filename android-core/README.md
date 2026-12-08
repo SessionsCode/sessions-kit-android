@@ -1,0 +1,18 @@
+# android-core
+
+The Android apps' shared Kotlin, the twin of the iOS core. Sessions Blueprint (the white-label app), Sessions Go, Sessions Business, Kiosk, Polls and ScoreKeep (for its design system only) compile it as their `:android-core` project. The buyer screens the white label and Go share live one layer up, in the `buyer` module. Each app's `settings.gradle.kts` includes it and points `projectDir` here.
+
+| Package                         | What                                                                                                                                                                                                                                                                                                    |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `website.sessions.core.auth`    | `AuthClient` (magic code, passkeys, refresh, sign-out), `TokenStore`, `AuthSession`, `PasskeyCoordinator`                                                                                                                                                                                               |
+| `website.sessions.core.graphql` | `GraphQlClient`, operations, responses and errors                                                                                                                                                                                                                                                       |
+| `website.sessions.core.design`  | Tokens, `BrandTheme` / `BrandRadii`, `SessionsTheme`, components (`Avatar` and `initials`, buttons, cards, the `SessionsAccountCard` every app's settings draws), skeletons (`SkeletonView`, `SkeletonText`), `LoadStateContent` / `EmptyState` / `ErrorState`, `ToastHost`, `ConfirmationHost`, motion |
+| `website.sessions.core.push`    | `PushConfig`, `PushRegistrar` (the `registerPushDevice` / `unregisterPushDevice` documents), `PushMessage` and `PushNotifications.show` for drawing an FCM data message                                                                                                                                 |
+| `website.sessions.core.model`   | Scalars (`ID`, `DateTime`)                                                                                                                                                                                                                                                                              |
+| `website.sessions.core.util`    | `Money.format(subunits, currencyCode, precision)`, date formatting, `LoadStatus`, `UiText`                                                                                                                                                                                                              |
+
+Sessions Kit (the `kit` module) builds on this module too, and publishes it. Keep every catalog alias used here in the Sessions Kit build's `gradle/libs.versions.toml` as well.
+
+What stays in each app: its environment (`core/env`), its session and dependency container, its brand-mapping, its `FirebaseMessagingService` and Firebase Gradle properties, and anything only one app draws.
+
+Copy lives in `src/main/res/values{,-fr,-es}/strings.xml`. Because the apps build with non-transitive R classes, these strings are `website.sessions.core.R`, not the app's `R`.

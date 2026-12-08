@@ -1,0 +1,1025 @@
+package website.sessions.buyer.ui.products
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.style.TextOverflow
+import website.sessions.core.design.ProductCardIssuer
+import website.sessions.core.design.ProductCardStage
+import website.sessions.core.design.ProductMiniCard
+import website.sessions.core.vocabulary.LocalVocabulary
+import website.sessions.core.vocabulary.vocabularyText
+import androidx.compose.runtime.saveable.rememberSaveable
+import website.sessions.core.design.SessionsModalBottomSheet
+import website.sessions.core.design.SummaryTrayScaffold
+import website.sessions.core.design.priceLineText
+import website.sessions.buyer.data.shopPrice
+import website.sessions.buyer.ui.LocalBusiness
+import website.sessions.buyer.ui.PinnedActionBar
+import website.sessions.buyer.ui.ProductHeroHeight
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
+import website.sessions.buyer.ui.home.blocks.MarkdownText
+import website.sessions.buyer.ui.home.blocks.period
+import website.sessions.buyer.data.billingCycleOf
+import website.sessions.buyer.data.shopCommitmentTerm
+import website.sessions.core.vocabulary.vocabularyText
+import androidx.compose.ui.semantics.contentDescription
+import website.sessions.core.design.SkeletonText
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import website.sessions.core.util.rethrowIfCancellation
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import website.sessions.buyer.data.checkoutTaxRows
+import website.sessions.buyer.data.GiftRecipient
+import website.sessions.buyer.data.Gifting
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import java.time.LocalDateTime
+import java.time.ZoneId
+import website.sessions.buyer.R
+import website.sessions.buyer.app.AppPhase
+import website.sessions.buyer.app.Deps
+import website.sessions.buyer.ui.checkout.GuestBuyerForm
+import website.sessions.buyer.data.GuestCheckoutPolicy
+import website.sessions.buyer.data.ProductCheckoutGate
+import website.sessions.buyer.app.SignInIntent
+import website.sessions.buyer.app.SignInPurpose
+import website.sessions.buyer.data.GuestBuyer
+import website.sessions.core.design.InlineError
+import website.sessions.core.design.LocalBrandTheme
+import website.sessions.core.design.StatusBadge
+import website.sessions.core.design.StatusTone
+import website.sessions.core.design.SessionsButton
+import website.sessions.core.design.SessionsType
+import website.sessions.core.design.Spacing
+import website.sessions.core.design.brandFieldShape
+import website.sessions.core.design.brandSheetShape
+import website.sessions.core.design.sessionsEnter
+import website.sessions.core.design.sessionsExit
+import website.sessions.core.util.Money
+import website.sessions.core.util.UiText
+import website.sessions.core.util.orUiText
+import website.sessions.core.util.toUiText
+import website.sessions.buyer.data.CheckoutResult
+import website.sessions.buyer.data.Product
+import website.sessions.buyer.data.ProductKind
+import website.sessions.buyer.data.ProductCheckout
+import website.sessions.buyer.data.ProductPreview
+import website.sessions.buyer.data.ProductPurchaseRequest
+import website.sessions.buyer.data.productCheckoutApi
+import website.sessions.buyer.ui.checkout.CheckoutOutcome
+import website.sessions.buyer.ui.checkout.rememberStripeCheckout
+import website.sessions.buyer.ui.checkout.CheckoutPaymentSection
+import website.sessions.buyer.data.TestCard
+
+/**
+ * Detail + checkout sheet for a single [Product]. Mirrors the iOS product sheet:
+ * hero image, copy, price, the purchase-page blocks (contract, signature,
+ * acknowledgement, form fields), optional recurring consent, discount/gift codes,
+ * then a native Stripe checkout that routes through [purchaseProduct] and, when a
+ * payment intent is returned, the Stripe PaymentSheet + [completeCheckout].
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun ProductDetailSheet(
+    product: Product,
+    onDismiss: () -> Unit,
+    /** Whether a signed-out viewer can buy this as a guest. */
+    guestCheckout: GuestCheckoutPolicy = GuestCheckoutPolicy.Disabled,
+    /** Opens straight onto the checkout, stacked over the details: a storefront row's Buy pill. */
+    startsAtCheckout: Boolean = false,
+    /** Takes a buyer from the bought view to the schedule ("Book a class"). */
+    onBook: (() -> Unit)? = null,
+) {
+    val brand = LocalBrandTheme.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    val container = Deps.current
+    val session = container.session
+    val repo = container.repository
+    val phase by session.phase.collectAsState()
+    val chrome = LocalBusiness.current.chrome
+    val user = (phase as? AppPhase.SignedIn)?.user
+
+    val checkout = rememberStripeCheckout()
+    val scope = rememberCoroutineScope()
+    val events = website.sessions.buyer.app.LocalBuyerEvents.current
+
+    val isMembership = product.kind == ProductKind.Membership
+    // Nothing to buy: none left, or an intro offer the viewer has bought past. The sheet still
+    // shows the product; the pinned bar says which instead of offering Buy.
+    val unavailable = product.soldOut || product.firstTimeOnly
+
+    var consent by remember { mutableStateOf(false) }
+    // The test card Buy pays with at a business in test mode (every demo business).
+    var testCard by rememberSaveable { mutableStateOf(TestCard.Success) }
+    // A membership's minimum commitment ("4 months"): its default agreement names it, and the
+    // price says "Minimum 4 months" under it, as the price board does.
+    val shopCopy = rememberShopBoardCopy()
+    val minimumTerm = remember(product, shopCopy) {
+        if (product.kind != ProductKind.Membership) {
+            null
+        } else {
+            shopCommitmentTerm(product.minimumBillingIntervals, billingCycleOf(product.billingInterval, product.billingCount), shopCopy)
+        }
+    }
+    val initialBlocks = rememberPurchaseBlockAnswers(product.purchaseBlocks, minimumTerm)
+    var allBlocks by remember(initialBlocks) { mutableStateOf(initialBlocks) }
+    // What's typed in the code fields; nothing is sent until the preview
+    // accepts it.
+    var discountCode by remember { mutableStateOf("") }
+    var giftCardCode by remember { mutableStateOf("") }
+    var appliedDiscountCode by remember { mutableStateOf<String?>(null) }
+    var appliedGiftCardCode by remember { mutableStateOf<String?>(null) }
+    var discountCodeError by remember { mutableStateOf<UiText?>(null) }
+    var giftCardCodeError by remember { mutableStateOf<UiText?>(null) }
+    var applyingCode by remember { mutableStateOf(false) }
+    /** The server's price for the basket; null until the first preview lands. */
+    var preview by remember { mutableStateOf<ProductPreview?>(null) }
+    // Remembers a purchase Stripe charged but `completePurchase` didn't
+    // fulfil, so Buy completes it instead of charging again.
+    val purchaseFlow = remember(product.id) { ProductCheckout(repo.productCheckoutApi()) }
+    val currency = chrome?.currency ?: "CAD"
+    var working by remember { mutableStateOf(false) }
+    /** The server's message or a localized fallback — never an exception's own text. */
+    var error by remember { mutableStateOf<UiText?>(null) }
+    var success by remember { mutableStateOf(false) }
+    var guest by remember { mutableStateOf(GuestBuyer.from(guestCheckout)) }
+    /** Buying as a guest: signed out, and this product and business allow it. */
+    val asGuest = user == null && guest != null
+    // The sheet opens for anyone; a viewer who needs an account is asked to
+    // sign in by Buy, and the fields to fill in wait for that account.
+    val gate = ProductCheckoutGate.resolve(isSignedIn = user != null, guestCheckout = guestCheckout)
+    val needsSignIn = gate == ProductCheckoutGate.SignIn
+    // The challenge token is single use: a purchase that didn't complete
+    // needs a fresh one for the next attempt.
+    val spendChallenge = { if (asGuest) guest = guest?.resetChallenge() }
+
+    // Gifting, as on the web: a guest can't be the gifter, and a gift card
+    // opens on "As a gift" when gifting is optional.
+    val showsGiftChoice = user != null && product.gifting == Gifting.Optional
+    var isGift by remember(product, user != null) {
+        mutableStateOf(
+            user != null && (product.gifting == Gifting.Required ||
+                (product.kind == ProductKind.GiftCard && product.gifting == Gifting.Optional)),
+        )
+    }
+    // A membership bought as a gift is one prepaid period, as on the web: no
+    // renewal to consent to, so neither the switch nor the consent block.
+    val givenAway = isMembership && isGift
+    val blocks = if (givenAway) allBlocks.withoutRenewalTerms() else allBlocks
+    val needsConsent = product.requiresRecurringConsent && !givenAway
+    // A required acknowledgement is the membership's billing consent (the
+    // default blocks carry one), so the switch below steps aside for it.
+    val blocksCarryConsent = blocks.carriesRecurringConsent
+    var recipientName by remember { mutableStateOf("") }
+    var recipientEmail by remember { mutableStateOf("") }
+    var giftMessage by remember { mutableStateOf("") }
+    // "Schedule": the local date and time the gift email goes out.
+    var giftScheduled by remember { mutableStateOf(false) }
+    var giftSendAt by remember { mutableStateOf<LocalDateTime?>(null) }
+    val giftSendInstant = giftSendAt?.takeIf { giftScheduled }?.let { GiftSchedule.instant(it) }
+    // Optional: the buyer's name on the alias boards of the challenges this
+    // signs them up for. A gift signs nobody up, so it's not offered there.
+    var leaderboardAlias by remember(product) { mutableStateOf("") }
+    val aliasBoards = product.challenges.filter { it.asksForAlias }
+    val showsLeaderboardAlias = aliasBoards.isNotEmpty() && !isGift
+    val giftComplete = recipientName.isNotBlank() && recipientEmail.trim().contains("@")
+    // Gift cards take no discount or gift-card code, and nor does an intro
+    // offer this buyer can't buy (there's nothing to apply one to).
+    val showsCodes = product.kind != ProductKind.GiftCard && !product.firstTimeOnly
+
+    /** The basket as checkout and the preview both take it. */
+    fun request(discount: String?, giftCard: String?, forSubmit: Boolean) = ProductPurchaseRequest(
+        productId = product.id,
+        discountCode = if (showsCodes) discount else null,
+        giftCardCode = if (showsCodes) giftCard else null,
+        recurringConsentAccepted = blocks.recurringConsentAccepted(isMembership, needsConsent, consent),
+        buyer = if (asGuest) (if (forSubmit) guest?.input else guest?.previewInput) else null,
+        formData = blocks.formData(),
+        gift = if (isGift) GiftRecipient(recipientName, recipientEmail, giftMessage, giftSendInstant) else null,
+        leaderboardAlias = if (showsLeaderboardAlias) leaderboardAlias else null,
+        taxCalculationId = preview?.taxCalculationId,
+    )
+
+    // Re-price whenever the basket changes: the gift choice and recipient,
+    // and the applied codes. A preview the server refused (a gift whose
+    // recipient is still blank) leaves the last quote in place, as the web does.
+    LaunchedEffect(product.id, needsSignIn, isGift, giftComplete, giftSendInstant, appliedDiscountCode, appliedGiftCardCode) {
+        // Nothing to price for a product the viewer can't buy (its preview would fail anyway).
+        if (needsSignIn || unavailable) return@LaunchedEffect
+        runCatching { repo.previewProduct(request(appliedDiscountCode, appliedGiftCardCode, forSubmit = false)) }
+            .getOrNull()
+            ?.takeIf { it.errors.isEmpty() }
+            ?.let { preview = it.preview }
+    }
+
+    /** Tries a typed code through the preview; it sticks only when the server credits it. */
+    fun applyCode(giftCard: Boolean) {
+        val candidate = (if (giftCard) giftCardCode else discountCode).trim().ifEmpty { return }
+        scope.launch {
+            applyingCode = true
+            if (giftCard) giftCardCodeError = null else discountCodeError = null
+            try {
+                val result = repo.previewProduct(
+                    request(
+                        if (giftCard) appliedDiscountCode else candidate,
+                        if (giftCard) candidate else appliedGiftCardCode,
+                        forSubmit = false,
+                    ),
+                )
+                val accepted = if (giftCard) result.preview.giftCard > 0 else result.preview.discountApplied
+                if (accepted) {
+                    preview = result.preview
+                    if (giftCard) { appliedGiftCardCode = candidate; giftCardCode = "" }
+                    else { appliedDiscountCode = candidate; discountCode = "" }
+                } else {
+                    val message = result.message(if (giftCard) "giftCardCode" else "discountCode")
+                    val fallback = if (giftCard) R.string.checkout_gift_card_invalid else R.string.checkout_discount_invalid
+                    val text = message.orUiText(fallback)
+                    if (giftCard) giftCardCodeError = text else discountCodeError = text
+                }
+            } catch (e: Exception) {
+                e.rethrowIfCancellation()
+                val text = e.toUiText(R.string.design_generic_error)
+                if (giftCard) giftCardCodeError = text else discountCodeError = text
+            }
+            applyingCode = false
+        }
+    }
+
+    // One sheet, top to bottom, as the web's product sheet: the photo with the name on it, the
+    // description and the facts, then what buying it asks for; the total and the button stay pinned.
+    val free = stringResource(R.string.common_free)
+    // A product surface's price: "$149", "$12.50" (checkout's amount due keeps its cents).
+    val listAmount = shopPrice(product.effectivePriceSubunits, currency, free)
+    val listPrice = priceWithCadence(listAmount, product)
+    // "+ tax" after the list price where checkout adds it, as the web's sheet says it.
+    val taxNote = if (productShowsTaxNote(product, chrome?.taxAddedAtCheckout == true)) stringResource(R.string.session_price_plus_tax) else null
+    // "$149.00 per month" aloud, where the drawn "/month" would read as "slash month".
+    val spokenListPrice = listOfNotNull(spokenPrice(listAmount, product), taxNote).joinToString(" ")
+    val zone = remember(chrome?.timezone) { runCatching { ZoneId.of(chrome?.timezone) }.getOrDefault(ZoneId.systemDefault()) }
+    val subheading = productSubheading(product.kind, chrome?.name)
+
+    // Where the sheet is: the product, or its checkout pushed over it (straight there from a
+    // storefront row's Buy). Bought, the checkout closes back onto the product, which shows it.
+    var atCheckout by rememberSaveable { mutableStateOf(startsAtCheckout && !unavailable && !needsSignIn) }
+    var completed by remember { mutableStateOf<CompletedProductPurchase?>(null) }
+    var showsSummary by remember { mutableStateOf(false) }
+    var showsMore by remember { mutableStateOf(false) }
+    val term = LocalVocabulary.current.session
+    val testMode = TestCard.isTestMode(product.stripePublishableKey)
+    val iconUrl = chrome?.iconUrl
+
+    fun requestSignIn() = session.requestSignIn(SignInIntent.Purpose(SignInPurpose.buy(product.name, chrome?.name)))
+    fun beginCheckout() { if (needsSignIn) requestSignIn() else atCheckout = true }
+
+    /** Bought: what it came to and what paid, then the checkout closes onto the product. */
+    fun finish(confirmationCode: String?) {
+        val paysByCard = showsCardPayment(unavailable, preview?.amountDue)
+        completed = CompletedProductPurchase(
+            amount = preview?.amountDue ?: product.effectivePriceSubunits,
+            cardBrand = if (testMode && paysByCard) "visa" else null,
+            cardLast4 = if (testMode && paysByCard) testCard.last4 else null,
+            confirmationCode = confirmationCode,
+            wasGift = isGift,
+        )
+        showsSummary = false
+        atCheckout = false
+        success = true
+        events.purchased(product.id.raw, product.name)
+    }
+
+    fun pay() {
+        if (needsSignIn) { requestSignIn(); return }
+        scope.launch {
+            working = true
+            error = null
+            try {
+                val pk = product.stripePublishableKey
+                // A purchase already paid for only completes.
+                when (val result = purchaseFlow.start(request(appliedDiscountCode, appliedGiftCardCode, forSubmit = true))) {
+                    is CheckoutResult.Purchased -> finish(result.confirmationCode)
+                    is CheckoutResult.Booked -> finish(null)
+                    is CheckoutResult.NeedsPayment -> {
+                        if (pk == null) {
+                            error = UiText.Res(R.string.products_payments_unavailable)
+                        } else {
+                            // Keep `working` true while the Stripe sheet is up; the outcome resets it.
+                            checkout.present(
+                                clientSecret = result.clientSecret,
+                                publishableKey = pk,
+                                merchantName = chrome?.name ?: product.name,
+                                stripeAccountId = result.stripeAccountId,
+                                testCard = testCard,
+                                currencyCode = currency,
+                            ) { outcome ->
+                                scope.launch {
+                                    when (outcome) {
+                                        is CheckoutOutcome.Completed -> {
+                                            try {
+                                                purchaseFlow.completeAfterPayment(result.purchaseId)
+                                                finish(result.confirmationCode)
+                                            } catch (e: Exception) {
+                                                e.rethrowIfCancellation()
+                                                // Charged but not fulfilled: Pay now only completes this purchase.
+                                                error = e.toUiText(R.string.products_checkout_incomplete)
+                                            }
+                                        }
+                                        is CheckoutOutcome.Canceled -> spendChallenge()
+                                        is CheckoutOutcome.Failed -> {
+                                            error = outcome.message.orUiText(R.string.common_payment_failed)
+                                            spendChallenge()
+                                        }
+                                    }
+                                    working = false
+                                }
+                            }
+                            return@launch
+                        }
+                    }
+                    is CheckoutResult.Failed -> {
+                        error = result.message.orUiText(R.string.design_generic_error)
+                        spendChallenge()
+                    }
+                }
+            } catch (e: Exception) {
+                e.rethrowIfCancellation()
+                error = e.toUiText(R.string.design_generic_error)
+                spendChallenge()
+            }
+            working = false
+        }
+    }
+
+    BackHandler(enabled = atCheckout) { if (showsSummary) showsSummary = false else atCheckout = false }
+
+    val books = (product.kind == ProductKind.Pass || product.kind == ProductKind.Membership) && completed?.wasGift != true
+    val bookAndClose: (() -> Unit)? = onBook?.let { book -> { onDismiss(); book() } }
+
+    SessionsModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = brand.surfacePrimaryBackground,
+        shape = brandSheetShape(),
+    ) {
+        // At checkout the bar's summary raises the itemized order out of the bar as a tray over the
+        // dimmed sheet, as the session checkout and add-places do.
+        SummaryTrayScaffold(
+            open = showsSummary,
+            onOpenChange = { showsSummary = it },
+            trayLabel = stringResource(R.string.product_card_checkout_order_summary),
+            enabled = atCheckout,
+            tray = { ProductOrderSummary(product, preview, chrome?.name, iconUrl, currency) },
+            surface = brand.surfacePrimaryBackground,
+            modifier = Modifier.fillMaxWidth().semantics { paneTitle = product.name },
+            bar = {
+                PinnedActionBar {
+                    Column(Modifier.animateContentSize(), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        when {
+                            completed != null -> {
+                                if (books && bookAndClose != null) {
+                                    SessionsButton(bookLabel(term), onClick = bookAndClose)
+                                } else {
+                                    SessionsButton(stringResource(R.string.common_done), onClick = onDismiss)
+                                }
+                            }
+                            product.soldOut -> SessionsButton(stringResource(R.string.products_sold_out), onClick = {}, enabled = false)
+                            product.firstTimeOnly -> {
+                                SessionsButton(stringResource(R.string.products_first_time_only), onClick = {}, enabled = false)
+                                Text(
+                                    // The price board's tooltip says the same, naming the business.
+                                    chrome?.name?.let { stringResource(R.string.products_first_time_only_explainer, it) }
+                                        ?: stringResource(R.string.products_first_time_only_reason),
+                                    style = SessionsType.caption,
+                                    color = brand.surfacePrimaryTextSubdued,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                            !atCheckout -> {
+                                // A membership says what it subscribes to at every step, as the web's does:
+                                // "Subscribe · $149/month + tax". Anything else is just the verb.
+                                val subscribes = isMembership && !givenAway
+                                val label = when {
+                                    subscribes && product.effectivePriceSubunits > 0 -> stringResource(
+                                        R.string.product_subscribe_amount,
+                                        priceLineText(listAmount, priceWithCadence("", product), taxNote),
+                                    )
+                                    subscribes -> stringResource(R.string.product_subscribe)
+                                    else -> stringResource(R.string.product_detail_buy)
+                                }
+                                SessionsButton(
+                                    label,
+                                    contentDescription = if (subscribes && product.effectivePriceSubunits > 0) {
+                                        listOf(stringResource(R.string.product_subscribe), spokenListPrice).joinToString(", ")
+                                    } else {
+                                        null
+                                    },
+                                    onClick = { beginCheckout() },
+                                )
+                            }
+                            else -> {
+                                val subscribes = isMembership && !givenAway
+                                val due = preview?.amountDue
+                                // The amount due once the order is priced (tax in); until then the list
+                                // price, which says "+ tax" where checkout will add it — on one line.
+                                val amount = when {
+                                    due == 0 -> null
+                                    due != null -> Money.format(due, currency).let { if (subscribes) priceWithCadence(it, product) else it }
+                                    product.effectivePriceSubunits > 0 -> priceLineText(
+                                        listAmount,
+                                        if (subscribes) priceWithCadence("", product) else null,
+                                        taxNote,
+                                    )
+                                    else -> null
+                                }
+                                // A membership's checkout subscribes, as the web's does: "Subscribe | $168.37/month".
+                                val payVerb = stringResource(if (subscribes) R.string.product_subscribe else R.string.product_card_checkout_pay)
+                                val summaryLabel = stringResource(R.string.product_card_checkout_order_summary)
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                                    Row(
+                                        Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 48.dp)
+                                            .clickable(onClickLabel = summaryLabel) { showsSummary = !showsSummary }
+                                            .semantics { contentDescription = "$summaryLabel, ${product.name}" },
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                                    ) {
+                                        Text(
+                                            product.name,
+                                            style = SessionsType.rowTitleStrong,
+                                            color = brand.surfacePrimaryText,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false),
+                                        )
+                                        val turn by animateFloatAsState(if (showsSummary) 180f else 0f, label = "chevron")
+                                        Icon(
+                                            Icons.Filled.KeyboardArrowUp,
+                                            contentDescription = null,
+                                            tint = brand.surfacePrimaryText,
+                                            modifier = Modifier.graphicsLayer { rotationZ = turn },
+                                        )
+                                    }
+                                    SessionsButton(
+                                        // A membership: "Subscribe · $168.37/month", as the web's checkout says it.
+                                        text = if (subscribes && amount != null) stringResource(R.string.product_subscribe_amount, amount) else payVerb,
+                                        trailing = amount.takeUnless { subscribes },
+                                        // The risen tray ends on the amount due, so Pay steps its own amount out
+                                        // while the tray is up, holding its width.
+                                        trailingVisible = !showsSummary,
+                                        contentDescription = listOfNotNull(
+                                            payVerb,
+                                            amount?.let {
+                                                val spoken = Money.format(due ?: product.effectivePriceSubunits, currency)
+                                                listOfNotNull(if (subscribes) spokenPrice(spoken, product) else spoken, taxNote.takeIf { due == null }).joinToString(" ")
+                                            },
+                                        ).joinToString(", "),
+                                        onClick = { pay() },
+                                        fullWidth = false,
+                                        enabled = !working &&
+                                            (needsSignIn || (blocks.readyToBuy(needsConsent, consent) && (!isGift || giftComplete) && (!asGuest || guest?.isComplete == true))),
+                                        loading = working,
+                                    )
+                                }
+                                // Why Pay is off, said once and politely as it changes.
+                                AnimatedVisibility(
+                                    visible = !needsSignIn && !blocks.readyToBuy(needsConsent, consent),
+                                    enter = sessionsEnter(),
+                                    exit = sessionsExit(),
+                                ) {
+                                    Text(
+                                        stringResource(R.string.purchase_blocks_incomplete_hint),
+                                        style = SessionsType.caption,
+                                        color = brand.surfacePrimaryTextSubdued,
+                                        modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+                                    )
+                                }
+                                InlineError(error?.resolve())
+                            }
+                        }
+                    }
+                }
+            },
+        ) {
+            AnimatedContent(
+                targetState = atCheckout,
+                transitionSpec = {
+                    // A push forward into the checkout, back out of it.
+                    val forward = targetState
+                    (slideInHorizontally { if (forward) it else -it / 3 } + fadeIn()) togetherWith
+                        (slideOutHorizontally { if (forward) -it / 3 else it } + fadeOut())
+                },
+                label = "product-sheet-stage",
+            ) { checkoutStage ->
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(bottom = Spacing.lg)
+                        .animateContentSize(),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.md),
+                ) {
+                    if (checkoutStage) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = { atCheckout = false }) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back))
+                            }
+                            Text(
+                                stringResource(R.string.product_card_checkout_title),
+                                style = SessionsType.sectionTitle,
+                                color = brand.surfacePrimaryText,
+                                modifier = Modifier.semantics { heading() },
+                            )
+                        }
+                        Column(Modifier.padding(horizontal = Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                            CheckoutSummaryCard(product, chrome?.name, iconUrl)
+                            if (showsGiftChoice) {
+                                GiftModeChip(isGift, giftFirst = product.kind == ProductKind.GiftCard, onChange = { isGift = it })
+                            }
+                            if (!needsSignIn && (showsGiftChoice || isGift)) {
+                                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                                    AnimatedVisibility(visible = isGift, enter = sessionsEnter(), exit = sessionsExit()) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                                            Text(stringResource(R.string.product_gift_heading), style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText)
+                                            OutlinedTextField(
+                                                value = recipientName,
+                                                onValueChange = { recipientName = it },
+                                                shape = brandFieldShape(),
+                                                label = { Text(stringResource(R.string.product_gift_recipient_name)) },
+                                                singleLine = true,
+                                                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                                                modifier = Modifier.fillMaxWidth(),
+                                            )
+                                            OutlinedTextField(
+                                                value = recipientEmail,
+                                                onValueChange = { recipientEmail = it },
+                                                shape = brandFieldShape(),
+                                                label = { Text(stringResource(R.string.product_gift_recipient_email)) },
+                                                singleLine = true,
+                                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                                                modifier = Modifier.fillMaxWidth(),
+                                            )
+                                            OutlinedTextField(
+                                                value = giftMessage,
+                                                onValueChange = { giftMessage = it },
+                                                shape = brandFieldShape(),
+                                                label = { Text(stringResource(R.string.product_gift_message)) },
+                                                minLines = 2,
+                                                modifier = Modifier.fillMaxWidth(),
+                                            )
+                                            GiftSendScheduleField(
+                                                scheduled = giftScheduled,
+                                                onScheduledChange = { giftScheduled = it },
+                                                sendAt = giftSendAt,
+                                                onSendAtChange = { giftSendAt = it },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (!needsSignIn) {
+                                AnimatedVisibility(visible = showsLeaderboardAlias, enter = sessionsEnter(), exit = sessionsExit()) {
+                                    OutlinedTextField(
+                                        value = leaderboardAlias,
+                                        onValueChange = { leaderboardAlias = it },
+                                        shape = brandFieldShape(),
+                                        label = { Text(stringResource(R.string.product_leaderboard_alias_label)) },
+                                        supportingText = {
+                                            Text(
+                                                aliasBoards.singleOrNull()?.let {
+                                                    stringResource(R.string.product_leaderboard_alias_help_named, it.name)
+                                                } ?: stringResource(R.string.product_leaderboard_alias_help),
+                                            )
+                                        },
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
+                            }
+
+                            if (!needsSignIn && blocks.rendered.isNotEmpty()) {
+                                // Answers merge back over every block, so a consent block the
+                                // gift hid is still there if the buyer switches back.
+                                PurchaseBlocksForm(
+                                    answers = blocks,
+                                    onChange = { allBlocks = it.copy(blocks = allBlocks.blocks) },
+                                    businessName = chrome?.name.orEmpty(),
+                                )
+                            }
+
+                            // Codes sit behind one "Add a code" row, after the purchase blocks
+                            // and before the renewal consent — iOS's placement, and the web's
+                            // collapsed CheckoutCodes. An applied code always shows.
+                            if (!needsSignIn && showsCodes) {
+                                var codesOpen by remember { mutableStateOf(false) }
+                                val allApplied = appliedDiscountCode != null && appliedGiftCardCode != null
+                                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                                    if (!allApplied) {
+                                        Row(
+                                            Modifier
+                                                .clickable { codesOpen = !codesOpen }
+                                                .padding(vertical = Spacing.xs),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                                        ) {
+                                            Icon(
+                                                if (codesOpen) Icons.Filled.KeyboardArrowDown else Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                                contentDescription = null,
+                                                tint = brand.accentText,
+                                            )
+                                            Text(
+                                                stringResource(R.string.session_booking_add_code),
+                                                style = SessionsType.caption.copy(fontWeight = FontWeight.SemiBold),
+                                                color = brand.accentText,
+                                            )
+                                        }
+                                    }
+                                    if (appliedDiscountCode != null || codesOpen) {
+                                        CodeEntry(
+                                            label = stringResource(R.string.checkout_discount_code),
+                                            value = discountCode,
+                                            onValueChange = { discountCode = it },
+                                            applied = appliedDiscountCode,
+                                            error = discountCodeError?.resolve(),
+                                            applying = applyingCode,
+                                            onApply = { applyCode(giftCard = false) },
+                                            onRemove = { appliedDiscountCode = null; discountCodeError = null },
+                                        )
+                                    }
+                                    if (appliedGiftCardCode != null || codesOpen) {
+                                        CodeEntry(
+                                            label = stringResource(R.string.checkout_gift_card_code),
+                                            value = giftCardCode,
+                                            onValueChange = { giftCardCode = it },
+                                            applied = appliedGiftCardCode,
+                                            error = giftCardCodeError?.resolve(),
+                                            applying = applyingCode,
+                                            onApply = { applyCode(giftCard = true) },
+                                            onRemove = { appliedGiftCardCode = null; giftCardCodeError = null },
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (!needsSignIn && givenAway) {
+                                Text(
+                                    stringResource(R.string.products_gifted_membership_note),
+                                    style = SessionsType.caption,
+                                    color = brand.surfacePrimaryTextSubdued,
+                                )
+                            }
+
+                            // How Buy / Subscribe pays, before it's tapped: the web's Payment section,
+                            // iPhone's too. The card is entered on Stripe's sheet next, and nothing is
+                            // charged until it's confirmed there. Shown once the server has priced the
+                            // basket, so a code that covers it all never shows it only to take it away.
+                            AnimatedVisibility(
+                                visible = !needsSignIn && showsCardPayment(unavailable, preview?.amountDue),
+                                enter = sessionsEnter(),
+                                exit = sessionsExit(),
+                            ) {
+                                CheckoutPaymentSection(
+                                    tagsCardRow = true,
+                                    testMode = TestCard.isTestMode(product.stripePublishableKey),
+                                    testCard = testCard,
+                                    onTestCardChange = { testCard = it },
+                                    enabled = !working,
+                                )
+                            }
+
+                            if (!needsSignIn && isMembership && needsConsent && !blocksCarryConsent) {
+                                // One toggleable row, so TalkBack reads the authorization as the
+                                // switch's name (the email opt-in's `SwitchRow` does the same).
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .toggleable(value = consent, role = Role.Switch, onValueChange = { consent = it }),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    // The authorization itself, as iPhone and the web's default consent block word it.
+                                    Text(
+                                        membershipBillingConsentDefault(minimumTerm),
+                                        style = SessionsType.caption,
+                                        color = brand.surfacePrimaryTextSubdued,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Spacer(Modifier.width(Spacing.md))
+                                    Switch(
+                                        checked = consent,
+                                        onCheckedChange = null,
+                                        colors = SwitchDefaults.colors(
+                                            checkedThumbColor = brand.accentOn,
+                                            checkedTrackColor = brand.accent,
+                                        ),
+                                    )
+                                }
+                            }
+
+                            // A guest's own details, the last thing filled in before the price — iPhone's order.
+                            val currentGuest = guest
+                            if (asGuest && currentGuest != null) GuestBuyerForm(currentGuest, onChange = { guest = it })
+                        }
+                    } else {
+                        if (product.kind == ProductKind.Physical && !product.imageUrl.isNullOrBlank()) {
+                            AsyncImage(
+                                model = product.imageUrl,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxWidth().height(ProductHeroHeight),
+                            )
+                        }
+                        Column(Modifier.padding(horizontal = Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(product.name, style = SessionsType.sectionTitle, color = brand.surfacePrimaryText, modifier = Modifier.semantics { heading() })
+                                // Wraps, so a long "Pass for …" puts the tag on the next line rather than squeezing it to a column.
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                                    verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+                                ) {
+                                    subheading?.let {
+                                        Text(it, style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued, modifier = Modifier.align(Alignment.CenterVertically))
+                                    }
+                                    val done = completed
+                                    when {
+                                        done != null -> StatusBadge(boughtTag(product, done), StatusTone.Positive)
+                                        product.soldOut -> StatusBadge(stringResource(R.string.products_sold_out), StatusTone.Neutral)
+                                        product.introOffer -> StatusBadge(stringResource(R.string.products_intro_offer), StatusTone.Positive)
+                                    }
+                                }
+                            }
+                            if (product.kind != ProductKind.Physical) {
+                                ProductCardStage { ProductOfferCard(product, chrome?.name, iconUrl, currency, zone) }
+                            }
+                            val done = completed
+                            if (done != null) {
+                                ProductPurchasedArea(product, done, currency, if (books) bookAndClose else null)
+                                HorizontalDivider(color = brand.surfacePrimaryText.copy(alpha = 0.1f))
+                                AboutProductRow(product.kind, product.description?.let(::plainMarkdown), onClick = { showsMore = true })
+                            } else {
+                                ProductDetailPrice(product, currency, taxNote, minimumTerm?.let(shopCopy::minimumTerm), spokenListPrice)
+                                ProductFactList(productFacts(product, currency, zone))
+                                product.description?.takeIf { it.isNotBlank() }?.let { MarkdownText(it, style = SessionsType.rowSubtitle) }
+                                ProductGallery(product.galleryUrls)
+                            }
+                        }
+                    }
+                }
+            }
+
+        }
+    }
+
+    if (showsMore) {
+        SessionsModalBottomSheet(
+            onDismissRequest = { showsMore = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = brand.surfacePrimaryBackground,
+            shape = brandSheetShape(),
+        ) {
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.lg).padding(bottom = Spacing.xl),
+                verticalArrangement = Arrangement.spacedBy(Spacing.lg),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(product.name, style = SessionsType.sectionTitle, color = brand.surfacePrimaryText, modifier = Modifier.semantics { heading() })
+                    subheading?.let { Text(it, style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued) }
+                }
+                if (product.kind != ProductKind.Physical) {
+                    ProductCardStage { ProductOfferCard(product, chrome?.name, iconUrl, currency, zone) }
+                }
+                ProductFactList(productFacts(product, currency, zone))
+                product.description?.takeIf { it.isNotBlank() }?.let { MarkdownText(it, style = SessionsType.rowSubtitle) }
+                ProductGallery(product.galleryUrls)
+            }
+        }
+    }
+}
+
+/** Markdown as one plain run, for the bought view's three-line preview. */
+private fun plainMarkdown(markdown: String): String =
+    markdown.replace(Regex("(?m)^\\s*[-*+]\\s+"), "").replace(Regex("[#*_`>]+"), "").replace(Regex("\\[([^\\]]*)\\]\\([^)]*\\)"), "$1").replace(Regex("\\s+"), " ").trim()
+
+/** The order itemized, in the bar's tray: the product's line with its small card, then what the server priced it at. */
+@Composable
+private fun ProductOrderSummary(product: Product, preview: ProductPreview?, businessName: String?, iconUrl: String?, currency: String) {
+    val brand = LocalBrandTheme.current
+    val words = vocabularyText()
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            ProductMiniCard(product.kind.cardKind, ProductCardIssuer(businessName.orEmpty(), iconUrl), artUrl = product.imageUrl?.takeIf { it.isNotBlank() })
+            Column(Modifier.weight(1f)) {
+                Text(product.name, style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText)
+                val detail = when (product.kind) {
+                    ProductKind.Pass -> product.sessionCount?.let(words::productSessionCount) ?: words.productUnlimitedSessions
+                    else -> null
+                }
+                detail?.let { Text(it, style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued) }
+            }
+            Text(Money.format(preview?.subtotal ?: product.effectivePriceSubunits, currency), style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText)
+        }
+        if (preview != null) PaymentSummary(preview, currency) else PaymentSummarySkeleton()
+    }
+}
+
+/**
+ * Whether the list price says "+ tax" — the web's `detailPriceTaxNote`: the business adds tax at
+ * checkout, and the product costs something. Never a gift card, which is taxed when it's spent.
+ */
+internal fun productShowsTaxNote(product: Product, taxAddedAtCheckout: Boolean): Boolean =
+    taxAddedAtCheckout && product.effectivePriceSubunits > 0 && product.kind != ProductKind.GiftCard
+
+/** The summary while the first preview loads: its Amount due row, the amount a skeleton. */
+/**
+ * Whether the sheet says Buy / Subscribe goes on to a card: something is due once the server has
+ * priced the basket ([previewedAmountDue]). Not before, so a code that covers it all never shows the
+ * section only to take it away. iPhone's `ProductPurchaseModel.paysByCard` is the same rule.
+ */
+internal fun showsCardPayment(soldOut: Boolean, previewedAmountDue: Int?): Boolean =
+    !soldOut && previewedAmountDue != null && previewedAmountDue > 0
+
+@Composable
+private fun PaymentSummarySkeleton() {
+    val brand = LocalBrandTheme.current
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        HorizontalDivider(color = brand.surfacePrimaryTextSubdued.copy(alpha = 0.16f))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.checkout_amount_due),
+                style = SessionsType.rowTitleStrong,
+                color = brand.surfacePrimaryText,
+                modifier = Modifier.weight(1f),
+            )
+            SkeletonText(7, SessionsType.rowTitleStrong)
+        }
+    }
+}
+
+/** Subtotal, discount, tax and gift card when any applies, then the amount due. */
+@Composable
+private fun PaymentSummary(preview: ProductPreview, currency: String) {
+    val brand = LocalBrandTheme.current
+    @Composable
+    fun row(label: String, amount: Int, total: Boolean = false) {
+        Row(Modifier.fillMaxWidth()) {
+            Text(
+                label,
+                style = if (total) SessionsType.rowTitleStrong else SessionsType.rowSubtitle,
+                color = if (total) brand.surfacePrimaryText else brand.surfacePrimaryTextSubdued,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                if (amount < 0) "−" + Money.format(-amount, currency)
+                else Money.formatOrFree(amount, stringResource(R.string.common_free), currency),
+                style = if (total) SessionsType.rowTitleStrong else SessionsType.rowSubtitle,
+                color = brand.surfacePrimaryText,
+            )
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        if (preview.discount > 0 || preview.tax > 0 || preview.giftCard > 0) {
+            row(stringResource(R.string.checkout_subtotal), preview.subtotal)
+        }
+        if (preview.discount > 0) row(stringResource(R.string.checkout_discount), -preview.discount)
+        checkoutTaxRows(preview.taxLines, preview.tax, stringResource(R.string.checkout_tax)).forEach { (label, cents) -> row(label, cents) }
+        if (preview.giftCard > 0) row(stringResource(R.string.checkout_gift_card), -minOf(preview.giftCard, preview.total))
+        HorizontalDivider(color = brand.surfacePrimaryTextSubdued.copy(alpha = 0.16f))
+        row(stringResource(R.string.checkout_amount_due), preview.amountDue, total = true)
+    }
+}
+
+/**
+ * One code: a field with Apply, or — once the preview credited it — the code
+ * with Remove. A code the server didn't credit says why under the field.
+ */
+@Composable
+private fun CodeEntry(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    applied: String?,
+    error: String?,
+    applying: Boolean,
+    onApply: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    val brand = LocalBrandTheme.current
+    if (applied != null) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.Check, contentDescription = null, tint = brand.positive)
+            Spacer(Modifier.width(Spacing.sm))
+            Text(
+                stringResource(R.string.checkout_code_applied, label, applied),
+                style = SessionsType.rowSubtitle,
+                color = brand.surfacePrimaryText,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onRemove) { Text(stringResource(R.string.checkout_remove_code)) }
+        }
+        return
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = value,
+                onValueChange = onValueChange,
+                shape = brandFieldShape(),
+                label = { Text(label) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(Spacing.sm))
+            TextButton(onClick = onApply, enabled = value.isNotBlank() && !applying) {
+                Text(stringResource(R.string.checkout_apply_code))
+            }
+        }
+        InlineError(error)
+    }
+}
+
+/**
+ * [amount] as said aloud: a membership's "$149.00 per month" (drawn "$149.00/month"), anything
+ * else the amount itself.
+ */
+@Composable
+internal fun spokenPrice(amount: String, product: Product): String {
+    if (product.kind != ProductKind.Membership) return amount
+    val cycle = billingCycleOf(product.billingInterval, product.billingCount) ?: return amount
+    return stringResource(R.string.product_detail_price_per, amount, period(cycle))
+}
+
+/** "Membership for Harbour Yoga Downtown", "Pass for …": what it is and whose. Null without a business name. */
+@Composable
+private fun productSubheading(kind: ProductKind, businessName: String?): String? {
+    val name = businessName?.takeIf { it.isNotBlank() } ?: return null
+    return when (kind) {
+        ProductKind.Membership -> stringResource(R.string.product_detail_membership_for, name)
+        ProductKind.Pass -> stringResource(R.string.product_detail_pass_for, name)
+        ProductKind.GiftCard -> stringResource(R.string.product_detail_gift_card_for, name)
+        ProductKind.Physical, ProductKind.Other -> stringResource(R.string.product_detail_product_by, name)
+    }
+}

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The product card, product sheet, checkout and purchased view (iPhone: SessionsVerticals Products.xcstrings). -->
+<resources>
+    <string name="product_card_about_gift_card">About this gift card</string>
+    <string name="product_card_about_membership">About this membership</string>
+    <string name="product_card_about_pass">About this pass</string>
+    <string name="product_card_about_physical">About this item</string>
+    <string name="product_card_book_appointment">Book an appointment</string>
+    <string name="product_card_book_class">Book a class</string>
+    <string name="product_card_book_game">Book a game</string>
+    <string name="product_card_book_session">Book a session</string>
+    <string name="product_card_book_showtime">Get tickets</string>
+    <string name="product_card_book_with_membership_appointment">Book an appointment with your membership</string>
+    <string name="product_card_book_with_membership_class">Book a class with your membership</string>
+    <string name="product_card_book_with_membership_game">Book a game with your membership</string>
+    <string name="product_card_book_with_membership_session">Book a session with your membership</string>
+    <string name="product_card_book_with_membership_showtime">Get tickets with your membership</string>
+    <string name="product_card_book_with_pass_appointment">Book an appointment with your pass</string>
+    <string name="product_card_book_with_pass_class">Book a class with your pass</string>
+    <string name="product_card_book_with_pass_game">Book a game with your pass</string>
+    <string name="product_card_book_with_pass_session">Book a session with your pass</string>
+    <string name="product_card_book_with_pass_showtime">Get tickets with your pass</string>
+    <string name="product_card_card_book">Book</string>
+    <string name="product_card_card_expires">Expires</string>
+    <string name="product_card_card_kind_gift_card">Gift card</string>
+    <string name="product_card_card_kind_membership">Membership</string>
+    <string name="product_card_card_kind_pass">Pass</string>
+    <string name="product_card_card_remaining">Remaining</string>
+    <string name="product_card_card_valid_for">Valid for</string>
+    <string name="product_card_checkout_gift_mode">Who it\'s for</string>
+    <string name="product_card_checkout_hide_summary">Hides the order summary</string>
+    <string name="product_card_checkout_order_summary">Order summary</string>
+    <string name="product_card_checkout_pay">Pay</string>
+    <string name="product_card_checkout_show_summary">Shows the order summary</string>
+    <string name="product_card_checkout_title">Checkout</string>
+    <string name="product_card_purchased_book_detail_membership">Pick a time on the schedule. Your membership is applied when you book.</string>
+    <string name="product_card_purchased_book_detail_pass">Pick a time on the schedule. Your pass is applied when you book.</string>
+    <string name="product_card_purchased_confirmation_sent">Confirmation sent</string>
+    <string name="product_card_purchased_confirmation_sent_detail">Your receipt is in your email</string>
+    <string name="product_card_purchased_gift_sent">Gift on its way</string>
+    <string name="product_card_purchased_gift_sent_detail">We email it to them when it\'s due</string>
+    <string name="product_card_purchased_paid_on">%1$s on</string>
+    <string name="product_card_purchased_paid_on_card">%1$s on %2$s ending in %3$s</string>
+    <string name="product_card_purchased_title">Purchase confirmed</string>
+    <string name="product_card_tag_gift_sent">Gift sent</string>
+    <string name="product_card_tag_purchased">Purchased</string>
+    <string name="product_card_tag_subscribed">Subscribed</string>
+</resources>

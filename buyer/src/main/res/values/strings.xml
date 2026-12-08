@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Shared copy. Each feature area keeps its own strings_<area>.xml beside this
+  file, and every key has French and Spanish twins under values-fr/ and values-es/ (lint fails on a
+  missing translation). Copy rules: no question marks, no "yet" in empty
+  states, no terminal punctuation on empty states.
+-->
+<resources>
+    <!-- Who a charge is from when the business's details have not loaded. -->
+    <string name="merchant_name_fallback" translatable="false">Sessions</string>
+
+    <!-- Tabs -->
+    <string name="tab_home">Home</string>
+    <string name="tab_schedule">Schedule</string>
+    <string name="tab_products">Products</string>
+    <!-- The white label's third tab: the buyer's account at this business. -->
+    <string name="tab_account">Account</string>
+    <string name="tab_settings">Settings</string>
+
+    <!-- Generic -->
+    <string name="common_back">Back</string>
+    <string name="common_close">Close</string>
+    <string name="common_more_actions">More actions</string>
+    <string name="common_done">Done</string>
+    <string name="common_cancel">Cancel</string>
+    <string name="common_continue">Continue</string>
+    <string name="common_free">Free</string>
+    <string name="common_see_all">See all</string>
+    <string name="common_payment_failed">Payment failed</string>
+</resources>

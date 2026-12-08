@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auth_prompt">Utilisez votre clé d’accès ou recevez un code de connexion par courriel.</string>
+    <string name="auth_prompt_code">Recevez un code de connexion par courriel.</string>
+    <string name="auth_error_invalid_email">Entrez une adresse courriel valide</string>
+    <string name="auth_error_code_length">Entrez le code à 6 chiffres</string>
+    <string name="auth_error_send_failed">Impossible d’envoyer le code. Réessayez.</string>
+    <string name="auth_error_code_failed">Ce code n’a pas fonctionné. Réessayez.</string>
+</resources>

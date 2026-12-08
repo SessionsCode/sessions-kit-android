@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="orders_title">Pedidos</string>
+    <string name="orders_purchases">Compras</string>
+    <string name="orders_search">Buscar pedidos</string>
+    <string name="orders_search_purchases">Buscar compras</string>
+    <string name="orders_search_clear">Borrar búsqueda</string>
+    <string name="orders_filter_type">Tipo</string>
+    <string name="orders_filter_any">Todos</string>
+    <string name="orders_kind_bookings">Reservas</string>
+    <string name="orders_kind_products">Productos</string>
+    <string name="orders_kind_passes">Pases</string>
+    <string name="orders_kind_memberships">Membresías</string>
+    <string name="orders_kind_gift_cards">Tarjetas de regalo</string>
+    <string name="orders_filter_business">Negocio</string>
+    <string name="orders_all_businesses">Todos los negocios</string>
+    <string name="orders_empty_title">No hay pedidos</string>
+    <string name="orders_empty_search">Ningún pedido coincide con tu búsqueda</string>
+    <string name="orders_purchases_empty_search">Ninguna compra coincide con tu búsqueda</string>
+    <string name="orders_placed_at">%1$s · %2$s</string>
+    <string name="orders_session_when">%1$s · %2$s</string>
+    <string name="orders_session_when_where">%1$s · %2$s · %3$s</string>
+    <string name="orders_item_with_quantity">%1$d× %2$s</string>
+    <string name="orders_balance_due">%1$s pendiente</string>
+    <string name="orders_awaiting_pickup">Esperando recogida</string>
+    <string name="orders_status_pending">Pendiente</string>
+    <string name="orders_status_cancelled">Cancelado</string>
+    <string name="orders_view_receipt">Ver recibo</string>
+    <string name="orders_receipt_failed">No se pudo abrir el recibo</string>
+    <string name="orders_paid_with">Pagado con %1$s</string>
+    <string name="orders_card">%1$s terminada en %2$s</string>
+    <string name="orders_card_unknown">una tarjeta</string>
+    <string name="orders_gift_card">tarjeta de regalo terminada en %1$s</string>
+    <string name="orders_gift_card_unknown">una tarjeta de regalo</string>
+    <string name="orders_in_person">Pagado en persona</string>
+    <string name="orders_in_person_short">En persona</string>
+</resources>

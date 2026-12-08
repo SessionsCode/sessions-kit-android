@@ -1,0 +1,738 @@
+package website.sessions.buyer.ui.leagues
+
+import website.sessions.core.util.loadCachedThenFresh
+import website.sessions.core.graphql.fromResponseCache
+import website.sessions.core.graphql.cachingResponses
+import website.sessions.core.graphql.GraphQlException
+import website.sessions.core.util.suspendRunCatching
+import website.sessions.core.util.rethrowIfCancellation
+import website.sessions.core.design.sessionsUserMessage
+import website.sessions.core.design.UserFacingException
+import androidx.annotation.StringRes
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import website.sessions.buyer.R
+import website.sessions.core.model.Id
+import website.sessions.core.util.LoadStatus
+import website.sessions.core.util.UiText
+import website.sessions.core.util.orUiText
+import website.sessions.core.util.toUiText
+import website.sessions.buyer.data.FixtureAnswer
+import website.sessions.buyer.data.FixtureDetail
+import website.sessions.buyer.data.FixtureLineup
+import website.sessions.buyer.data.FixtureRowAnswer
+import website.sessions.buyer.data.ForfeitSide
+import website.sessions.buyer.data.LineupPlayer
+import website.sessions.buyer.data.LeagueDetail
+import website.sessions.buyer.data.LeagueEntryResult
+import website.sessions.buyer.data.LeagueFixture
+import website.sessions.buyer.data.LeagueSummary
+import website.sessions.buyer.data.LeagueTeamRef
+import website.sessions.buyer.data.LeaguesRepository
+import website.sessions.buyer.data.OperationException
+import website.sessions.buyer.data.RegistrationFormState
+import website.sessions.buyer.data.RegistrationType
+import website.sessions.buyer.data.ScoreSheet
+import website.sessions.buyer.data.TeamIcon
+import website.sessions.buyer.data.TeamIconChange
+import website.sessions.buyer.data.TeamDetail
+import website.sessions.buyer.data.TeamInvite
+import website.sessions.buyer.data.TeamSummary
+import website.sessions.buyer.ui.checkout.CheckoutOutcome
+
+/**
+ * The copy to show for a failed call: a mutation's own `errors[0]` (an
+ * [OperationException]), a GraphQL error's message, or the localized
+ * [fallback] — never a transport or decoding exception's technical text.
+ */
+internal fun Throwable.toServerUiText(@StringRes fallback: Int): UiText =
+    (this as? OperationException)?.errors?.firstOrNull()?.message?.takeIf { it.isNotBlank() }?.let { UiText.Raw(it) }
+        ?: toUiText(fallback)
+
+class LeaguesSectionViewModel(private val repository: LeaguesRepository) : ViewModel() {
+    private val _leagues = MutableStateFlow<List<LeagueSummary>>(emptyList())
+    val leagues: StateFlow<List<LeagueSummary>> = _leagues.asStateFlow()
+
+    fun load(handle: String) {
+        // The leagues kept from the last visit draw with the page; the fresh list follows.
+        if (_leagues.value.isEmpty()) fromResponseCache { repository.businessLeagues(handle) }?.let { _leagues.value = it }
+        viewModelScope.launch {
+            suspendRunCatching { cachingResponses { repository.businessLeagues(handle) } }.onSuccess { _leagues.value = it }
+        }
+    }
+}
+
+class LeagueViewModel(private val repository: LeaguesRepository) : ViewModel() {
+    private val _state = MutableStateFlow<LoadStatus<LeagueDetail>>(LoadStatus.Idle)
+    val state: StateFlow<LoadStatus<LeagueDetail>> = _state.asStateFlow()
+
+    data class Schedule(
+        val fixtures: List<LeagueFixture> = emptyList(),
+        val loading: Boolean = false,
+        val hasMore: Boolean = true,
+        val cursor: String? = null,
+        val teamFilter: Id? = null,
+        val error: UiText? = null,
+        /** Fixtures whose "are you playing?" answer is on its way to the server. */
+        val answering: Set<Id> = emptySet(),
+    )
+
+    private val _schedule = MutableStateFlow(Schedule())
+    val schedule: StateFlow<Schedule> = _schedule.asStateFlow()
+
+    private var leagueId: Id? = null
+
+    /** Loads (or reloads) the league; [then] gets it once it has loaded. */
+    fun load(id: String, then: ((LeagueDetail) -> Unit)? = null) {
+        val league = Id(id)
+        leagueId = league
+        val job = _state.loadCachedThenFresh(viewModelScope, key = id) { repository.league(league) }
+        viewModelScope.launch {
+            job.join()
+            (_state.value as? LoadStatus.Loaded)?.let { then?.invoke(it.value) }
+        }
+    }
+
+    private val _roster = MutableStateFlow<LoadStatus<TeamDetail>>(LoadStatus.Idle)
+
+    /** The viewer's team's roster, for the Overview's roster card. */
+    val roster: StateFlow<LoadStatus<TeamDetail>> = _roster.asStateFlow()
+
+    /**
+     * Loads [team]'s roster with the Team page's own query, once per team: a
+     * failure leaves it [LoadStatus.Failed] and the card hides.
+     */
+    private var rosterTeam: Id? = null
+    private var rosterJob: Job? = null
+
+    /**
+     * Load [team]'s roster for the Overview, once per team: a load for another
+     * team replaces one in flight, and a failed load is tried again.
+     */
+    fun loadRoster(team: Id) {
+        val current = _roster.value
+        if (rosterTeam == team && (current is LoadStatus.Loading || current is LoadStatus.Loaded)) return
+        rosterJob?.cancel()
+        rosterTeam = team
+        _roster.value = LoadStatus.Loading
+        rosterJob = viewModelScope.launch {
+            _roster.value = try {
+                LoadStatus.Loaded(repository.team(team))
+            } catch (e: Exception) {
+                e.rethrowIfCancellation()
+                LoadStatus.Failed(e.message ?: "Couldn’t load the roster")
+            }
+        }
+    }
+
+    fun setTeamFilter(team: Id?) {
+        _schedule.value = Schedule(teamFilter = team)
+        loadMore()
+    }
+
+    fun loadMore() {
+        val current = _schedule.value
+        val league = leagueId
+        if (current.loading || !current.hasMore || league == null) return
+        _schedule.update { it.copy(loading = true) }
+        viewModelScope.launch {
+            try {
+                val page = repository.schedule(league, current.cursor, current.teamFilter)
+                _schedule.update {
+                    it.copy(
+                        fixtures = it.fixtures + page.fixtures,
+                        cursor = page.endCursor,
+                        hasMore = page.hasNextPage,
+                        loading = false,
+                        error = null,
+                    )
+                }
+            } catch (e: Exception) {
+                e.rethrowIfCancellation()
+                _schedule.update { it.copy(loading = false, error = e.toServerUiText(R.string.leagues_schedule_error)) }
+            }
+        }
+    }
+
+    private val _feedback = MutableStateFlow<LeaguesFeedback?>(null)
+    /** A failed answer from a schedule row, for the toast. */
+    val feedback: StateFlow<LeaguesFeedback?> = _feedback.asStateFlow()
+
+    fun clearFeedback() { _feedback.value = null }
+
+    /**
+     * The viewer's own answer from a schedule row. The row shows it at once
+     * and keeps it — no refetch, which would drop every page after the first
+     * (the web's `#ownAnswers`) — and goes back to what it said before, with
+     * the server's message, when the answer isn't recorded.
+     */
+    fun answer(fixture: LeagueFixture, answer: FixtureAnswer) {
+        val id = fixture.id
+        val current = _schedule.value
+        if (id in current.answering) return
+        val previous = current.fixtures.firstOrNull { it.id == id }?.viewerEntry ?: return
+        if (previous.answer == answer) return
+        _schedule.update { schedule ->
+            schedule.copy(
+                fixtures = schedule.fixtures.withViewerEntry(id, previous.copy(answer = answer, relayed = false)),
+                answering = schedule.answering + id,
+            )
+        }
+        viewModelScope.launch {
+            try {
+                repository.respond(id, answer, null)
+                _schedule.update { it.copy(answering = it.answering - id) }
+            } catch (e: Exception) {
+                e.rethrowIfCancellation()
+                _schedule.update { schedule ->
+                    schedule.copy(
+                        fixtures = schedule.fixtures.withViewerEntry(id, previous),
+                        answering = schedule.answering - id,
+                    )
+                }
+                _feedback.value = LeaguesFeedback.error(e.toServerUiText(R.string.design_generic_error))
+            }
+        }
+    }
+
+    private fun List<LeagueFixture>.withViewerEntry(id: Id, entry: FixtureRowAnswer) =
+        map { if (it.id == id) it.copy(viewerEntry = entry) else it }
+}
+
+/**
+ * Enters a team or free agent into a division: draft the team when it's new,
+ * mint the entry through `checkout`, present Stripe when money is owed, then
+ * `completePurchase` — the web's `PublicLeagueSheet` sequence.
+ */
+class LeagueSignUpViewModel(
+    private val repository: LeaguesRepository,
+    val detail: LeagueDetail,
+    /** Uploads a drafted team's icon; null where the host can't upload. */
+    private val uploadIcon: (suspend (ByteArray) -> TeamIcon)? = null,
+) : ViewModel() {
+    enum class Mode { Team, Individual }
+
+    sealed interface TeamChoice {
+        data class Existing(val id: Id) : TeamChoice
+        data object New : TeamChoice
+    }
+
+    data class State(
+        val divisionId: Id?,
+        val mode: Mode,
+        val teamChoice: TeamChoice,
+        val newTeamName: String = "",
+        /** The drafted team's icon, uploaded but not attached until `createTeam`. */
+        val newTeamIcon: TeamIcon? = null,
+        val uploadingIcon: Boolean = false,
+        val form: RegistrationFormState,
+        val draftedTeams: List<LeagueTeamRef> = emptyList(),
+        val submitting: Boolean = false,
+        val error: UiText? = null,
+        val completed: Boolean = false,
+        val completedTeamId: Id? = null,
+    )
+
+    private val _state = MutableStateFlow(initialState())
+    val state: StateFlow<State> = _state.asStateFlow()
+
+    /** Paid for but not fulfilled; the next submit only completes it — minting again would charge twice. */
+    private var paidPurchaseId: Id? = null
+    private var paidTeamId: Id? = null
+
+    val openDivisions get() = detail.divisions.filter { it.availability.acceptsEntries }
+
+    private fun initialState(): State {
+        val division = detail.divisions.firstOrNull { it.availability.acceptsEntries }
+        val mode = if (division != null && !division.availability.acceptsTeams && division.availability.acceptsIndividuals) Mode.Individual else Mode.Team
+        val teams = detail.viewerTeams.filter { team -> division == null || team.id !in division.teamIds }
+        return State(
+            divisionId = division?.id,
+            mode = mode,
+            teamChoice = teams.firstOrNull()?.let { TeamChoice.Existing(it.id) } ?: TeamChoice.New,
+            form = RegistrationFormState(detail.blocks, registrationType = mode.registrationType),
+        )
+    }
+
+    private val Mode.registrationType get() = if (this == Mode.Team) RegistrationType.Team else RegistrationType.Individual
+
+    fun division(state: State = _state.value) = detail.divisions.firstOrNull { it.id == state.divisionId }
+
+    /** The viewer's teams not already entered in the chosen division, plus any drafted here. */
+    fun teamOptions(state: State = _state.value): List<LeagueTeamRef> {
+        val division = division(state)
+        val eligible = detail.viewerTeams.filter { division == null || it.id !in division.teamIds }
+        return eligible + state.draftedTeams.filter { drafted -> eligible.none { it.id == drafted.id } }
+    }
+
+    fun price(state: State = _state.value): Int? =
+        if (state.mode == Mode.Team) detail.teamPriceSubunits else detail.individualPriceSubunits
+
+    fun selectDivision(id: Id) = _state.update { current ->
+        val division = detail.divisions.firstOrNull { it.id == id } ?: return@update current
+        val mode = when {
+            current.mode == Mode.Team && !division.availability.acceptsTeams && division.availability.acceptsIndividuals -> Mode.Individual
+            current.mode == Mode.Individual && !division.availability.acceptsIndividuals && division.availability.acceptsTeams -> Mode.Team
+            else -> current.mode
+        }
+        current.copy(divisionId = id, mode = mode, form = current.form.copy(registrationType = mode.registrationType))
+    }
+
+    fun selectMode(mode: Mode) = _state.update { it.copy(mode = mode, form = it.form.copy(registrationType = mode.registrationType)) }
+    fun selectTeam(choice: TeamChoice) = _state.update { it.copy(teamChoice = choice) }
+    fun setNewTeamName(name: String) = _state.update { it.copy(newTeamName = name) }
+    fun removeNewTeamIcon() = _state.update { it.copy(newTeamIcon = null) }
+
+    /** Uploads a picked picture as the drafted team's icon; null [bytes] couldn't be read. */
+    fun uploadNewTeamIcon(bytes: ByteArray?) {
+        val uploadIcon = uploadIcon ?: return
+        if (bytes == null) {
+            _state.update { it.copy(error = UiText.Res(R.string.community_icon_upload_failed)) }
+            return
+        }
+        _state.update { it.copy(uploadingIcon = true, error = null) }
+        viewModelScope.launch {
+            try {
+                val icon = uploadIcon(bytes)
+                _state.update { it.copy(newTeamIcon = icon) }
+            } catch (e: Exception) {
+                e.rethrowIfCancellation()
+                _state.update { it.copy(error = UiText.Res(uploadFailureRes(e))) }
+            } finally {
+                _state.update { it.copy(uploadingIcon = false) }
+            }
+        }
+    }
+    fun updateForm(form: RegistrationFormState) = _state.update { it.copy(form = form) }
+
+    fun canSubmit(state: State = _state.value): Boolean {
+        val division = division(state) ?: return false
+        if (state.submitting || state.completed || state.uploadingIcon) return false
+        when (state.mode) {
+            Mode.Team -> {
+                if (!division.availability.acceptsTeams) return false
+                if (state.teamChoice is TeamChoice.New && state.newTeamName.isBlank()) return false
+            }
+            Mode.Individual -> if (!division.availability.acceptsIndividuals) return false
+        }
+        return state.form.isComplete
+    }
+
+    /**
+     * [pay] presents Stripe for a minted intent. The caller owns the sheet
+     * because the Stripe launcher is bound to a composable.
+     */
+    fun submit(pay: suspend (clientSecret: String, stripeAccountId: String?) -> CheckoutOutcome) {
+        val start = _state.value
+        val division = division(start) ?: return
+        if (!canSubmit(start)) return
+        _state.update { it.copy(submitting = true, error = null) }
+        paidPurchaseId?.let { purchase ->
+            viewModelScope.launch { fulfil(start, purchase, paidTeamId) }
+            return
+        }
+        viewModelScope.launch {
+            try {
+                var teamId: Id? = null
+                if (start.mode == Mode.Team) {
+                    teamId = when (val choice = start.teamChoice) {
+                        is TeamChoice.Existing -> choice.id
+                        TeamChoice.New -> {
+                            val team = repository.createTeam(start.newTeamName.trim(), start.newTeamIcon?.id)
+                            // The team exists now even if the entry fails, so a
+                            // retry picks it instead of drafting a duplicate.
+                            _state.update {
+                                it.copy(
+                                    draftedTeams = it.draftedTeams + team,
+                                    teamChoice = TeamChoice.Existing(team.id),
+                                    newTeamName = "",
+                                    newTeamIcon = null,
+                                )
+                            }
+                            team.id
+                        }
+                    }
+                }
+                when (val result = repository.enter(division.id, teamId, start.form.formData())) {
+                    is LeagueEntryResult.Failed -> fail(result.message.orUiText(R.string.design_generic_error))
+                    is LeagueEntryResult.Completed -> finish(start, teamId)
+                    is LeagueEntryResult.NeedsPayment -> when (val outcome = pay(result.clientSecret, result.stripeAccountId)) {
+                        is CheckoutOutcome.Completed -> fulfil(start, result.purchaseId, teamId)
+                        is CheckoutOutcome.Canceled -> _state.update { it.copy(submitting = false) }
+                        is CheckoutOutcome.Failed -> fail(outcome.message.orUiText(R.string.common_payment_failed))
+                    }
+                }
+            } catch (e: Exception) {
+                e.rethrowIfCancellation()
+                fail(e.toServerUiText(R.string.design_generic_error))
+            }
+        }
+    }
+
+    private suspend fun fulfil(start: State, purchaseId: Id, teamId: Id?) {
+        try {
+            repository.completeEntry(purchaseId)
+            paidPurchaseId = null
+            finish(start, teamId)
+        } catch (e: Exception) {
+            e.rethrowIfCancellation()
+            paidPurchaseId = purchaseId
+            paidTeamId = teamId
+            fail(e.toServerUiText(R.string.leagues_signup_unfinished))
+        }
+    }
+
+    private suspend fun finish(start: State, teamId: Id?) {
+        val business = detail.businessId
+        if (start.form.hasEmailMarketingBlock && start.form.emailMarketingConsent && business != null) {
+            // Best effort: the entry stands whether or not the opt-in lands.
+            suspendRunCatching { repository.grantMarketingConsent(business) }
+        }
+        _state.update { it.copy(submitting = false, completed = true, completedTeamId = teamId) }
+    }
+
+    private fun fail(message: UiText) = _state.update { it.copy(submitting = false, error = message) }
+}
+
+/** The server refused the picture: say what it takes. A dropped connection gets its own message. */
+private fun uploadFailureRes(e: Exception): Int =
+    if (e is java.io.IOException || e is GraphQlException.Transport) R.string.community_icon_upload_network else R.string.community_icon_upload_failed
+
+class FixtureViewModel(private val repository: LeaguesRepository) : ViewModel() {
+    private val _state = MutableStateFlow<LoadStatus<FixtureDetail>>(LoadStatus.Idle)
+    val state: StateFlow<LoadStatus<FixtureDetail>> = _state.asStateFlow()
+
+    private val _working = MutableStateFlow(false)
+    val working: StateFlow<Boolean> = _working.asStateFlow()
+
+    private val _actionError = MutableStateFlow<UiText?>(null)
+    val actionError: StateFlow<UiText?> = _actionError.asStateFlow()
+
+    private var fixtureId = Id("")
+
+    fun load(id: String) {
+        fixtureId = Id(id)
+        _state.loadCachedThenFresh(viewModelScope, key = id) { repository.fixture(fixtureId) }
+    }
+
+    private val _feedback = MutableStateFlow<LeaguesFeedback?>(null)
+    /** What the last action did, for the toast. */
+    val feedback: StateFlow<LeaguesFeedback?> = _feedback.asStateFlow()
+
+    fun clearFeedback() { _feedback.value = null }
+    fun clearActionError() { _actionError.value = null }
+
+    /** The viewer's own answer, or a teammate's for a captain. */
+    fun respond(player: LineupPlayer, answer: FixtureAnswer) = perform(
+        onDone = {
+            _feedback.value = if (player.isViewer) {
+                LeaguesFeedback(R.string.leagues_answer_saved, answerArg = answer)
+            } else {
+                LeaguesFeedback(R.string.leagues_answer_saved_for, args = listOf(player.name), answerArg = answer)
+            }
+        },
+        onError = { _feedback.value = LeaguesFeedback.error(it) },
+    ) { repository.respond(fixtureId, answer, if (player.isViewer) null else player.participantId) }
+
+    fun addSubstitute(lineup: FixtureLineup, name: String, email: String, onDone: () -> Unit) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        perform(onDone = {
+            _feedback.value = LeaguesFeedback(R.string.leagues_substitute_added, args = listOf(trimmed))
+            onDone()
+        }) { repository.addSubstitute(fixtureId, lineup.teamId, trimmed, email.trim().takeIf { it.isNotEmpty() }) }
+    }
+
+    /**
+     * Run behind the shared confirmation, which reports the outcome: removes
+     * the substitute and refetches, or throws the server's message.
+     */
+    suspend fun removeSubstitute(player: LineupPlayer) {
+        try {
+            repository.removeSubstitute(player.bookingId)
+        } catch (e: Exception) {
+            e.rethrowIfCancellation()
+            throw e.sessionsUserMessage()?.let { UserFacingException(it) } ?: e
+        }
+        suspendRunCatching { repository.fixture(fixtureId) }.onSuccess { _state.value = LoadStatus.Loaded(it) }
+    }
+
+    /** "Something else": the captain's own words, which the organizer needs. */
+    fun dispute(reason: String, onDone: () -> Unit) {
+        val trimmed = reason.trim()
+        if (trimmed.isEmpty()) {
+            _actionError.value = UiText.Res(R.string.community_dispute_need_reason)
+            return
+        }
+        perform(onDone = {
+            _feedback.value = LeaguesFeedback(R.string.leagues_dispute_sent)
+            onDone()
+        }) { repository.dispute(fixtureId, trimmed) }
+    }
+
+    /**
+     * "The score is wrong": a corrected scoreline staff can apply verbatim,
+     * and an optional note. Refuses a grid that decides nothing, and one
+     * identical to the recorded result, as the web does.
+     */
+    fun disputeScore(sheet: ScoreSheet, note: String, onDone: () -> Unit) {
+        val payload = sheet.payload()
+        when {
+            payload == null -> _actionError.value = UiText.Res(R.string.community_dispute_need_score)
+            !sheet.isDirty -> _actionError.value = UiText.Res(R.string.community_dispute_need_different_score)
+            else -> perform(onDone = {
+                _feedback.value = LeaguesFeedback(R.string.leagues_dispute_sent)
+                onDone()
+            }) { repository.dispute(fixtureId, note.trim(), payload.second) }
+        }
+    }
+
+    fun reportScore(sheet: ScoreSheet, onDone: () -> Unit) = perform(onDone) { repository.reportScore(fixtureId, sheet) }
+    fun reportForfeit(side: ForfeitSide, onDone: () -> Unit) = perform(onDone) { repository.reportForfeit(fixtureId, side) }
+    fun setPostponed(postponed: Boolean, onDone: () -> Unit) = perform(onDone) { repository.setPostponed(fixtureId, postponed) }
+
+    private fun perform(onDone: () -> Unit, onError: (UiText) -> Unit = {}, action: suspend () -> Unit) {
+        _working.value = true
+        _actionError.value = null
+        viewModelScope.launch {
+            try {
+                action()
+                _state.value = LoadStatus.Loaded(repository.fixture(fixtureId))
+                onDone()
+            } catch (e: Exception) {
+                e.rethrowIfCancellation()
+                val message = e.toServerUiText(R.string.design_generic_error)
+                _actionError.value = message
+                onError(message)
+            } finally {
+                _working.value = false
+            }
+        }
+    }
+}
+
+class MyTeamsViewModel(private val repository: LeaguesRepository) : ViewModel() {
+    private val _teams = MutableStateFlow<List<TeamSummary>>(emptyList())
+    val teams: StateFlow<List<TeamSummary>> = _teams.asStateFlow()
+
+    fun load(businessHandle: String?) {
+        if (_teams.value.isEmpty()) fromResponseCache { repository.myTeams(businessHandle) }?.let { _teams.value = it }
+        viewModelScope.launch {
+            suspendRunCatching { cachingResponses { repository.myTeams(businessHandle) } }.onSuccess { _teams.value = it }
+        }
+    }
+}
+
+class TeamViewModel(
+    private val repository: LeaguesRepository,
+    /** Uploads a picked team icon; null where the host can't upload. */
+    private val uploadIcon: (suspend (ByteArray) -> TeamIcon)? = null,
+) : ViewModel() {
+    private val _state = MutableStateFlow<LoadStatus<TeamDetail>>(LoadStatus.Idle)
+    val state: StateFlow<LoadStatus<TeamDetail>> = _state.asStateFlow()
+
+    private val _inviteUrl = MutableStateFlow<String?>(null)
+    val inviteUrl: StateFlow<String?> = _inviteUrl.asStateFlow()
+
+    private val _creatingInvite = MutableStateFlow(false)
+    val creatingInvite: StateFlow<Boolean> = _creatingInvite.asStateFlow()
+
+    private val _error = MutableStateFlow<UiText?>(null)
+    val error: StateFlow<UiText?> = _error.asStateFlow()
+
+    private val _saving = MutableStateFlow(false)
+    /** A save in flight from one of the roster's sheets. */
+    val saving: StateFlow<Boolean> = _saving.asStateFlow()
+
+    private val _actionError = MutableStateFlow<UiText?>(null)
+    /** The open sheet's error, shown beside its fields. */
+    val actionError: StateFlow<UiText?> = _actionError.asStateFlow()
+
+    private val _uploadingIcon = MutableStateFlow(false)
+    /** A picked team icon on its way up, from the branding sheet. */
+    val uploadingIcon: StateFlow<Boolean> = _uploadingIcon.asStateFlow()
+
+    /** Whether this screen can upload a team icon at all. */
+    val canUploadIcon: Boolean get() = uploadIcon != null
+
+    /**
+     * Uploads a picked picture for the branding sheet. Nothing is saved until
+     * the sheet's Save runs. Null (with the sheet's error set) on failure.
+     */
+    suspend fun uploadIcon(bytes: ByteArray?): TeamIcon? {
+        val uploadIcon = uploadIcon ?: return null
+        if (bytes == null) {
+            _actionError.value = UiText.Res(R.string.community_icon_upload_failed)
+            return null
+        }
+        _uploadingIcon.value = true
+        _actionError.value = null
+        return try {
+            uploadIcon(bytes)
+        } catch (e: Exception) {
+            e.rethrowIfCancellation()
+            _actionError.value = UiText.Res(uploadFailureRes(e))
+            null
+        } finally {
+            _uploadingIcon.value = false
+        }
+    }
+
+    fun reportActionError(message: UiText) { _actionError.value = message }
+
+    private val _feedback = MutableStateFlow<LeaguesFeedback?>(null)
+    val feedback: StateFlow<LeaguesFeedback?> = _feedback.asStateFlow()
+
+    private var teamId = Id("")
+
+    fun load(id: String) {
+        teamId = Id(id)
+        // A failed refetch after a save keeps the team on screen.
+        _state.loadCachedThenFresh(viewModelScope, key = id) { repository.team(Id(id)) }
+    }
+
+    fun clearFeedback() { _feedback.value = null }
+    fun clearActionError() { _actionError.value = null }
+
+    fun setAvailability(member: TeamDetail.Member, out: Boolean, reason: String?, note: String, expectedReturn: LocalDate?, onDone: () -> Unit) =
+        save(onDone = {
+            _feedback.value = when {
+                member.isViewer && out -> LeaguesFeedback(R.string.leagues_availability_saved_own_out)
+                member.isViewer -> LeaguesFeedback(R.string.leagues_availability_saved_own_available)
+                out -> LeaguesFeedback(R.string.leagues_availability_saved_out, args = listOf(member.name))
+                else -> LeaguesFeedback(R.string.leagues_availability_saved_available, args = listOf(member.name))
+            }
+            onDone()
+        }) { repository.setAvailability(teamId, member.participantId, out, reason, note, expectedReturn) }
+
+    fun transferCaptaincy(member: TeamDetail.Member, leagues: List<TeamDetail.CaptainedLeague>, onDone: () -> Unit) {
+        if (leagues.isEmpty()) return
+        save(onDone = {
+            _feedback.value = if (leagues.size == 1) {
+                LeaguesFeedback(R.string.leagues_hand_over_success, args = listOf(leagues[0].name, member.name))
+            } else {
+                LeaguesFeedback(R.string.leagues_hand_over_success_many, args = listOf(leagues.size.toString(), member.name))
+            }
+            onDone()
+        }) { repository.transferCaptaincy(teamId, leagues.map { it.id }, member.participantId) }
+    }
+
+    /** [icon] is what the sheet shows; it is sent only when it differs from the saved one. */
+    fun updateBranding(
+        icon: TeamIcon?,
+        abbreviation: String,
+        primary: List<String>,
+        homeJersey: List<String>,
+        awayJersey: List<String>,
+        onDone: () -> Unit,
+    ) {
+        val saved = (_state.value as? LoadStatus.Loaded)?.value?.branding?.icon?.id
+        val change = when {
+            icon?.id == saved -> TeamIconChange.Unchanged
+            icon == null -> TeamIconChange.Remove
+            else -> TeamIconChange.Set(icon.id)
+        }
+        save(onDone = {
+            _feedback.value = LeaguesFeedback(R.string.leagues_branding_saved)
+            onDone()
+        }) { repository.updateBranding(teamId, abbreviation, primary, homeJersey, awayJersey, change) }
+    }
+
+    /** Runs a roster mutation, then refetches so every row reflects it. */
+    private fun save(onDone: () -> Unit, action: suspend () -> Unit) {
+        _saving.value = true
+        _actionError.value = null
+        viewModelScope.launch {
+            try {
+                action()
+                suspendRunCatching { repository.team(teamId) }.onSuccess { _state.value = LoadStatus.Loaded(it) }
+                onDone()
+            } catch (e: Exception) {
+                e.rethrowIfCancellation()
+                _actionError.value = e.toServerUiText(R.string.design_generic_error)
+            } finally {
+                _saving.value = false
+            }
+        }
+    }
+
+    fun createInvite(team: Id) {
+        _creatingInvite.value = true
+        _error.value = null
+        viewModelScope.launch {
+            try {
+                _inviteUrl.value = repository.createInviteLink(team)
+            } catch (e: Exception) {
+                e.rethrowIfCancellation()
+                _error.value = e.toServerUiText(R.string.leagues_team_invite_error)
+            } finally {
+                _creatingInvite.value = false
+            }
+        }
+    }
+}
+
+/**
+ * The accept screen for a team invite link: the invite read anonymously, then
+ * again as the viewer once they sign in, and `acceptTeamInvite`.
+ */
+class TeamInviteViewModel(private val repository: LeaguesRepository) : ViewModel() {
+    sealed interface Status {
+        data object Loading : Status
+        data object Failed : Status
+        data object NotFound : Status
+        data class Loaded(val invite: TeamInvite) : Status
+    }
+
+    private val _status = MutableStateFlow<Status>(Status.Loading)
+    val status: StateFlow<Status> = _status.asStateFlow()
+
+    private val _accepting = MutableStateFlow(false)
+    val accepting: StateFlow<Boolean> = _accepting.asStateFlow()
+
+    /** The team the viewer just joined. */
+    private val _joined = MutableStateFlow<Pair<Id, String>?>(null)
+    val joined: StateFlow<Pair<Id, String>?> = _joined.asStateFlow()
+
+    private val _error = MutableStateFlow<UiText?>(null)
+    val error: StateFlow<UiText?> = _error.asStateFlow()
+
+    private var token = ""
+
+    fun load(token: String) {
+        this.token = token
+        if (_status.value !is Status.Loaded) _status.value = Status.Loading
+        viewModelScope.launch {
+            try {
+                _status.value = repository.teamInvite(token)?.let { Status.Loaded(it) } ?: Status.NotFound
+            } catch (e: Exception) {
+                e.rethrowIfCancellation()
+                if (_status.value !is Status.Loaded) _status.value = Status.Failed
+            }
+        }
+    }
+
+    fun accept() {
+        val invite = (_status.value as? Status.Loaded)?.invite ?: return
+        if (_accepting.value) return
+        _accepting.value = true
+        _error.value = null
+        viewModelScope.launch {
+            try {
+                _joined.value = repository.acceptInvite(token) ?: (invite.teamId to invite.teamName)
+            } catch (e: Exception) {
+                e.rethrowIfCancellation()
+                _error.value = e.toServerUiText(R.string.design_generic_error)
+            } finally {
+                _accepting.value = false
+            }
+        }
+    }
+}

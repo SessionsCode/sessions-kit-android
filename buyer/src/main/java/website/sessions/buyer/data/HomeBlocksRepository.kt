@@ -1,0 +1,365 @@
+package website.sessions.buyer.data
+
+import kotlinx.serialization.Serializable
+import website.sessions.core.social.SocialLink
+import website.sessions.core.social.SocialLinks
+import website.sessions.core.graphql.GraphQlClient
+import website.sessions.core.graphql.GraphQlConnection
+import website.sessions.core.graphql.cached
+import website.sessions.core.graphql.execute
+import website.sessions.buyer.ui.account.AboutTags
+
+// region Domain
+
+/** A staff member a `staffCarousel` references by id. */
+data class HomeStaffMember(val id: String, val name: String, val bio: String?, val imageUrl: String?)
+
+/** An activity an `activityCarousel` references by id. */
+data class HomeActivity(val id: String, val name: String, val description: String?, val coverImageUrl: String?)
+
+/** One review card for the `reviews` block. */
+data class HomeReview(
+    val id: String,
+    val authorName: String,
+    val authorAvatarUrl: String?,
+    val rating: Int,
+    val body: String?,
+    /** The business's public reply, when it wrote one. */
+    val response: String?,
+)
+
+/**
+ * The business's configured home page plus the live records the blocks read.
+ * [blocks] is what the server sent (hidden ones included); render
+ * [renderedBlocks].
+ */
+data class HomePage(
+    val businessName: String,
+    val primaryLocationName: String?,
+    val currencyCode: String,
+    /** The business's customer phone number, offered on its location card. */
+    val phone: String? = null,
+    val blocks: List<HomePageBlock>,
+    val staff: List<HomeStaffMember>,
+    val activities: List<HomeActivity>,
+    /** Empty when the business has no reviews — the block then renders nothing. */
+    val reviews: List<HomeReview>,
+    val reviewCount: Int,
+    val reviewAverage: Double?,
+    val socialLinks: List<SocialLink>,
+    /** Whether the lead-capture block can record a subscription at all. */
+    val emailMarketingCollecting: Boolean,
+    val emailMarketingDescriptor: String?,
+    /** The platform Mapbox token (root `services.mapBox.token`), for the location block's map. */
+    val mapboxToken: String? = null,
+    /** `channels.public.locationPages`: the business turned per-location pages on. */
+    val locationPages: Boolean = false,
+    /** Every location, the primary flagged, for the switcher and a following location block. */
+    val locations: List<PublicLocation> = emptyList(),
+    /**
+     * The location the buyer picked in the switcher, or null for "All
+     * locations". Set with [atLocation]; ignored while [hasLocationPages] is false.
+     */
+    val selectedLocationId: String? = null,
+    /** `Business.highlights`, known values only, in the business's order (the `highlights` block). */
+    val highlights: List<AboutTag> = emptyList(),
+    /** `Business.amenities`, known values only (the `amenities` block). */
+    val amenities: List<AboutTag> = emptyList(),
+    /** The visible policies, in the business's order: Home's footer links. */
+    val policies: List<PolicyLink> = emptyList(),
+    /** The business's calendar feed to subscribe to, linked from Home's footer. */
+    val calendarUrl: String? = null,
+    /** The same calendar in Google Calendar. */
+    val googleCalendarUrl: String? = null,
+    /** The business's public page on the web (`url.go`), linked from Home's footer. */
+    val publicPageUrl: String? = null,
+) {
+    /**
+     * The locations the `locations` block lists: on a location's page only
+     * that one (the switcher already says there are others), else every one.
+     */
+    val coveredLocations: List<PublicLocation>
+        get() = currentLocation?.let(::listOf) ?: locations
+
+    /** Per-location pages are on and there are two or more locations: the switcher shows. */
+    val hasLocationPages: Boolean
+        get() = locationPagesActive(locationPages, locations)
+
+    /** The selected location; null on "All locations" and while per-location pages are off. */
+    val currentLocation: PublicLocation?
+        get() = currentPublicLocation(locationPages, locations, selectedLocationId)
+
+    /** The name the hero's location line shows: the selected location, else the primary (else the first). */
+    val heroLocationName: String?
+        get() = featuredPublicLocation(currentLocation, locations)?.name?.takeIf { it.isNotBlank() }
+            ?: primaryLocationName
+
+    /**
+     * The street beside the place in the hero's switcher line, as the web's
+     * `Hero` place line. At a selected location, its street's first part
+     * ("100 Harbour St"), else its full address. A business with one page
+     * for all of it (a brand's single-studio franchise, whose switcher lists
+     * the brand's other businesses) keeps its primary location's address, as
+     * a hero without a switcher does, unless the operator wrote a
+     * subheadline. Null on the all-locations page of a business with
+     * per-location pages.
+     */
+    val heroStreet: String?
+        get() {
+            currentLocation?.let { return streetLine(it.street) ?: it.address.takeIf { address -> address.isNotBlank() } }
+            if (hasLocationPages) return null
+            val subheadline = renderedBlocks.firstOrNull { it.kind == HomeBlockKind.Hero }?.hero?.subheadline
+            if (!subheadline.isNullOrEmpty()) return null
+            return featuredPublicLocation(null, locations)?.address?.trim()?.takeIf { it.isNotBlank() }
+        }
+
+    /** This page as the buyer sees it at [locationId] (null: all locations). */
+    fun atLocation(locationId: String?): HomePage =
+        if (locationId == selectedLocationId) this else copy(selectedLocationId = locationId)
+
+    /**
+     * The visible blocks in order or, for a business that never configured
+     * the builder, the web's default page: hero → schedule → reviews. On
+     * per-location pages, a block scoped to other locations is left out and a
+     * location block left on the primary follows the selected location.
+     */
+    val renderedBlocks: List<HomePageBlock>
+        get() {
+            val rendered = renderedBlocks(blocks)
+            val active = hasLocationPages
+            if (!active) return rendered
+            val current = currentLocation
+            return rendered
+                .filter { blockShowsAtLocation(it, current?.id, active) }
+                .map { followCurrentLocation(it, current) }
+        }
+
+    companion object {
+        fun renderedBlocks(blocks: List<HomePageBlock>): List<HomePageBlock> {
+            val visible = blocks.filter { it.visible }
+            if (visible.isNotEmpty()) return visible
+            return listOf(
+                HomePageBlock(id = "hero", kind = HomeBlockKind.Hero),
+                HomePageBlock(id = "schedule", kind = HomeBlockKind.Schedule),
+                HomePageBlock(id = "reviews", kind = HomeBlockKind.Reviews, reviews = ReviewsBlockConfig()),
+            )
+        }
+    }
+}
+
+/** What a lead-capture submission came back with. */
+sealed interface LeadSubscribeResult {
+    data object Subscribed : LeadSubscribeResult
+
+    /** [message] is the server's own wording when it gave one. */
+    data class Failed(val message: String?) : LeadSubscribeResult
+}
+
+// endregion
+
+// region Wire
+
+@Serializable internal data class HomeImageRefDto(val url: String? = null, val thumbhash: String? = null)
+
+@Serializable internal data class HomeStaffNameDto(val full: String = "")
+
+@Serializable internal data class HomeStaffDto(
+    val id: String,
+    val name: HomeStaffNameDto = HomeStaffNameDto(),
+    val bio: String? = null,
+    val profileImage: HomeImageRefDto? = null,
+)
+
+@Serializable internal data class HomeActivityDto(
+    val id: String,
+    val name: String,
+    val description: String? = null,
+    val coverImage: HomeImageRefDto? = null,
+)
+
+@Serializable internal data class HomeReviewAuthorDto(val name: String = "", val avatar: HomeImageRefDto? = null)
+
+@Serializable internal data class HomeReviewResponseDto(val body: String? = null)
+
+@Serializable internal data class HomeReviewDto(
+    val id: String,
+    val rating: Int = 0,
+    val body: String? = null,
+    val author: HomeReviewAuthorDto = HomeReviewAuthorDto(),
+    val response: HomeReviewResponseDto? = null,
+)
+
+@Serializable internal data class HomeReviewSummaryDto(val count: Int = 0, val average: Double? = null)
+
+@Serializable internal data class HomeLocationDto(
+    val id: String = "",
+    val name: String? = null,
+    val slug: String = "",
+    val isPrimary: Boolean = false,
+    val address: String? = null,
+    val addressStreet: String? = null,
+    val addressCity: String? = null,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val description: String? = null,
+    val hours: List<WeeklyHoursDay>? = null,
+)
+
+@Serializable internal data class HomeCurrencyDto(val currency: String? = null)
+
+@Serializable internal data class HomeEmailMarketingDto(val collecting: Boolean = false, val descriptor: String? = null)
+
+@Serializable internal data class HomePublicChannelDto(
+    val homePageBlocks: List<HomePageBlock> = emptyList(),
+    val locationPages: Boolean = false,
+)
+
+@Serializable internal data class HomeChannelsDto(val public: HomePublicChannelDto? = null)
+
+@Serializable internal data class HomeContactDto(val phone: String? = null)
+
+@Serializable internal data class HomeBusinessDto(
+    val name: String = "",
+    val localization: HomeCurrencyDto = HomeCurrencyDto(),
+    val contact: HomeContactDto? = null,
+    val emailMarketing: HomeEmailMarketingDto = HomeEmailMarketingDto(),
+    val channels: HomeChannelsDto? = null,
+    val staffMembers: GraphQlConnection<HomeStaffDto> = GraphQlConnection(),
+    val activities: GraphQlConnection<HomeActivityDto> = GraphQlConnection(),
+    val reviewSummary: HomeReviewSummaryDto = HomeReviewSummaryDto(),
+    val reviews: GraphQlConnection<HomeReviewDto> = GraphQlConnection(),
+    val metadata: List<MetadataEntryDto> = emptyList(),
+    val locations: GraphQlConnection<HomeLocationDto> = GraphQlConnection(),
+    val highlights: List<String> = emptyList(),
+    val amenities: List<String> = emptyList(),
+    val calendar: HomeCalendarDto? = null,
+    val url: HomeUrlDto? = null,
+    val policies: PoliciesDto = PoliciesDto(),
+)
+
+@Serializable internal data class HomeCalendarDto(val url: String? = null, val googleUrl: String? = null)
+
+@Serializable internal data class HomeUrlDto(val go: String? = null)
+
+@Serializable internal data class HomeBlocksPageData(
+    val business: HomeBusinessDto? = null,
+    val services: HomeServicesDto? = null,
+)
+
+@Serializable internal data class HomeMapBoxDto(val token: String? = null)
+
+@Serializable internal data class HomeServicesDto(val mapBox: HomeMapBoxDto? = null)
+
+@Serializable private data class HomeBlocksHandleVars(val handle: String)
+
+@Serializable private data class SubscribeVars(val email: String, val name: String?, val botChallengeToken: String?)
+
+@Serializable internal data class SubscribeErrorDto(val field: String? = null, val message: String = "")
+
+@Serializable internal data class SubscribeResultDto(val subscribed: Boolean = false, val errors: List<SubscribeErrorDto> = emptyList())
+
+@Serializable internal data class SubscribeData(val subscribeToMarketingEmails: SubscribeResultDto? = null)
+
+// endregion
+
+/**
+ * Loads the home page blocks for the app's business, and records a
+ * lead-capture subscription. The subscription is business-scoped on the
+ * server (`context.business` is pinned to the page's own handle), so it goes
+ * to that business's `/@handle/api/graphql` through [businessClient].
+ */
+class HomeBlocksRepository(
+    private val client: GraphQlClient,
+    private val businessClient: (handle: String) -> GraphQlClient,
+) {
+    suspend fun page(handle: String): HomePage =
+        client.execute<HomeBlocksHandleVars, HomeBlocksPageData>(
+            HomeBlocksDocuments.PAGE_NAME,
+            HomeBlocksDocuments.PAGE,
+            HomeBlocksHandleVars(handle),
+            cacheResponse = true,
+        ).toPage()
+
+    /**
+     * The page [page] last loaded for [handle], from the response cache — what
+     * Home draws at once on a later launch while the fresh page loads.
+     */
+    fun cachedPage(handle: String): HomePage? =
+        client.cached<HomeBlocksHandleVars, HomeBlocksPageData>(HomeBlocksDocuments.PAGE_NAME, HomeBlocksHandleVars(handle))
+            ?.let { runCatching { it.toPage() }.getOrNull() }
+
+    private fun HomeBlocksPageData.toPage(): HomePage {
+        val business = this.business ?: error("Business not found")
+        return business.toDomain().copy(mapboxToken = services?.mapBox?.token?.takeIf { it.isNotBlank() })
+    }
+
+    suspend fun subscribe(handle: String, email: String, name: String?, botChallengeToken: String?): LeadSubscribeResult {
+        val data: SubscribeData = businessClient(handle).execute(
+            HomeBlocksDocuments.SUBSCRIBE_NAME,
+            HomeBlocksDocuments.SUBSCRIBE,
+            SubscribeVars(email = email, name = name, botChallengeToken = botChallengeToken),
+        )
+        val result = data.subscribeToMarketingEmails ?: return LeadSubscribeResult.Failed(null)
+        result.errors.firstOrNull()?.let { return LeadSubscribeResult.Failed(it.message.takeIf { m -> m.isNotBlank() }) }
+        return if (result.subscribed) LeadSubscribeResult.Subscribed else LeadSubscribeResult.Failed(null)
+    }
+}
+
+internal fun HomeBusinessDto.toDomain(): HomePage = HomePage(
+    businessName = name,
+    primaryLocationName = (locations.nodes.firstOrNull { it.isPrimary } ?: locations.nodes.firstOrNull())
+        ?.name?.takeIf { it.isNotBlank() },
+    currencyCode = localization.currency?.takeIf { it.isNotBlank() } ?: "USD",
+    phone = contact?.phone?.takeIf { it.isNotBlank() },
+    blocks = channels?.public?.homePageBlocks.orEmpty(),
+    staff = staffMembers.nodes.map { HomeStaffMember(it.id, it.name.full, it.bio, it.profileImage?.url) },
+    activities = activities.nodes.map { HomeActivity(it.id, it.name, it.description, it.coverImage?.url) },
+    reviews = if (reviewSummary.count > 0) {
+        reviews.nodes.map {
+            HomeReview(
+                id = it.id,
+                authorName = it.author.name,
+                authorAvatarUrl = it.author.avatar?.url,
+                rating = it.rating,
+                body = it.body?.takeIf { body -> body.isNotBlank() },
+                response = it.response?.body?.takeIf { body -> body.isNotBlank() },
+            )
+        }
+    } else {
+        emptyList()
+    },
+    reviewCount = reviewSummary.count,
+    reviewAverage = reviewSummary.average,
+    socialLinks = homeSocialLinks(metadata),
+    emailMarketingCollecting = emailMarketing.collecting,
+    emailMarketingDescriptor = emailMarketing.descriptor?.takeIf { it.isNotBlank() },
+    locationPages = channels?.public?.locationPages ?: false,
+    highlights = AboutMapping.tags(highlights, AboutTags.highlights),
+    amenities = AboutMapping.tags(amenities, AboutTags.amenities),
+    policies = AboutMapping.links(policies.blocks),
+    calendarUrl = calendar?.url?.takeIf { it.isNotBlank() },
+    googleCalendarUrl = calendar?.googleUrl?.takeIf { it.isNotBlank() },
+    publicPageUrl = url?.go?.takeIf { it.isNotBlank() },
+    locations = locations.nodes.filter { it.id.isNotBlank() }.map {
+        PublicLocation(
+            id = it.id,
+            name = it.name.orEmpty(),
+            slug = it.slug,
+            address = it.address.orEmpty(),
+            city = it.addressCity,
+            street = it.addressStreet,
+            latitude = it.latitude,
+            longitude = it.longitude,
+            description = it.description,
+            hours = it.hours,
+            isPrimary = it.isPrimary,
+        )
+    },
+)
+
+/**
+ * `sessions.social.*` metadata → social links. Metadata stores handles and
+ * paths, so the URL comes from the shared port of the web's `socialLinkHref`.
+ */
+internal fun homeSocialLinks(metadata: List<MetadataEntryDto>): List<SocialLink> =
+    SocialLinks.items(metadata.map { it.name to it.values })

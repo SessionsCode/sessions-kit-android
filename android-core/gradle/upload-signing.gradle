@@ -1,0 +1,31 @@
+// Signs an Android app module's release builds with the Play upload key, for
+// every Sessions app and Wear OS module. Each applies it with one line after its
+// `android {}` block:
+//
+//     apply(from = rootDir.resolve("<path to android-core>/gradle/upload-signing.gradle"))
+//
+// The key is named by the `sessions.upload.storeFile`, `.storePassword`,
+// `.keyAlias` and `.keyPassword` properties, set in ~/.gradle/gradle.properties
+// on the machine that builds and never in the repository. Play re-signs every
+// install with the app signing key it holds; that key's fingerprint is the one
+// `assetlinks.json` lists. Without all four properties a release build is left
+// unsigned, which Play refuses but every other task accepts.
+//
+// Groovy rather than Kotlin: each app is its own Gradle build, and a Kotlin
+// script applied this way can't see AGP's `android {}` types.
+
+def upload = ['storeFile', 'storePassword', 'keyAlias', 'keyPassword'].collectEntries { name ->
+    def value = project.findProperty("sessions.upload.${name}")?.toString()
+    [(name): value?.trim() ? value : null]
+}
+
+pluginManager.withPlugin('com.android.application') {
+    if (upload.values().any { it == null }) return
+    android.signingConfigs.create('upload') {
+        storeFile = file(upload.storeFile)
+        storePassword = upload.storePassword
+        keyAlias = upload.keyAlias
+        keyPassword = upload.keyPassword
+    }
+    android.buildTypes.getByName('release').signingConfig = android.signingConfigs.getByName('upload')
+}

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Orders (core.orders): the Purchases list (what a person holds) and the Orders list (every checkout), the web's `ui.orderListItem` and `ui.purchaseSections`. -->
+<resources>
+    <string name="orders_title">Orders</string>
+    <string name="orders_purchases">Purchases</string>
+    <string name="orders_search">Search orders</string>
+    <string name="orders_search_purchases">Search purchases</string>
+    <string name="orders_search_clear">Clear search</string>
+    <string name="orders_filter_type">Type</string>
+    <string name="orders_filter_any">Any</string>
+    <string name="orders_kind_bookings">Bookings</string>
+    <string name="orders_kind_products">Products</string>
+    <string name="orders_kind_passes">Passes</string>
+    <string name="orders_kind_memberships">Memberships</string>
+    <string name="orders_kind_gift_cards">Gift cards</string>
+    <string name="orders_filter_business">Business</string>
+    <string name="orders_all_businesses">All businesses</string>
+    <string name="orders_empty_title">No orders</string>
+    <string name="orders_empty_search">No orders match your search</string>
+    <string name="orders_purchases_empty_search">No purchases match your search</string>
+    <string name="orders_placed_at">%1$s · %2$s</string>
+    <string name="orders_session_when">%1$s · %2$s</string>
+    <string name="orders_session_when_where">%1$s · %2$s · %3$s</string>
+    <string name="orders_item_with_quantity">%1$d× %2$s</string>
+    <string name="orders_balance_due">%1$s due</string>
+    <string name="orders_awaiting_pickup">Awaiting pickup</string>
+    <string name="orders_status_pending">Pending</string>
+    <string name="orders_status_cancelled">Cancelled</string>
+    <string name="orders_view_receipt">View receipt</string>
+    <string name="orders_receipt_failed">Couldn\'t open the receipt</string>
+    <string name="orders_paid_with">Paid with %1$s</string>
+    <string name="orders_card">%1$s ending %2$s</string>
+    <string name="orders_card_unknown">a card</string>
+    <string name="orders_gift_card">gift card ending %1$s</string>
+    <string name="orders_gift_card_unknown">a gift card</string>
+    <string name="orders_in_person">Paid in person</string>
+    <string name="orders_in_person_short">In person</string>
+</resources>

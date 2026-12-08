@@ -85,21 +85,6 @@ import java.time.ZoneId
 import java.util.Locale
 
 /**
- * The line under "You’re in!": what paid and what is left — "Drop-In Class · 2 remaining", a card's
- * amount — or null when nothing paid. The web's booked row (`BookingStatusSecondary`).
- */
-@Composable
-fun bookedPaymentLine(payment: BookedPayment?, currency: String): String? = when (payment) {
-    null -> null
-    is BookedPayment.Card -> Money.format(payment.amount, currency)
-    is BookedPayment.Credit -> when (val remaining = payment.remaining) {
-        null -> payment.name
-        0 -> "${payment.name} · ${stringResource(R.string.booking_confirmation_none_remaining)}"
-        else -> "${payment.name} · ${pluralStringResource(R.plurals.booking_confirmation_remaining, remaining, remaining)}"
-    }
-}
-
-/**
  * The booking's confirmation code: a "CONFIRMATION" eyebrow over the code in monospace, and a copy
  * button that puts it on the clipboard and says so. The web's `ConfirmationCodeChip`.
  */
@@ -313,6 +298,8 @@ fun WhatHappensNextTimeline(
      * in the accent rather than filling, so the filled check at the head stays the one piece of news.
      */
     ringsDoor: Boolean = false,
+    /** The check-in code, as a ticket stub under the check-in step's time (`CheckInStub`). */
+    checkInCode: (@Composable () -> Unit)? = null,
 ) {
     if (steps.isEmpty()) return
     Column(modifier.fillMaxWidth()) {
@@ -341,6 +328,7 @@ fun WhatHappensNextTimeline(
                     strong = !ringsDoor,
                     ringed = ringsDoor,
                     place = checkInPlace,
+                    code = checkInCode,
                 )
                 is NextStep.ShowTickets -> TimelineRow(
                     icon = Icons.Outlined.ConfirmationNumber,
@@ -378,8 +366,10 @@ internal fun TimelineRow(
     place: CheckInPlace? = null,
     /** At the title row's end: the head's door button and ⋮, the paid step's View receipt. */
     trailing: (@Composable () -> Unit)? = null,
-    /** Under the title, time and detail: the head's confirmation code. */
+    /** Under the title, time and detail: the head's payment card. */
     extra: (@Composable () -> Unit)? = null,
+    /** The check-in step's code, as a ticket stub above its place. */
+    code: (@Composable () -> Unit)? = null,
 ) {
     val brand = LocalBrandTheme.current
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
@@ -470,17 +460,8 @@ internal fun TimelineRow(
                     ) { it() }
                 }
             }
-            extra?.let {
-                // Its 48dp touch targets overhang the line rather than spacing it out.
-                Box(
-                    Modifier.layout { measurable, constraints ->
-                        val placeable = measurable.measure(constraints)
-                        val top = 6.dp.roundToPx()
-                        val bottom = 12.dp.roundToPx()
-                        layout(placeable.width, (placeable.height - top - bottom).coerceAtLeast(0)) { placeable.place(0, -top) }
-                    },
-                ) { it() }
-            }
+            extra?.let { Box(Modifier.padding(top = Spacing.sm)) { it() } }
+            code?.let { Box(Modifier.padding(top = Spacing.sm)) { it() } }
             place?.let { CheckInPlaceRow(it) }
         }
     }

@@ -137,6 +137,8 @@ internal object GraphQlDocuments {
             }
             activity {
               id name description price type isRecurring showtimeCount
+              # With the type, what one admission is called: the price row's "Per person".
+              structure
               # The class photo the page leads with, as the web's session sheet does.
               coverImage { url(width: 1200) }
               url { go }
@@ -184,6 +186,8 @@ internal object GraphQlDocuments {
             }
             paymentResolution {
               covered cost: price
+              # The price row's "Passes available", when no option of the viewer's can say it.
+              passesForSale
               options {
                 __typename
                 ... on MembershipPaymentOption {

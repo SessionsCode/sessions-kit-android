@@ -266,7 +266,6 @@ import website.sessions.buyer.ui.session.AboutSessionRow
 import website.sessions.buyer.ui.session.AddToCalendarButton
 import website.sessions.buyer.ui.session.AddToCalendarMenuItem
 import website.sessions.buyer.ui.SheetHero
-import website.sessions.core.design.ConfirmationCodeLine
 import website.sessions.core.design.BookingSummaryPerson
 import website.sessions.core.design.bookingSummaryWith
 import website.sessions.core.design.PartyPlaces
@@ -274,7 +273,8 @@ import website.sessions.core.design.SpotOccupant
 import website.sessions.core.design.rememberPartyPlacesWords
 import website.sessions.buyer.data.toMapSpot
 import website.sessions.buyer.ui.session.WhatHappensNextTimeline
-import website.sessions.buyer.ui.session.bookedPaymentLine
+import website.sessions.buyer.ui.session.BookedPaymentChip
+import website.sessions.buyer.ui.session.landedChipLines
 import website.sessions.buyer.ui.session.bookedPartyLine
 import website.sessions.buyer.ui.session.placesSeatsLabel
 import website.sessions.buyer.data.ProductPreview
@@ -4095,7 +4095,8 @@ private fun BookingLanded(
                     BookedHeadline(
                         title = guest?.let { stringResource(R.string.booking_confirmation_title_guest, it) }
                             ?: stringResource(R.string.booking_confirmation_title),
-                        paymentLine = bookedPaymentLine(s.confirmation?.payment, businessCurrency()),
+                        // What paid is the payment card under the headline.
+                        paymentLine = null,
                         partyLine = bookedPartyLine(s.bookedAdmissions, s.bookedSeatLabels, tickets = false),
                         modifier = Modifier.weight(1f),
                     )
@@ -4111,6 +4112,12 @@ private fun BookingLanded(
                         }
                     }
                 }
+                // What paid and the code, on one card with its own ⋮, as the session page's.
+                BookedPaymentChip(
+                    lines = landedChipLines(s.confirmation?.payment, businessCurrency()),
+                    code = s.confirmation?.confirmationCode,
+                    receiptUrl = null,
+                )
                 WhatHappensNextTimeline(
                     WhatHappensNext.steps(
                         justBooked = true,
@@ -4152,8 +4159,6 @@ private fun BookingLanded(
             }
             Column(inset.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
                 SessionsButton(stringResource(R.string.common_done), onClick = onDone)
-                // The code is a reference at the foot, not a chip up top.
-                s.confirmation?.confirmationCode?.let { ConfirmationCodeLine(it) }
             }
         }
         return

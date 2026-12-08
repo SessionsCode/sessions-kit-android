@@ -77,6 +77,7 @@
     <string name="change_spot_note_until">Change it until %1$s</string>
     <string name="change_spot_toast">Moved to %1$s</string>
     <string name="check_in_menu">Show check-in code</string>
+    <string name="check_in_heading">Check-in code</string>
     <string name="check_in_subheading">Staff will scan this to check you in.</string>
     <string name="check_in_qr_label">Your check-in code</string>
     <string name="tickets_show_tickets">Show tickets</string>
@@ -183,4 +184,19 @@
     <string name="session_price_each_in_group">%1$s each in a group of %2$d</string>
     <string name="session_price_plus_tax">+ tax</string>
     <string name="session_price_included">Included</string>
+    <string name="session_price_passes_available">Passes available</string>
+    <string name="session_price_drop_in">%1$s drop-in</string>
+    <string name="session_price_drop_in_plus_tax">%1$s drop-in + tax</string>
+    <string name="session_price_use_your">Use your %1$s</string>
+    <plurals name="session_price_credits_left">
+        <item quantity="one">%1$d left</item>
+        <item quantity="other">%1$d left</item>
+    </plurals>
+    <string name="session_price_unlimited">Unlimited</string>
+    <string name="session_price_per_person">Per person</string>
+    <string name="session_price_per_person_plus_tax">Per person + tax</string>
+    <string name="session_price_per_player">Per player</string>
+    <string name="session_price_per_player_plus_tax">Per player + tax</string>
+    <string name="session_price_per_ticket">Per ticket</string>
+    <string name="session_price_per_ticket_plus_tax">Per ticket + tax</string>
 </resources>

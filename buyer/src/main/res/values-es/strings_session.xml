@@ -98,4 +98,10 @@
     <string name="session_see_more_part_details">Detalles</string>
     <string name="session_staff_chip_hint">abrir su perfil</string>
     <string name="session_directions">Cómo llegar</string>
+    <string name="session_booking_paid_label">Pagado</string>
+    <string name="session_booking_still_due">%1$s pendiente</string>
+    <string name="session_booking_refunded_amount">%1$s reembolsado</string>
+    <string name="session_booking_pay_later">Pagar después</string>
+    <string name="session_booking_payment_actions">Acciones del pago</string>
+    <string name="session_booking_card">Tarjeta</string>
 </resources>

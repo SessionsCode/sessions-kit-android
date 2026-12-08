@@ -80,6 +80,9 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.LayoutDirection
 import website.sessions.buyer.R
 import website.sessions.core.design.Avatar
+import website.sessions.core.design.ProductCardKind
+import website.sessions.core.design.ProductMiniCard
+import website.sessions.core.design.ProductMiniCardSize
 import website.sessions.core.design.LocalBrandTheme
 import website.sessions.core.design.SessionsMotion
 import website.sessions.core.design.SessionsType
@@ -212,28 +215,10 @@ private fun SessionFactRow(fact: SessionFact) {
 }
 
 /**
- * What a booked buyer paid, in the price's row: "Paid $54.62", with what is still owed or came
- * back under it. With [onViewReceipt] the row opens the order's receipt, "View receipt" at its end
- * (the web booked page's receipt link); [opening] while it comes down.
+ * "$42.00" over "Per person + tax", "From $25" over "Per ticket", "Included"; or how to pay —
+ * the viewer's own pass, led by its tile, over what it has left ("Use your 10-class pass" over
+ * "4 left"), or "Passes available" over the drop-in price.
  */
-internal fun paidFact(
-    title: String,
-    subtitle: String?,
-    viewReceiptLabel: String? = null,
-    onViewReceipt: (() -> Unit)? = null,
-    opening: Boolean = false,
-): SessionFact = SessionFact(
-    "price",
-    Icons.Outlined.Payments,
-    AnnotatedString(title),
-    subtitle = subtitle,
-    onClick = onViewReceipt?.takeIf { !opening },
-    onClickLabel = viewReceiptLabel,
-    trailingLabel = viewReceiptLabel?.takeIf { onViewReceipt != null },
-    working = opening,
-)
-
-/** "$42.00 plus tax", "From $25", "Included": the price first, "plus tax" quieter beside it. */
 @Composable
 internal fun priceFact(label: SessionPriceLabel): SessionFact {
     val subdued = LocalBrandTheme.current.surfacePrimaryTextSubdued
@@ -247,7 +232,27 @@ internal fun priceFact(label: SessionPriceLabel): SessionFact {
             }
         }
     }
-    return SessionFact("price", Icons.Outlined.Payments, title)
+    val credit = label.credit
+    return SessionFact(
+        "price",
+        Icons.Outlined.Payments,
+        title,
+        subtitle = label.subtitle,
+        // The viewer's own pass or membership pays: its small card, at the row icons' size, in
+        // the price glyph's place — the web's wallet tile.
+        // "Passes available" leads with the business's pass card too: the thing the row offers.
+        leading = if (credit != null || label.passesForSale) {
+            {
+                ProductMiniCard(
+                    kind = if (credit?.isMembership == true) ProductCardKind.Membership else ProductCardKind.Pass,
+                    issuer = null,
+                    size = ProductMiniCardSize.Mark,
+                )
+            }
+        } else {
+            null
+        },
+    )
 }
 
 /**

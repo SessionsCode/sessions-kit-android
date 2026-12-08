@@ -98,4 +98,10 @@
     <string name="session_see_more_part_details">Details</string>
     <string name="session_staff_chip_hint">open their profile</string>
     <string name="session_directions">Directions</string>
+    <string name="session_booking_paid_label">Paid</string>
+    <string name="session_booking_still_due">%1$s still due</string>
+    <string name="session_booking_refunded_amount">%1$s refunded</string>
+    <string name="session_booking_pay_later">Pay later</string>
+    <string name="session_booking_payment_actions">Payment actions</string>
+    <string name="session_booking_card">Card</string>
 </resources>

@@ -289,6 +289,8 @@ data class PriceFacts(
      * still says "Book". The web's `saysTickets`; copy only.
      */
     val saysTickets: Boolean = true,
+    /** What the price is per, the price row's second line ("Per person"). */
+    val unit: PriceUnit = PriceUnit.Person,
 ) {
     /**
      * Whether the session sells tickets — a buyer-picked ticket type on sale in
@@ -346,6 +348,10 @@ data class SessionDetail(
     val googleCalendarUrl: String?,
     val myBooking: MyBooking?,
     val paymentOptions: List<PaymentOption>,
+    /** The viewer's own pass or membership that pays, for the price row's "Use your …". */
+    val credit: PaymentCredit? = null,
+    /** Whether the business sells a pass for this, for the price row's "Passes available". */
+    val passesForSale: Boolean = false,
     /**
      * Business-mode publishable key from the session's `CardPaymentOption`, which
      * a checkout for this session (registering, or accepting an offer) confirms
@@ -428,6 +434,15 @@ data class MyBooking(
     /** The held spot's label ("4") on a spot-map class, for the booked card's "Spot 4". */
     val spotLabel: String? = null,
 )
+
+/**
+ * The viewer's own pass or membership that pays for a session: its name, and the credits it has
+ * left (null when it doesn't count down).
+ */
+data class PaymentCredit(val name: String, val remaining: Int?, val isMembership: Boolean = false)
+
+/** What one admission is called — the unit a price is per ("Per person", "Per ticket"). */
+enum class PriceUnit { Person, Player, Ticket }
 
 data class PaymentOption(
     val id: String,

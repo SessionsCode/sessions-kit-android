@@ -78,6 +78,7 @@
     <string name="change_spot_note_until">Puedes cambiarlo hasta el %1$s</string>
     <string name="change_spot_toast">Movida a %1$s</string>
     <string name="check_in_menu">Mostrar código de entrada</string>
+    <string name="check_in_heading">Código de registro</string>
     <string name="check_in_subheading">El personal lo escaneará para registrar tu entrada.</string>
     <string name="check_in_qr_label">Tu código de entrada</string>
     <string name="tickets_show_tickets">Mostrar entradas</string>
@@ -187,4 +188,20 @@
     <string name="session_price_each_in_group">%1$s por persona en grupo de %2$d</string>
     <string name="session_price_plus_tax">+ impuestos</string>
     <string name="session_price_included">Incluido</string>
+    <string name="session_price_passes_available">Pases disponibles</string>
+    <string name="session_price_drop_in">%1$s por sesión</string>
+    <string name="session_price_drop_in_plus_tax">%1$s por sesión + impuestos</string>
+    <string name="session_price_use_your">Usa tu %1$s</string>
+    <plurals name="session_price_credits_left">
+        <item quantity="one">Queda %1$d</item>
+        <item quantity="many">Quedan %1$d</item>
+        <item quantity="other">Quedan %1$d</item>
+    </plurals>
+    <string name="session_price_unlimited">Ilimitado</string>
+    <string name="session_price_per_person">Por persona</string>
+    <string name="session_price_per_person_plus_tax">Por persona + impuestos</string>
+    <string name="session_price_per_player">Por jugador</string>
+    <string name="session_price_per_player_plus_tax">Por jugador + impuestos</string>
+    <string name="session_price_per_ticket">Por entrada</string>
+    <string name="session_price_per_ticket_plus_tax">Por entrada + impuestos</string>
 </resources>

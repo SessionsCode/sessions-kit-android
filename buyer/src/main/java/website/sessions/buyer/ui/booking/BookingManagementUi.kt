@@ -242,6 +242,53 @@ fun BookingDoorButton(management: BookingManagement) {
     }
 }
 
+/**
+ * The check-in code on the check-in step, as a small ticket stub: the code on its own white card,
+ * and what it is for, opening the full code. The web's `CheckInTimelineAction`. Nothing for a
+ * ticket order, whose tickets each carry their own code.
+ */
+@Composable
+fun CheckInStub(management: BookingManagement) {
+    val booking by management.vm.booking.collectAsState()
+    val b = booking ?: return
+    if (!b.showsDoorCode || b.showsTickets) return
+    val container = Deps.current
+    val url = b.checkInUrl(container.environment.host) ?: return
+    val brand = LocalBrandTheme.current
+    val bitmap = remember(url) { runCatching { qrBitmap(url) }.getOrNull() }
+    val heading = stringResource(R.string.check_in_heading)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(brand.surfaceTertiaryBackground)
+            .clickable(onClickLabel = stringResource(R.string.check_in_menu)) { management.sheet = BookingSheet.CheckIn }
+            .padding(Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+    ) {
+        Box(
+            Modifier
+                .size(64.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color.White)
+                .padding(4.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            bitmap?.let { Image(it, contentDescription = null, filterQuality = FilterQuality.None, modifier = Modifier.fillMaxWidth()) }
+        }
+        Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(heading, style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText)
+            Text(stringResource(R.string.check_in_subheading), style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued)
+        }
+        Icon(
+            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = brand.surfacePrimaryTextSubdued,
+        )
+    }
+}
+
 /** Update, Reschedule and Change spot, for the card's ⋮ menu right after View. */
 @Composable
 fun BookingManagementMenuItems(management: BookingManagement, close: () -> Unit) {

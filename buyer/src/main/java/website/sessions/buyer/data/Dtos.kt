@@ -18,6 +18,7 @@ import website.sessions.core.social.SocialLink
 import website.sessions.core.social.SocialLinks
 import java.time.Instant
 import website.sessions.core.vocabulary.Vocabulary
+import website.sessions.core.vocabulary.VocabularyTerm
 
 // region Reusable wire fragments
 @Serializable internal data class UserDto(val id: Id, val name: PersonNameDto? = null, val email: String? = null)
@@ -429,6 +430,8 @@ internal fun BillingLineupDto.toBillingLineup() = Lineup(
     val price: Int? = null,
     /** `ActivityType`: only a performance's booking is called "Get tickets". */
     val type: String? = null,
+    /** `ActivityStructure`: with [type], what one admission is called. */
+    val structure: String? = null,
     val isRecurring: Boolean = false,
     val url: GoUrlDto? = null,
     val individualRegistrationPriceTiers: List<DetailPriceTierDto> = emptyList(),
@@ -566,8 +569,24 @@ internal fun MyBookingDto.payment(): BookingPayment = BookingPayment.of(
 @Serializable internal data class PaymentResolutionDto(
     val covered: Boolean = false,
     val cost: Int = 0,
+    val passesForSale: Boolean = false,
     val options: List<PaymentOptionDto> = emptyList(),
-)
+) {
+    /** The viewer's own pass or membership that pays, first in the server's order. */
+    fun credit(): PaymentCredit? = options.firstNotNullOfOrNull { option ->
+        val product = when (option.typename) {
+            "PassPaymentOption" -> option.pass
+            "MembershipPaymentOption" -> option.membership
+            else -> null
+        }
+        product?.name?.trim()?.takeIf { it.isNotEmpty() }?.let {
+            PaymentCredit(it, option.purchase?.sessionsRemaining, isMembership = option.typename == "MembershipPaymentOption")
+        }
+    }
+
+    /** A pass to buy here: said by the server, or offered to buy. */
+    fun sellsPasses(): Boolean = passesForSale || options.any { it.typename == "BuyPassPaymentOption" }
+}
 @Serializable internal data class PaymentOptionDto(
     @SerialName("__typename") val typename: String? = null,
     val purchase: PaymentPurchaseDto? = null,
@@ -597,6 +616,14 @@ private fun DetailActivityDto.otherDates(): SessionOtherDates? {
     }
 }
 
+/** What one admission of an activity is called, the unit its price is per: the web's `admission`. */
+internal fun priceUnit(type: String?, structure: String?): PriceUnit =
+    when (Vocabulary.resolve(listOfNotNull(structure), listOfNotNull(type)).admission) {
+        VocabularyTerm.Ticket -> PriceUnit.Ticket
+        VocabularyTerm.Player -> PriceUnit.Player
+        else -> PriceUnit.Person
+    }
+
 internal fun SessionDetailDto.toDetail(): SessionDetail {
     return SessionDetail(
         id = id,
@@ -613,6 +640,7 @@ internal fun SessionDetailDto.toDetail(): SessionDetail {
             taxAddedAtCheckout = activity?.business?.taxAddedAtCheckout ?: false,
             currency = activity?.business?.localization?.currency ?: "CAD",
             saysTickets = Vocabulary.activitySaysTickets(activity?.type),
+            unit = priceUnit(activity?.type, activity?.structure),
         ),
         status = status,
         startAt = startAt,
@@ -652,6 +680,8 @@ internal fun SessionDetailDto.toDetail(): SessionDetail {
             )
         },
         paymentOptions = paymentResolution?.options.orEmpty().mapNotNull { it.toPaymentOption() },
+        credit = paymentResolution?.credit(),
+        passesForSale = paymentResolution?.sellsPasses() ?: false,
         cardPublishableKey = paymentResolution?.options.orEmpty()
             .firstOrNull { it.typename == "CardPaymentOption" }?.stripePublishableKey,
     )

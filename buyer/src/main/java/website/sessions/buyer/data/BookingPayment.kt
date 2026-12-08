@@ -63,6 +63,50 @@ data class BookingPayment(
         if (refunded > 0) add(UiText.Res(R.string.session_booking_refunded, money(refunded)))
     }
 
+    /**
+     * The payment card's lines, as the web's `bookedPaymentLinesFromBooking` draws them: the pass or
+     * membership that paid, then the money — what was paid less what came back, with what is still
+     * owed and what was refunded under it — or, with nothing paid, what is owed later.
+     */
+    fun chipLines(money: (Int) -> String): List<BookedPaymentChipLine> = buildList {
+        val name = credit?.name?.trim().orEmpty()
+        if (credit != null && name.isNotEmpty()) {
+            add(
+                BookedPaymentChipLine(
+                    id = "credit",
+                    method = if (credit.kind == Credit.Kind.Membership) BookedPaymentChipLine.Method.Membership else BookedPaymentChipLine.Method.Pass,
+                    label = UiText.Raw(name),
+                ),
+            )
+        }
+        val back = minOf(refunded, paid)
+        if (paid > 0) {
+            val detail = buildList {
+                if (balanceDue > 0) add(UiText.Res(R.string.session_booking_still_due, money(balanceDue)))
+                if (back > 0) add(UiText.Res(R.string.session_booking_refunded_amount, money(back)))
+            }
+            add(
+                BookedPaymentChipLine(
+                    id = "paid",
+                    method = null,
+                    label = UiText.Res(R.string.session_booking_paid_label),
+                    detail = detail,
+                    // What the buyer is still out: a refund comes off what they paid.
+                    amount = money(paid - back),
+                ),
+            )
+        } else if (balanceDue > 0) {
+            add(
+                BookedPaymentChipLine(
+                    id = "later",
+                    method = BookedPaymentChipLine.Method.Later,
+                    label = UiText.Res(R.string.session_booking_pay_later),
+                    amount = money(balanceDue),
+                ),
+            )
+        }
+    }
+
     companion object {
         fun of(orders: List<Order>, credit: Credit?, hasItems: Boolean, receiptUrl: String? = null): BookingPayment {
             val money = orders.flatMap { it.fundings }.filter { (source, _) -> source != "waived" && source != "released" }
@@ -79,4 +123,18 @@ data class BookingPayment(
             )
         }
     }
+}
+
+/**
+ * One line of the booked step's payment card: a method that paid, with its tile, what it has left
+ * or what is owed, and the amount. The web's `BookedPaymentLine`; [detail] is joined with " · ".
+ */
+data class BookedPaymentChipLine(
+    val id: String,
+    val method: Method?,
+    val label: UiText,
+    val detail: List<UiText> = emptyList(),
+    val amount: String? = null,
+) {
+    enum class Method { Pass, Membership, Card, Later }
 }

@@ -93,4 +93,10 @@
     <string name="session_see_more_part_details">Détails</string>
     <string name="session_staff_chip_hint">ouvrir son profil</string>
     <string name="session_directions">Itinéraire</string>
+    <string name="session_booking_paid_label">Payé</string>
+    <string name="session_booking_still_due">%1$s à payer</string>
+    <string name="session_booking_refunded_amount">%1$s remboursé</string>
+    <string name="session_booking_pay_later">À payer plus tard</string>
+    <string name="session_booking_payment_actions">Actions sur le paiement</string>
+    <string name="session_booking_card">Carte</string>
 </resources>

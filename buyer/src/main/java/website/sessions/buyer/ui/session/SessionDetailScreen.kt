@@ -1,6 +1,5 @@
 package website.sessions.buyer.ui.session
 
-import website.sessions.buyer.ui.account.rememberReceiptOpener
 import website.sessions.core.vocabulary.Vocabulary
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
@@ -42,8 +41,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -104,6 +101,7 @@ import website.sessions.buyer.data.BookingPayment
 import website.sessions.buyer.data.CancellationNotice
 import website.sessions.buyer.data.MyBooking
 import website.sessions.buyer.data.BookingConfirmation
+import website.sessions.buyer.data.NextStep
 import website.sessions.buyer.data.WhatHappensNext
 import website.sessions.buyer.data.SessionDetail
 import website.sessions.buyer.data.SessionOtherDates
@@ -112,12 +110,12 @@ import website.sessions.buyer.ui.Routes
 import website.sessions.buyer.ui.overPhotoButton
 import website.sessions.buyer.ui.schedule.PendingClassSchedule
 import website.sessions.core.design.Avatar
-import website.sessions.core.design.ConfirmationCodeLine
 import website.sessions.buyer.ui.PinnedActionBar
 import website.sessions.buyer.ui.ScreenScaffold
 import website.sessions.buyer.ui.booking.AvailabilityAlertPrompt
 import website.sessions.buyer.ui.booking.BookingAttendance
 import website.sessions.buyer.ui.booking.BookingDoorButton
+import website.sessions.buyer.ui.booking.CheckInStub
 import website.sessions.buyer.ui.booking.BookingManagement
 import website.sessions.buyer.ui.booking.BookingManagementMenuItems
 import website.sessions.buyer.ui.booking.BookingReviewMenuItem
@@ -369,28 +367,16 @@ fun SessionDetailScreen(
             val copiedMessage = stringResource(R.string.session_address_copied)
             val toasts = LocalToastCenter.current
             val locale = LocalConfiguration.current.locales[0]
-            val priceLabel = sessionPriceLabel(detail.price, covered = detail.covered)
-            // A confirmed place shows what it cost the buyer, not the price as though it were
-            // still owed: the web booking page's "Paid $54.62".
-            // Its receipt is a tap away, as the web's booking page has View receipt.
-            val receipts = rememberReceiptOpener()
-            val viewReceiptLabel = stringResource(R.string.purchases_orders_view_receipt)
-            val paidRow = booking?.takeIf { !onWaitlist }?.payment?.let { payment ->
-                val money = { cents: Int -> Money.format(cents, currency) }
-                payment.title(money)?.let { title ->
-                    paidFact(
-                        title.resolve(),
-                        payment.subtitle(money).map { it.resolve() }.joinToString(" · ").ifEmpty { null },
-                        viewReceiptLabel = viewReceiptLabel,
-                        onViewReceipt = payment.receiptUrl?.let { url -> { receipts.open(url) } },
-                        opening = payment.receiptUrl != null && receipts.opening == payment.receiptUrl,
-                    )
-                }
-            }
-            // On a confirmed place the paid row is a step of the booked card's timeline, after the
-            // booked check: the web booked page's record, oldest first.
+            val priceLabel = sessionPriceLabel(
+                detail.price,
+                covered = detail.covered,
+                credit = detail.credit,
+                passesForSale = detail.passesForSale,
+            )
+            // On a confirmed place what paid is the booked step's payment card. Booked, the price
+            // is no longer the buyer's to weigh, paid or not, so the row goes.
             val confirmed = booking != null && !onWaitlist
-            val priceRow = if (confirmed && paidRow != null) null else paidRow ?: priceLabel?.let { priceFact(it) }
+            val priceRow = if (confirmed) null else priceLabel?.let { priceFact(it) }
             // The booking's own next steps under More, before more of the class: Get more tickets
             // on a ticket order that can still grow, then Book more at the business — the web
             // booked page's cards.
@@ -606,7 +592,6 @@ fun SessionDetailScreen(
                                     cancelDetail = cancelDetail,
                                     management = management,
                                     // Reopened, what paid is a step of the card's timeline.
-                                    paid = paidRow?.takeIf { reg.status.equals("confirmed", ignoreCase = true) },
                                 )
                             }
                         }
@@ -806,8 +791,6 @@ private fun BookingStatusCard(
     arriving: Boolean = false,
     /** What cancelling does to the payment, under the menu's Cancel: "Past the refund cutoff — no refund". */
     cancelDetail: String? = null,
-    /** What paid ("Paid $54.62", View receipt), the timeline's step after the booked check. */
-    paid: SessionFact? = null,
 ) {
     val brand = LocalBrandTheme.current
     val statusKey = booking.status.lowercase()
@@ -861,9 +844,15 @@ private fun BookingStatusCard(
             } else {
                 emptyList()
             }
+            // The check-in code is the check-in step's own ticket stub when the timeline has that
+            // step; the card keeps a button for a ticket order's tickets, or a code with no step.
+            val managedNow = management?.vm?.booking?.collectAsState()?.value
+            val stepCarriesCode = steps.any { it is NextStep.CheckIn } &&
+                managedNow?.showsDoorCode == true && !managedNow.showsTickets
+            val checkInCode: (@Composable () -> Unit)? = management?.takeIf { stepCarriesCode }?.let { m -> { CheckInStub(m) } }
             val actions: @Composable () -> Unit = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    management?.let { BookingDoorButton(it) }
+                    if (!stepCarriesCode) management?.let { BookingDoorButton(it) }
                 Box {
                     IconButton(onClick = { menuOpen = true }, enabled = !actionWorking) {
                         Icon(
@@ -961,7 +950,21 @@ private fun BookingStatusCard(
                     }
                     stringResource(R.string.session_booked_on, day)
                 }
-                val code: (@Composable () -> Unit)? = booking.confirmationCode?.let { value -> { ConfirmationCodeLine(value) } }
+                // The whole width under the title: what paid and the code, on one card with its
+                // own ⋮ (View receipt, Copy confirmation code).
+                val currency = businessCurrency()
+                val money = { cents: Int -> Money.format(cents, currency) }
+                val resource: (@Composable () -> Unit)? = if (booking.confirmationCode != null || booking.payment != null) {
+                    {
+                        BookedPaymentChip(
+                            lines = booking.payment?.chipLines(money).orEmpty(),
+                            code = booking.confirmationCode,
+                            receiptUrl = booking.payment?.receiptUrl,
+                        )
+                    }
+                } else {
+                    null
+                }
                 Column {
                     TimelineRow(
                         icon = Icons.Outlined.Check,
@@ -969,35 +972,11 @@ private fun BookingStatusCard(
                         time = bookedOn,
                         past = true,
                         strong = true,
-                        last = paid == null && steps.isEmpty(),
+                        last = steps.isEmpty(),
                         trailing = actions,
-                        extra = code,
+                        extra = resource,
                     )
-                    paid?.let { fact ->
-                        val open = fact.onClick
-                        val receipt: (@Composable () -> Unit)? = when {
-                            fact.working -> {
-                                { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = brand.surfacePrimaryTextSubdued) }
-                            }
-                            open != null -> {
-                                {
-                                    TextButton(onClick = open) {
-                                        Text(fact.trailingLabel.orEmpty(), style = SessionsType.rowSubtitle, color = brand.accentText)
-                                    }
-                                }
-                            }
-                            else -> null
-                        }
-                        TimelineRow(
-                            icon = Icons.Outlined.Payments,
-                            title = fact.title.text,
-                            detail = fact.subtitle,
-                            past = true,
-                            last = steps.isEmpty(),
-                            trailing = receipt,
-                        )
-                    }
-                    WhatHappensNextTimeline(steps, zone, checkInPlace = checkInPlace, ringsDoor = true)
+                    WhatHappensNextTimeline(steps, zone, checkInPlace = checkInPlace, ringsDoor = true, checkInCode = checkInCode)
                 }
             } else {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = if (landed != null) Alignment.Top else Alignment.CenterVertically) {
@@ -1005,7 +984,8 @@ private fun BookingStatusCard(
                         if (landed != null) {
                             BookedHeadline(
                                 title = stringResource(if (ticketed) R.string.session_booking_going else R.string.booking_confirmation_title),
-                                paymentLine = bookedPaymentLine(landed.payment, businessCurrency()),
+                                // What paid is the payment card under the headline.
+                                paymentLine = null,
                                 partyLine = bookedPartyLine(booking.admissions, landed.spots.ifEmpty { listOfNotNull(booking.spotLabel) }, tickets = ticketed),
                                 modifier = Modifier.padding(top = Spacing.xs),
                             )
@@ -1015,18 +995,22 @@ private fun BookingStatusCard(
                     }
                     actions()
                 }
+                if (landed != null) {
+                    // What paid and the code, on one card with its own ⋮, as the reopened card's.
+                    BookedPaymentChip(
+                        lines = landedChipLines(landed.payment, businessCurrency()),
+                        code = landed.confirmationCode ?: booking.confirmationCode,
+                        receiptUrl = booking.payment?.receiptUrl,
+                    )
+                }
                 if (confirmed) {
-                    WhatHappensNextTimeline(steps, zone, Modifier.padding(top = Spacing.xs), checkInPlace = checkInPlace)
+                    WhatHappensNextTimeline(steps, zone, Modifier.padding(top = Spacing.xs), checkInPlace = checkInPlace, checkInCode = checkInCode)
                 }
             }
 
             management?.let { BookingAttendance(it) }
             management?.let { BookingReviewPrompt(it) }
 
-            // Just booked, the code is a reference at the foot; reopened, it sits under the check.
-            if (landed != null) {
-                (landed.confirmationCode ?: booking.confirmationCode)?.let { ConfirmationCodeLine(it) }
-            }
 
             AnimatedVisibility(visible = offered, enter = sessionsEnter(), exit = sessionsExit()) {
                 SessionsButton(
@@ -1110,10 +1094,18 @@ private fun SessionDetailPreview(preview: SessionPreview, timezone: String?, mod
             // The price, which the row can't speak for (a membership may cover it), holds its row.
             SessionFactList(
                 buildList {
-                    add(SessionFact("price", Icons.Outlined.Payments, AnnotatedString("$00.00"), placeholder = true))
-                    durationText(preview.startAt, preview.endAt, LocalConfiguration.current.locales[0])?.let {
-                        add(SessionFact("duration", Icons.Outlined.Schedule, AnnotatedString(it)))
-                    }
+                    // Two lines, as every loaded price row has (how to pay, or what it is per).
+                    add(SessionFact("price", Icons.Outlined.Payments, AnnotatedString("$00.00"), subtitle = "Per person", placeholder = true))
+                    // The loaded row's start to end, and how long under it.
+                    val locale = LocalConfiguration.current.locales[0]
+                    add(
+                        SessionFact(
+                            "time",
+                            Icons.Outlined.Schedule,
+                            AnnotatedString(timeRangeText(preview.startAt, preview.endAt, formatters.zone, locale)),
+                            subtitle = durationText(preview.startAt, preview.endAt, locale),
+                        ),
+                    )
                     preview.locationName?.let { name ->
                         add(SessionFact("place", Icons.Outlined.Place, AnnotatedString(name), subtitle = preview.locationAddress))
                     }
@@ -1153,7 +1145,7 @@ private fun SessionDetailSkeleton(modifier: Modifier = Modifier) {
             SkeletonText(40, SessionsType.rowSubtitle, lines = 4)
             SessionFactList(
                 listOf(
-                    SessionFact("price", Icons.Outlined.Payments, AnnotatedString("$00.00"), placeholder = true),
+                    SessionFact("price", Icons.Outlined.Payments, AnnotatedString("$00.00"), subtitle = "Per person", placeholder = true),
                     SessionFact("duration", Icons.Outlined.Schedule, AnnotatedString("00 minutes"), placeholder = true),
                     SessionFact("place", Icons.Outlined.Place, AnnotatedString("Placeholder place"), subtitle = "000 Placeholder Street", placeholder = true),
                 ),

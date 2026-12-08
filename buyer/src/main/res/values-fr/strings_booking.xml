@@ -208,6 +208,12 @@
     <string name="session_booking_includes_fee_each">Comprend %1$s de %2$s par billet</string>
     <string name="session_booking_ticket_fee">Frais</string>
     <string name="session_booking_ticket_line">%1$d× %2$s</string>
+    <!-- The bar's ticket basket past two bands: "2× Adult, 1× Child +2 more". -->
+    <plurals name="session_booking_ticket_bands_more">
+        <item quantity="one">%1$s +%2$d autre</item>
+        <item quantity="many">%1$s +%2$d autres</item>
+        <item quantity="other">%1$s +%2$d autres</item>
+    </plurals>
     <string name="session_booking_ticket_set">%1$d billets · %2$s</string>
     <!-- "Buy a pass" at checkout: a pass bought with the booking and spent on it. -->
     <string name="session_booking_buy_pass">Acheter un forfait</string>
@@ -228,4 +234,10 @@
     <string name="session_booking_party_add_ticket">Ajouter un autre billet</string>
     <string name="manage_update_no_charge">Sans frais</string>
     <string name="manage_update_back">%1$s remboursé</string>
+    <!-- Under a seated show's ticket types while an agent's quote waits for its seats. %2$s names the bands ("2× Adult, 1× Student & senior"). -->
+    <plurals name="session_booking_seat_quote">
+        <item quantity="one">Votre première place : %2$s</item>
+        <item quantity="many">Vos %1$d premières places : %2$s</item>
+        <item quantity="other">Vos %1$d premières places : %2$s</item>
+    </plurals>
 </resources>

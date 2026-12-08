@@ -84,6 +84,10 @@ import website.sessions.buyer.data.BookingInstructor
 import website.sessions.buyer.data.EventDateLine
 import website.sessions.buyer.data.checkoutTaxRows
 import website.sessions.buyer.data.OperationException
+import website.sessions.buyer.data.TicketHandOff
+import website.sessions.buyer.data.applying
+import website.sessions.buyer.data.quotedForSeats
+import website.sessions.buyer.data.seatQuote
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -447,6 +451,12 @@ class SessionBookingViewModel(
         val picksPairs: Boolean = true,
         /** Tickets the pick added per type — a companion seat's space brings a ticket — so they can be taken back when it shrinks. */
         val ticketsAddedForPick: Map<Id, Int> = emptyMap(),
+        /**
+         * A seated show's quoted bands (a hand-off's `?tickets=`, [TicketHandOff]), one per seat, for
+         * the first seats picked: "2 Adult, 1 Student & senior" makes the first two seats Adult and the
+         * third Student & senior, as on the web and iPhone. Dropped the moment the buyer changes a type.
+         */
+        val ticketQuote: List<Id>? = null,
         val holding: Boolean = false,
         val seatMessage: UiText? = null,
         val creditId: Id? = null,
@@ -677,8 +687,11 @@ class SessionBookingViewModel(
         val seatTakenMessage: Int
             get() = if (detail.saysTickets) R.string.session_booking_seat_taken else R.string.session_booking_spot_taken
 
-        /** Whether the order's summary, with its Total, shows on "Your booking". */
-        val showsPaymentSummary: Boolean get() = !joinsWaitlist && amountDue > 0
+        /**
+         * Whether the bar's total opens the order summary: not over an empty ticket basket, which has
+         * nothing to itemize (the bar says "0 tickets").
+         */
+        val opensOrderSummary: Boolean get() = !(detail.ticketTypes.isNotEmpty() && tickets.partySize == 0)
 
         /** Whether to ask for a donation: the activity takes them, and the card pays now. */
         val showsDonation: Boolean get() = detail.acceptsDonations && paysByCard && !joinsWaitlist
@@ -855,6 +868,21 @@ class SessionBookingViewModel(
                     ?: detail.attendeeOptions.firstOrNull() ?: Attendee.Myself
                 var tickets = TicketSelection(detail.ticketTypes, detail.remainingCapacity, detail.maxTicketsPerOrder, listed = detail.listedTicketTypes)
                 previous?.tickets?.let { old -> detail.ticketTypes.forEach { tickets = tickets.withQuantity(it, old.quantity(it)) } }
+                val heldSeatIds = if (multiPick) previous?.heldSeatIds.orEmpty()
+                else previous?.heldSeatIds?.ifEmpty { null } ?: detail.viewerHeldSpotIds.map { SpotIds.bare(it.raw) }
+                // A hand-off's bands, on the first load of the session they were quoted for. On a
+                // seated show the seats are the order, so they wait for the first seats picked;
+                // otherwise they are the party.
+                var ticketQuote = previous?.ticketQuote
+                val quoted = if (previous == null && tickets.sellsTicketTypes) TicketHandOff.take(sessionId.raw) else null
+                if (quoted != null) {
+                    if (detail.requiresSeat && picksPairs && !multiPick) {
+                        ticketQuote = tickets.seatQuote(quoted, MAX_SEATS_PER_ORDER).ifEmpty { null }
+                        ticketQuote?.let { tickets = tickets.quotedForSeats(heldSeatIds.size, it) }
+                    } else {
+                        tickets = tickets.applying(quoted)
+                    }
+                }
                 val loaded = State(
                     detail = detail,
                     holderKey = key,
@@ -863,10 +891,10 @@ class SessionBookingViewModel(
                     seats = previous?.seats.orEmpty(),
                     seatRadius = previous?.seatRadius ?: 0.5,
                     // A multi-seat pick takes the key's holds from the map, section by section.
-                    heldSeatIds = if (multiPick) previous?.heldSeatIds.orEmpty()
-                    else previous?.heldSeatIds?.ifEmpty { null } ?: detail.viewerHeldSpotIds.map { SpotIds.bare(it.raw) },
+                    heldSeatIds = heldSeatIds,
                     picksPairs = picksPairs,
                     ticketsAddedForPick = previous?.ticketsAddedForPick.orEmpty(),
+                    ticketQuote = ticketQuote,
                     multiPick = multiPick,
                     seatsSeen = previous?.seatsSeen.orEmpty(),
                     pickCap = previous?.pickCap,
@@ -1362,6 +1390,10 @@ class SessionBookingViewModel(
     private fun State.fittingTicketsToPick(before: Int = heldSeatIds.size, type: TicketType? = null): State {
         // A multi-seat pick prices each seat itself.
         if (multiPick) return withPick(heldSeatIds)
+        if (seatDriven && ticketQuote != null) {
+            // A hand-off's quote: the first seats take its bands in turn.
+            return copy(tickets = tickets.quotedForSeats(heldSeatIds.size, ticketQuote), ticketsAddedForPick = emptyMap()).withPick(heldSeatIds)
+        }
         if (seatDriven) {
             val seats = heldSeatIds.size
             val party = when {
@@ -1388,6 +1420,8 @@ class SessionBookingViewModel(
     }
 
     fun increment(type: TicketType) {
+        // The buyer's own + ends a hand-off's quote; the tickets it came to stay as they are.
+        _state.update { it?.copy(ticketQuote = null) }
         val s = _state.value ?: return
         if (s.seatDriven && s.seats.isNotEmpty()) {
             forgetRefusal()
@@ -1400,6 +1434,7 @@ class SessionBookingViewModel(
     }
 
     fun decrement(type: TicketType) {
+        _state.update { it?.copy(ticketQuote = null) }
         val s = _state.value ?: return
         // Tickets still waiting for a seat go before a seat does.
         if (s.seatDriven && s.heldSeatIds.isNotEmpty() && s.heldSeatIds.size >= s.tickets.partySize) {
@@ -2422,11 +2457,8 @@ fun YourBookingSheet(
                                 BookingStatusLines(s, formatters)
                                 BookingChoices(s, vm, hold, checkingOut, signedIn)
                                 PartyList(s, vm, signedIn)
-                                // Choices first, then what they come to: the same summary Pay will
-                                // show, re-priced as guests join, so Continue never leads to a surprise.
-                                AnimatedVisibility(visible = s.showsPaymentSummary, enter = sessionsEnter(), exit = sessionsExit()) {
-                                    PaymentSummary(s, formatters)
-                                }
+                                // What the choices come to rises from the bar's total as a tray,
+                                // as on the web and Checkout: never a second summary in the body.
                             }
                             PinnedSeatLegend(s)
                         }
@@ -2604,15 +2636,16 @@ private fun BookingContinueBar(
                 BookingStepMeter(steps = 2, current = 0, busy = hold.holding, Modifier.align(Alignment.TopStart))
             },
         ) {
-            // The summary just above says the Total; only with none above does the bar say what it comes to.
-            AnimatedVisibility(visible = !s.showsPaymentSummary, enter = sessionsEnter(), exit = sessionsExit()) {
-                // How many places and what they come to — in credits when a pass covers them —
-                // opening the order summary.
+            // How many places and what they come to — in credits when a pass covers them —
+            // opening the order summary.
+            run {
                 val credit = creditTotal(s)
+                // Nothing picked: nothing to itemize, so no tray to raise (and no chevron).
+                val opens = s.opensOrderSummary
                 Row(
                     Modifier
                         .clip(brand.radii.roundShape)
-                        .clickable(onClickLabel = stringResource(R.string.session_booking_order_summary)) { onSummary() }
+                        .clickable(enabled = opens, onClickLabel = stringResource(R.string.session_booking_order_summary)) { onSummary() }
                         .heightIn(min = 48.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -2620,14 +2653,18 @@ private fun BookingContinueBar(
                         when {
                             // "2 spots" on a class, whether money or a pass pays: the label never changes as the buyer picks.
                             detail.ticketTypes.isEmpty() -> pluralStringResource(R.plurals.place_hold_spots, s.places, s.places)
-                            detail.saysTickets -> ticketsLabel(s.tickets.partySize)
+                            // A show's basket names its bands: "2× Adult, 1× Senior".
+                            detail.saysTickets -> ticketBandSummary(s) ?: ticketsLabel(0)
                             // "2 spots" on a class.
                             else -> pluralStringResource(R.plurals.place_hold_spots, s.tickets.partySize, s.tickets.partySize)
                         },
                         style = SessionsType.rowSubtitle,
                         color = brand.surfacePrimaryTextSubdued,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
+                    Spacer(Modifier.width(Spacing.sm))
                     // What is due, as the summary would total it: Free on a covering pass. Nothing picked isn't "Free".
                     Text(
                         // Places a pass pays for are credits, never a dollar figure.
@@ -2635,8 +2672,10 @@ private fun BookingContinueBar(
                         style = SessionsType.rowTitleStrong,
                         color = brand.surfacePrimaryText,
                     )
-                    Spacer(Modifier.width(Spacing.xs))
-                    Icon(Icons.Filled.KeyboardArrowUp, contentDescription = null, tint = brand.surfacePrimaryTextSubdued, modifier = Modifier.size(20.dp).rotate(turn))
+                    if (opens) {
+                        Spacer(Modifier.width(Spacing.xs))
+                        Icon(Icons.Filled.KeyboardArrowUp, contentDescription = null, tint = brand.surfacePrimaryTextSubdued, modifier = Modifier.size(20.dp).rotate(turn))
+                    }
                 }
             }
             // Signed out, Continue signs the viewer in first, reloads
@@ -3419,7 +3458,22 @@ private fun TicketPicker(s: SessionBookingViewModel.State, vm: SessionBookingVie
                 }
             }
         }
+        // A hand-off's quote, until its seats are picked: the types read 0 until then, and this
+        // says what the first seats will be.
+        ticketQuoteNote(s)?.let { Text(it, style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued) }
     }
+}
+
+/**
+ * While a hand-off's quote waits for its seats, what they will be: "Your first 3 seats: 2× Adult, 1×
+ * Student & senior", as on the web and iPhone. Null once every quoted seat is picked, or without a quote.
+ */
+@Composable
+private fun ticketQuoteNote(s: SessionBookingViewModel.State): String? {
+    val quote = s.ticketQuote ?: return null
+    if (!s.seatDriven || s.heldSeatIds.size >= quote.size) return null
+    val bands = ticketBandSummary(s.copy(tickets = s.tickets.quotedForSeats(quote.size, quote))) ?: return null
+    return pluralStringResource(R.plurals.session_booking_seat_quote, quote.size, quote.size, bands)
 }
 
 /** A ticket type's "2 left" / "Sold out", in the session detail's availability-tag pill. */
@@ -5568,6 +5622,25 @@ private fun ticketSetLine(count: Int, name: String): String = stringResource(R.s
 @Composable
 private fun ticketLine(count: Int, name: String): String = stringResource(R.string.session_booking_ticket_line, count, name)
 
+/** The most bands the bar names before the rest become "+N more", as on the web and iPhone. */
+private const val TICKET_BAND_SUMMARY_LIMIT = 2
+
+/**
+ * A ticket basket in one short line for the bar over its total: each band picked, in the picker's
+ * order — "2× Adult, 1× Student & senior" — the rest counted past two bands ("+1 more"), as the web's
+ * `ticketBandSummary`. Null with nothing picked.
+ */
+@Composable
+private fun ticketBandSummary(s: SessionBookingViewModel.State): String? {
+    val picked = s.tickets.types.filter { s.tickets.quantity(it) > 0 }
+    if (picked.isEmpty()) return null
+    val named = picked.take(TICKET_BAND_SUMMARY_LIMIT).map { type ->
+        if (type.soldInSets) ticketSetLine(s.tickets.quantity(type), type.name) else ticketLine(s.tickets.quantity(type), type.name)
+    }.joinToString(", ")
+    val rest = picked.size - TICKET_BAND_SUMMARY_LIMIT
+    return if (rest > 0) pluralStringResource(R.plurals.session_booking_ticket_bands_more, rest, named, rest) else named
+}
+
 
 /**
  * What the places come to, as the bar says it: in credits when a pass or membership covers them —
@@ -5609,8 +5682,7 @@ private fun BookingSummaryTray(
         open = open,
         onOpenChange = onOpenChange,
         trayLabel = stringResource(R.string.session_booking_order_summary),
-        // The bar's summary shows only while no summary stands above it.
-        enabled = enabled && !s.showsPaymentSummary,
+        enabled = enabled && s.opensOrderSummary,
         tray = { OrderSummaryBlock(s, formatters) },
         bar = bar,
         modifier = modifier,

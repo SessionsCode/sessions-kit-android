@@ -27,6 +27,7 @@ import website.sessions.buyer.app.BuyerEvents
 import website.sessions.buyer.app.SignInIntent
 import website.sessions.buyer.data.AccountLink
 import website.sessions.buyer.data.BuyerAppLink
+import website.sessions.buyer.data.TicketHandOff
 import website.sessions.buyer.data.CurrentUser
 import website.sessions.buyer.ui.Routes
 import website.sessions.buyer.ui.account.AccountRoutes
@@ -131,6 +132,9 @@ public class SessionsKit internal constructor(
         container.attribution.capture(url)
         val hosts = listOf(container.environment.host)
         KitLinks.sessionId(url, container.environment.host, scope.settings.handle)?.let { session ->
+            // The bands a hand-off quoted (`?tickets=`), for the booking the session opens, as the
+            // web's sheet reads them.
+            TicketHandOff.offer(url, session)
             scope.presenter.present(Routes.SESSION, KitRoutes.session(session), scope.settings.theme)
             return true
         }

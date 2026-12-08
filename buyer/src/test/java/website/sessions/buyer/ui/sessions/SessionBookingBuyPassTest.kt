@@ -270,9 +270,10 @@ class SessionBookingBuyPassTest {
             assertEquals("e-learn", vm.s.spendingCreditId?.raw)
             assertNull(vm.s.buyingPass)
             assertEquals(4200, vm.s.subtotal)
-            // Nothing is due, so no summary — and the bar says Free, never the $42 list price.
+            // Nothing is due — and the bar says Free, never the $42 list price, and still opens
+            // the order summary.
             assertEquals(0, vm.s.amountDue)
-            assertFalse(vm.s.showsPaymentSummary)
+            assertTrue(vm.s.opensOrderSummary)
             assertEquals(0, vm.s.barAmount)
             // Paying by card instead, the bar says the price.
             vm.selectCredit(null)

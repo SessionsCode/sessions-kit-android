@@ -5787,6 +5787,7 @@ private fun OrderSummaryBlock(s: SessionBookingViewModel.State, formatters: Date
                 name = option.name,
                 detail = option.label(s.places).removePrefix(option.name).removePrefix(" · ").takeIf { it.isNotEmpty() },
                 amount = covered,
+                membership = option.kind == BookingCreditOption.Kind.Membership,
             )
         }
     }

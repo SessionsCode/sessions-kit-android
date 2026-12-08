@@ -42,17 +42,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -160,7 +165,8 @@ private fun CardMark(issuer: ProductCardIssuer?, size: Dp, ink: Color, kind: Pro
                 initials(issuer!!.name),
                 color = ink,
                 fontWeight = FontWeight.Black,
-                fontSize = (size.value * 0.42f).sp,
+                // 46% of the mark, the web's and iPhone's initials; fixed, not scaled with the font size.
+                fontSize = with(LocalDensity.current) { (size * 0.46f).toSp() },
                 maxLines = 1,
             )
             else -> Icon(
@@ -220,17 +226,57 @@ private fun CardArt(url: String, blur: Dp, frostFrom: Float = 0.45f, frosted: Bo
     }
 }
 
-/** The quiet vertical meter: a thin track in the card's ink, filled from the foot to what's left. */
+/**
+ * How a small card's meter splits and fills — the web's `meterLayout`
+ * (`packages/payment-tile/source/meter.ts`), restated so one pass reads the same in every client:
+ *
+ * - a counted pass or membership splits into 4 or 5 segments, whichever divides its count
+ *   (10 → 5, 8 → 4; otherwise 5 from 7 up, 4 below), and one per credit for 1–3;
+ * - it fills from the foot with the share **used**, segments in order and a partly used one
+ *   partly: a fresh pass is an empty track;
+ * - an unlimited one (or one whose count isn't known where it's drawn) has nothing to count
+ *   down: no meter at all.
+ */
+object ProductCardMeterLayout {
+    fun segmentCount(total: Int?): Int {
+        if (total == null || total <= 0) return 0
+        if (total < 4) return total
+        if (total % 5 == 0) return 5
+        if (total % 4 == 0) return 4
+        return if (total >= 7) 5 else 4
+    }
+
+    /** Each segment's fill (0–1), the foot first; empty for no meter. [remaining] is the share left (null: nothing used yet). */
+    fun fills(total: Int?, remaining: Float?): List<Float> {
+        val segments = segmentCount(total)
+        val used = 1f - (remaining ?: 1f).coerceIn(0f, 1f)
+        return List(segments) { index -> (used * segments - index).coerceIn(0f, 1f) }
+    }
+}
+
+/**
+ * The meter every card carries: segments stacked up the trailing edge in the card's ink, thin gaps
+ * between them reading as lines, each filled from its foot ([ProductCardMeterLayout]).
+ */
 @Composable
-private fun CardMeter(share: Float, ink: Color, modifier: Modifier) {
-    Box(modifier.clip(CircleShape).background(ink.copy(alpha = 0.18f)), contentAlignment = Alignment.BottomCenter) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .fillMaxHeight(share.coerceIn(0f, 1f))
-                .clip(CircleShape)
-                .background(ink.copy(alpha = 0.66f)),
-        )
+private fun SegmentedCardMeter(fills: List<Float>, ink: Color, modifier: Modifier) {
+    Canvas(modifier) {
+        val count = fills.size.coerceAtLeast(1)
+        val gap = if (count > 1) maxOf(0.75.dp.toPx(), size.height * 0.05f) else 0f
+        val segment = (size.height - gap * (count - 1)) / count
+        val radius = if (count > 1) minOf(1.5.dp.toPx(), size.width * 0.3f) else size.width / 2
+        fills.forEachIndexed { index, fill ->
+            // The foot is the first segment: stack upward from the bottom.
+            val top = size.height - (index + 1) * segment - index * gap
+            val track = RoundRect(0f, top, size.width, top + segment, CornerRadius(radius, radius))
+            val path = Path().apply { addRoundRect(track) }
+            drawPath(path, ink.copy(alpha = 0.22f))
+            if (fill > 0f) {
+                clipRect(top = top + segment * (1f - fill), bottom = top + segment) {
+                    drawPath(path, ink.copy(alpha = 0.78f))
+                }
+            }
+        }
     }
 }
 
@@ -446,14 +492,21 @@ fun ProductCardFace(
                 }
             }
 
-            if (ticket == null && meterShare != null) {
-                CardMeter(
-                    meterShare,
+            // The same segmented meter as the small card, at card scale: the credit count from
+            // [remaining], filled with the share used.
+            val faceMeter = if (ticket == null && meterShare != null && remaining != null) {
+                ProductCardMeterLayout.fills(remaining.total, meterShare)
+            } else {
+                emptyList()
+            }
+            if (faceMeter.isNotEmpty()) {
+                SegmentedCardMeter(
+                    faceMeter,
                     ink,
                     Modifier
                         .align(Alignment.BottomEnd)
                         .padding(end = unit * 6.5f, bottom = cardHeight * 0.14f)
-                        .width(maxOf(3.dp, unit * 1.1f))
+                        .width(maxOf(3.dp, unit * 1.6f))
                         .height(cardHeight * 0.36f),
                 )
             }
@@ -545,8 +598,9 @@ enum class ProductMiniCardSize(val width: Dp) { Mark(24.dp), Row(44.dp), List(56
  * A pass, membership or gift card at small size — the one miniature every surface draws: a
  * payment option, an order line, a purchases list, a wallet row. Credit-card proportions; the
  * accent face or the product's art; the business's mark always at the leading edge, centred top
- * to bottom (white over art, seated by a soft shade from that edge); a quiet vertical meter near
- * the trailing edge filled to the share left (full when unknown); a membership's satin sheen.
+ * to bottom (white over art, seated by a soft shade from that edge); a meter near the trailing
+ * edge — segmented for a counted pass or membership ([total]) and filled with the share used,
+ * none when unlimited ([ProductCardMeterLayout]); a membership's satin sheen.
  */
 @Composable
 fun ProductMiniCard(
@@ -555,6 +609,7 @@ fun ProductMiniCard(
     modifier: Modifier = Modifier,
     artUrl: String? = null,
     remaining: Float? = null,
+    total: Int? = null,
     size: ProductMiniCardSize = ProductMiniCardSize.Row,
 ) {
     val brand = LocalBrandTheme.current
@@ -589,18 +644,21 @@ fun ProductMiniCard(
                 drawRect(glossBrush(this.size.width, this.size.height))
             }
         }
-        Box(Modifier.padding(start = width * 0.11f)) {
-            CardMark(issuer, height * 0.52f, ink, kind)
+        // The smallest card's mark is larger (66%, not 52%) so the business's icon still reads at 24dp.
+        val mark = size == ProductMiniCardSize.Mark
+        Box(Modifier.padding(start = width * (if (mark) 0.09f else 0.11f))) {
+            CardMark(issuer, height * (if (mark) 0.66f else 0.52f), ink, kind)
         }
-        if (kind == ProductCardKind.Pass || kind == ProductCardKind.Membership) {
-            CardMeter(
-                remaining ?: 1f,
+        val fills = ProductCardMeterLayout.fills(total, remaining)
+        if ((kind == ProductCardKind.Pass || kind == ProductCardKind.Membership) && fills.isNotEmpty()) {
+            SegmentedCardMeter(
+                fills,
                 ink,
                 Modifier
                     .align(Alignment.CenterEnd)
                     .padding(end = width * 0.09f)
-                    .width((width * 0.06f).coerceIn(2.dp, 3.5.dp))
-                    .height(height * 0.64f),
+                    .width((width * 0.11f).coerceIn(2.5.dp, 5.5.dp))
+                    .height(height * 0.68f),
             )
         }
     }

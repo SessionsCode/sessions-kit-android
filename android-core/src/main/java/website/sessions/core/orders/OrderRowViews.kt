@@ -24,8 +24,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.CardGiftcard
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.ConfirmationNumber
-import androidx.compose.material.icons.outlined.Loyalty
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material3.CircularProgressIndicator
@@ -209,7 +207,7 @@ fun OrderRow(
             if (meta.isNotEmpty()) {
                 Text(meta, style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            OrderPaymentMarks(order.paymentMethods())
+            OrderPaymentMarks(order.paymentMethods(), issuer = cardIssuer)
             // Below the payment, as iPhone has it: the date stays right under the title.
             if (tags.isNotEmpty()) OrderTags(order, tags)
         }
@@ -221,7 +219,7 @@ fun OrderRow(
 }
 
 /** The width every order row's lead takes: a person's photo, or a product's small card. */
-private val OrderLeadWidth = 52.dp
+private val OrderLeadWidth = 56.dp
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -256,7 +254,7 @@ private fun OrderMedia(order: PurchaseOrder, issuer: ProductCardIssuer?, resolve
             if (kind == ProductCardKind.Other && photo != null) {
                 Avatar(photo, initials(art.product.name.orEmpty()), modifier, diameter = 44.dp, thumbHash = art.product.featuredImage.thumbhash, rounded = true)
             } else {
-                ProductMiniCard(kind, issuer, modifier, artUrl = photo, size = ProductMiniCardSize.Row)
+                ProductMiniCard(kind, issuer, modifier, artUrl = photo, size = ProductMiniCardSize.List)
             }
         }
         is OrderArtwork.Activity, OrderArtwork.Business ->
@@ -271,7 +269,7 @@ private fun OrderMedia(order: PurchaseOrder, issuer: ProductCardIssuer?, resolve
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun OrderPaymentMarks(methods: List<OrderPaymentMethod>, modifier: Modifier = Modifier) {
+fun OrderPaymentMarks(methods: List<OrderPaymentMethod>, modifier: Modifier = Modifier, issuer: ProductCardIssuer? = null) {
     if (methods.isEmpty()) return
     val ink = LocalBrandTheme.current.surfacePrimaryTextSubdued
     val spoken = orderPaymentSentence(methods)
@@ -288,8 +286,11 @@ fun OrderPaymentMarks(methods: List<OrderPaymentMethod>, modifier: Modifier = Mo
                         null
                     }
                     is OrderPaymentMethod.GiftCard -> Icons.Outlined.CardGiftcard
-                    is OrderPaymentMethod.Entitlement ->
-                        if (method.kind == ProductCardKind.Membership) Icons.Outlined.Loyalty else Icons.Outlined.ConfirmationNumber
+                    is OrderPaymentMethod.Entitlement -> {
+                        // The business's small card, as everywhere a pass or membership stands.
+                        ProductMiniCard(method.kind, issuer, size = ProductMiniCardSize.Mark)
+                        null
+                    }
                     OrderPaymentMethod.InPerson -> Icons.Outlined.Storefront
                 }
                 glyph?.let { Icon(it, contentDescription = null, tint = ink, modifier = Modifier.size(14.dp)) }
@@ -529,7 +530,7 @@ fun OrderSkeletonRow(index: Int) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
-        Box(Modifier.width(OrderLeadWidth), contentAlignment = Alignment.Center) { SkeletonView(Modifier.size(44.dp, 28.dp)) }
+        Box(Modifier.width(OrderLeadWidth), contentAlignment = Alignment.Center) { SkeletonView(Modifier.size(ProductMiniCardSize.List.width, ProductMiniCardSize.List.width / 1.586f)) }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
             SkeletonText(listOf(16, 12, 20)[index % 3], SessionsType.rowTitleStrong)
             SkeletonText(listOf(22, 18, 26)[index % 3], SessionsType.caption)

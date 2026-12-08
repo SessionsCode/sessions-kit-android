@@ -52,6 +52,8 @@ import website.sessions.core.design.SessionsType
 import website.sessions.core.design.Spacing
 import website.sessions.core.util.Money
 import website.sessions.core.util.UiText
+import website.sessions.buyer.ui.LocalBusiness
+import website.sessions.core.design.ProductCardIssuer
 
 /**
  * What a booking just made paid, as the payment card's lines — the web's
@@ -204,8 +206,8 @@ fun BookedPaymentChip(
 private fun Tile(method: BookedPaymentChipLine.Method?) {
     val brand = LocalBrandTheme.current
     when (method) {
-        BookedPaymentChipLine.Method.Pass -> ProductMiniCard(ProductCardKind.Pass, issuer = null, size = ProductMiniCardSize.Mark)
-        BookedPaymentChipLine.Method.Membership -> ProductMiniCard(ProductCardKind.Membership, issuer = null, size = ProductMiniCardSize.Mark)
+        BookedPaymentChipLine.Method.Pass -> ProductMiniCard(ProductCardKind.Pass, currentBusinessIssuer(), size = ProductMiniCardSize.Mark)
+        BookedPaymentChipLine.Method.Membership -> ProductMiniCard(ProductCardKind.Membership, currentBusinessIssuer(), size = ProductMiniCardSize.Mark)
         BookedPaymentChipLine.Method.Card -> Box(
             Modifier
                 .size(width = 24.dp, height = 15.dp)
@@ -226,3 +228,11 @@ private fun Tile(method: BookedPaymentChipLine.Method?) {
         }
     }
 }
+
+/**
+ * The business on screen, as a pass or membership card's issuer: its name and icon, so every small
+ * card wears the business's own mark (its initials when it has no icon), never a bare glyph.
+ */
+@Composable
+internal fun currentBusinessIssuer(): ProductCardIssuer? =
+    LocalBusiness.current.chrome?.let { ProductCardIssuer(it.name, it.iconUrl) }

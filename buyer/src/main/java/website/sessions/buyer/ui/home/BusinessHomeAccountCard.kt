@@ -906,6 +906,7 @@ private class CardBands(
             issuer = ProductCardIssuer(businessName, iconUrl),
             artUrl = entitlement.image?.url,
             remaining = entitlement.counted?.let { (left, total) -> left.toFloat() / total.coerceAtLeast(1) },
+            total = entitlement.counted?.second,
             modifier = Modifier.clearAndSetSemantics {},
         )
     }

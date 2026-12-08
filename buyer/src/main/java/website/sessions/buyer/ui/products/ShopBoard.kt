@@ -103,6 +103,10 @@ import website.sessions.core.vocabulary.vocabularyText
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
+import website.sessions.core.design.ProductMiniCardSize
+import website.sessions.core.design.ProductMiniCard
+import website.sessions.core.design.ProductCardKind
+import website.sessions.buyer.ui.session.currentBusinessIssuer
 
 // The shop as a studio's price board — the one layout the web's products
 // block (`PriceBoard`), the embed and the iPhone apps draw: condensed section
@@ -316,6 +320,13 @@ private fun ShopRow(
     val shape = brand.radii.cardShape
     val goods = item.kind == HomeProductKind.PhysicalProduct
     val thumbnail = item.imageUrl?.takeIf { goods || item.kind == HomeProductKind.GiftCard }
+    // A pass or membership leads with the business's small card, as iPhone's price board and the
+    // web's shop draw it — the same card the buyer later holds and pays with.
+    val cardKind = when (item.kind) {
+        HomeProductKind.Pass -> ProductCardKind.Pass
+        HomeProductKind.Membership -> ProductCardKind.Membership
+        else -> null
+    }
     val surface = brand.surfacePrimaryBackground
     // Not theirs to buy: one subdued treatment — no brand wash, quiet ink, no arrow.
     val outgrown = item.firstTimeOnly && !item.soldOut
@@ -369,10 +380,18 @@ private fun ShopRow(
                     role = Role.Button
                     if (enabled) onClick(label = null) { press(); true } else disabled()
                 }
-                .padding(start = if (thumbnail != null) Spacing.sm else Spacing.lg, end = Spacing.md, top = Spacing.md, bottom = Spacing.md),
+                .padding(start = if (thumbnail != null || cardKind != null) Spacing.sm else Spacing.lg, end = Spacing.md, top = Spacing.md, bottom = Spacing.md),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
+            if (cardKind != null) {
+                ProductMiniCard(
+                    cardKind,
+                    currentBusinessIssuer(),
+                    artUrl = item.imageUrl,
+                    size = ProductMiniCardSize.List,
+                )
+            }
             thumbnail?.let { url ->
                 val widthPx = with(LocalDensity.current) { 56.dp.roundToPx() }
                 AsyncImage(

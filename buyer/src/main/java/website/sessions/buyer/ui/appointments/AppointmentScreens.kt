@@ -112,6 +112,7 @@ import website.sessions.buyer.data.AppointmentSelection
 import website.sessions.buyer.data.AppointmentsRepository
 import website.sessions.buyer.data.BookableActivity
 import website.sessions.buyer.data.BookingCreditOption
+import website.sessions.buyer.data.absoluteAssetUrl
 import website.sessions.buyer.ui.checkout.GuestBuyerForm
 import website.sessions.buyer.data.GuestBuyer
 import website.sessions.buyer.data.BookingSlot
@@ -901,7 +902,15 @@ private fun AppointmentCheckoutSheet(vm: AppointmentBookingViewModel, formatters
                     PayWithList(
                         listOf(PayOption(stringResource(R.string.checkout_payment_card), s.creditId == null) { vm.selectCredit(null) }) +
                             s.creditOptions.map { option ->
-                                PayOption(creditLabel(option, s.increments), s.creditId == option.id) { vm.selectCredit(option.id) }
+                                // Each pass or membership as the business's small card, as the
+                                // class booking's options draw them — never a bank card's tile.
+                                PayOption(
+                                    creditLabel(option, s.increments),
+                                    s.creditId == option.id,
+                                    passOf = s.activity.businessName,
+                                    passIconUrl = s.activity.businessIconUrl?.let { absoluteAssetUrl(Deps.current.origin, it) },
+                                    passMembership = option.kind == BookingCreditOption.Kind.Membership,
+                                ) { vm.selectCredit(option.id) }
                             },
                     )
                 }

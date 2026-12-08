@@ -700,7 +700,7 @@ private fun UpdateBookingSheet(
                             if (release.collectedAmount > 0 && shares.size > 1) {
                                 shares.forEach { SummaryLine(refundLabel(it), money(it.amount, booking.currency), refundArt(it), credit = true) }
                             }
-                            creditsLabel?.let { SummaryLine(it, null, SummaryArt.Product(booking.businessName.orEmpty())) }
+                            creditsLabel?.let { SummaryLine(it, null, SummaryArt.Product(booking.businessName.orEmpty(), booking.businessIconUrl)) }
                         }
                     } else {
                         null

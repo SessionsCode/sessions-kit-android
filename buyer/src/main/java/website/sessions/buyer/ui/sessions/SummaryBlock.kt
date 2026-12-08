@@ -120,7 +120,7 @@ internal fun SummaryAdjustmentLine(label: String, amount: String, detail: String
  * tile, its name, what it leaves ("uses 2 of 4 left"), and what it covers trailing.
  */
 @Composable
-internal fun SummaryAppliedLine(passOf: String?, name: String, detail: String?, amount: String, passIconUrl: String? = null) {
+internal fun SummaryAppliedLine(passOf: String?, name: String, detail: String?, amount: String, passIconUrl: String? = null, membership: Boolean = false) {
     val brand = LocalBrandTheme.current
     Row(
         Modifier
@@ -131,7 +131,7 @@ internal fun SummaryAppliedLine(passOf: String?, name: String, detail: String?, 
             .semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        PayMethodTile(passOf, passIconUrl)
+        PayMethodTile(passOf, passIconUrl, membership)
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(name, style = SessionsType.rowTitle, color = brand.surfacePrimaryText)

@@ -598,6 +598,7 @@ private fun PurchaseRow(purchase: Purchase, zone: DateFormatters, onClick: () ->
                 issuer = purchase.cardIssuer(),
                 artUrl = purchase.artUrl?.let { absoluteAssetUrl(Deps.current.origin, it) },
                 remaining = purchase.leftFraction(),
+                total = purchase.creditTotal(),
                 size = ProductMiniCardSize.List,
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -1079,6 +1080,13 @@ private fun statusLabel(status: String): String = when (status.lowercase()) {
  * The share of its sessions still to use — remaining over remaining plus used — or null when there is
  * no count (an unlimited membership, a gift card) to measure it by.
  */
+/** A counted pass's or membership's credit count, splitting its small card's meter; null when unlimited. */
+internal fun Purchase.creditTotal(): Int? {
+    val remaining = sessionsRemaining ?: return null
+    val total = remaining + (sessionsUsed ?: return null)
+    return total.takeIf { it > 0 }
+}
+
 internal fun Purchase.leftFraction(): Float? {
     val remaining = sessionsRemaining ?: return null
     val total = remaining + (sessionsUsed ?: return null)

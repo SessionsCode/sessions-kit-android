@@ -245,7 +245,7 @@ internal fun priceFact(label: SessionPriceLabel): SessionFact {
             {
                 ProductMiniCard(
                     kind = if (credit?.isMembership == true) ProductCardKind.Membership else ProductCardKind.Pass,
-                    issuer = null,
+                    issuer = currentBusinessIssuer(),
                     size = ProductMiniCardSize.Mark,
                 )
             }

@@ -52,8 +52,11 @@ sealed interface SummaryArt {
     /** A card payment or refund as its brand's own little card ("visa", "mastercard", "amex"). */
     data class Card(val brand: String?) : SummaryArt
 
-    /** A pass or membership, bought or spent, as a mini copy of its wallet card. */
-    data class Product(val name: String, val url: String? = null) : SummaryArt
+    /**
+     * A pass or membership, bought or spent, as the business's small card ([ProductMiniCard], as
+     * everywhere): [name] and [url] are the issuing business's name and icon.
+     */
+    data class Product(val name: String, val url: String? = null, val membership: Boolean = false) : SummaryArt
 
     /** A gift card paying or taking a refund. */
     data object GiftCard : SummaryArt
@@ -147,16 +150,11 @@ fun SummaryArtTile(art: SummaryArt, modifier: Modifier = Modifier) {
             }
             is SummaryArt.Person -> Avatar(imageUrl = art.url, initials = initials(art.name), diameter = 40.dp)
             is SummaryArt.Card -> CardBrandTile(art.brand)
-            is SummaryArt.Product -> WalletTile(Brush.linearGradient(listOf(brand.accent, brand.accent.copy(alpha = 0.7f)))) {
-                if (art.url != null) {
-                    AsyncImage(model = art.url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
-                } else {
-                    Column(Modifier.fillMaxSize().padding(start = 5.dp, top = 4.dp, bottom = 4.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                        Text(initials(art.name), style = SessionsType.caption.copy(fontWeight = FontWeight.Bold, fontSize = 8.sp), color = brand.accentOn)
-                        Box(Modifier.size(width = 17.dp, height = 2.dp).clip(RoundedCornerShape(1.dp)).background(brand.accentOn.copy(alpha = 0.85f)))
-                    }
-                }
-            }
+            is SummaryArt.Product -> ProductMiniCard(
+                if (art.membership) ProductCardKind.Membership else ProductCardKind.Pass,
+                ProductCardIssuer(art.name, art.url),
+                size = ProductMiniCardSize.Row,
+            )
             SummaryArt.GiftCard -> WalletTile(Brush.linearGradient(listOf(brand.accent, brand.accent.copy(alpha = 0.65f)))) {
                 Icon(Icons.Filled.CardGiftcard, contentDescription = null, tint = brand.accentOn, modifier = Modifier.size(13.dp))
             }

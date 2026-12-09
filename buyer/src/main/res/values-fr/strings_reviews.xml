@@ -41,7 +41,7 @@
     <string name="reviews_mine_status_flagged">Signalé — en cours d’examen par Sessions.</string>
     <string name="reviews_mine_status_removed">Retiré par la modération de Sessions.</string>
     <string name="reviews_error_heading">Impossible de charger cette page</string>
-    <string name="reviews_error_description">Veuillez réessayer. Si le problème persiste, faites-le nous savoir.</string>
+    <string name="reviews_error_description">Veuillez réessayer. Si le problème persiste, faites-le-nous savoir.</string>
     <string name="reviews_error_retry">Réessayer</string>
     <string name="reviews_error_request_failed">Une erreur s’est produite. Veuillez réessayer.</string>
     <string name="reviews_delete_failed">Impossible de supprimer l’avis</string>

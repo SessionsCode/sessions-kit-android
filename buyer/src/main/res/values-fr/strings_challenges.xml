@@ -13,7 +13,7 @@
     <string name="challenges_not_found_heading">Défi introuvable</string>
     <string name="challenges_not_found_text">Ce défi n’existe pas ou n’est plus disponible.</string>
     <string name="challenges_error_heading">Impossible de charger cette page</string>
-    <string name="challenges_error_description">Veuillez réessayer. Si le problème persiste, faites-le nous savoir.</string>
+    <string name="challenges_error_description">Veuillez réessayer. Si le problème persiste, faites-le-nous savoir.</string>
     <string name="challenges_retry">Réessayer</string>
     <string name="challenges_finished_rank_and_date">Terminé #%1$d · %2$s</string>
     <string name="challenges_finished_date">Terminé le %s</string>

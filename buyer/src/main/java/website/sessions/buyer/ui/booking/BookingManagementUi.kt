@@ -1,6 +1,7 @@
 package website.sessions.buyer.ui.booking
 
 import website.sessions.buyer.ui.sessions.BookingSummaryCard
+import website.sessions.buyer.ui.sessions.TICKET_BAND_SUMMARY_LIMIT
 import website.sessions.buyer.ui.sessions.SummaryAdjustmentLine
 import website.sessions.buyer.ui.sessions.SummaryBlock
 import website.sessions.buyer.ui.sessions.SummaryTotalLine
@@ -60,7 +61,6 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.RateReview
 import androidx.compose.material.icons.filled.SwapHoriz
@@ -72,6 +72,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.activity.compose.BackHandler
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -111,6 +112,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -169,6 +171,8 @@ import website.sessions.core.design.SummaryTray
 import website.sessions.buyer.data.absoluteAssetUrl
 import website.sessions.core.design.CardBrandTile
 import website.sessions.core.design.SummaryTrayScaffold
+import website.sessions.core.vocabulary.Vocabulary
+import website.sessions.core.design.SummaryToggleRow
 import website.sessions.buyer.data.SeatAdditionQuote
 import website.sessions.buyer.data.TicketType
 import website.sessions.buyer.ui.reviews.ReviewSheet
@@ -489,6 +493,14 @@ private fun BrandSheet(
     summary: SummaryTray? = null,
     summaryOpen: Boolean = false,
     onSummaryOpenChange: (Boolean) -> Unit = {},
+    /**
+     * A checkout bar drawn by the caller — its summary over a full-width action, as the booking
+     * step's — raising [tray] the same way; in place of [summary].
+     */
+    bar: (@Composable () -> Unit)? = null,
+    trayLabel: String? = null,
+    trayEnabled: Boolean = false,
+    tray: @Composable ColumnScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val brand = LocalBrandTheme.current
@@ -501,12 +513,12 @@ private fun BrandSheet(
         shape = brandSheetShape(),
         // A sheet with a tray takes Back itself, so the tray's own handler, registered after this
         // one, puts the tray away first.
-        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = summary == null),
+        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = summary == null && bar == null),
     ) {
-        if (summary != null) {
+        if (summary != null || bar != null) {
             BackHandler { scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() } }
         }
-        Column(Modifier.fillMaxWidth().padding(bottom = if (summary == null) Spacing.lg else 0.dp)) {
+        Column(Modifier.fillMaxWidth().padding(bottom = if (summary == null && bar == null) Spacing.lg else 0.dp)) {
             // A visible way out beside the heading, never only a swipe.
             Row(Modifier.padding(start = Spacing.xs, end = Spacing.lg), verticalAlignment = Alignment.CenterVertically) {
                 SessionsCloseButton(onClick = onDismiss)
@@ -517,7 +529,26 @@ private fun BrandSheet(
                     modifier = Modifier.weight(1f),
                 )
             }
-            if (summary != null) {
+            if (bar != null) {
+                SummaryTrayScaffold(
+                    open = summaryOpen,
+                    onOpenChange = onSummaryOpenChange,
+                    trayLabel = trayLabel,
+                    tray = tray,
+                    bar = bar,
+                    modifier = Modifier.weight(1f, fill = false),
+                    enabled = trayEnabled,
+                    surface = brand.surfaceSecondaryBackground,
+                ) {
+                    Column(
+                        Modifier
+                            .verticalScroll(rememberScrollState())
+                            .padding(Spacing.lg),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.md),
+                        content = content,
+                    )
+                }
+            } else if (summary != null) {
                 SummaryTrayScaffold(
                     open = summaryOpen,
                     onOpenChange = onSummaryOpenChange,
@@ -623,10 +654,16 @@ private fun UpdateBookingSheet(
     fun guestsOn(line: String?, lines: Int): List<SummaryPerson> =
         addedPlaces.filter { lines <= 1 || line == null || it.second == line }.map { SummaryPerson(it.first) }
     val origin = container.origin
-    // What leads the session's line: its poster or cover, else who runs it, else a calendar tile.
+    // What leads the session's line, as the summary card leads: a show's poster, else the
+    // business's mark; a class's instructor; else a calendar tile.
+    val performance = s.session?.let { Vocabulary.activityIsPerformance(it.activityType) } == true
     val sessionArt: SummaryArt = s.session?.let { session ->
         session.posterUrl?.let { SummaryArt.Photo(absoluteAssetUrl(origin, it)) }
-            ?: session.staff.firstOrNull()?.let { SummaryArt.Person(it.name, it.imageUrl?.let { url -> absoluteAssetUrl(origin, url) }) }
+            ?: if (performance) {
+                SummaryArt.Person(session.businessName, session.businessIconUrl?.let { url -> absoluteAssetUrl(origin, url) })
+            } else {
+                session.staff.firstOrNull()?.let { SummaryArt.Person(it.name, it.imageUrl?.let { url -> absoluteAssetUrl(origin, url) }) }
+            }
     } ?: SummaryArt.Photo(null)
     val testMode = TestCard.isTestMode(s.session?.stripePublishableKey)
     val moneyLines: @Composable () -> Unit = {
@@ -825,8 +862,10 @@ private fun UpdateBookingSheet(
         }
     }
     LaunchedEffect(s.addsSeats) { if (s.addsSeats) booking.sessionId?.let { picker?.load(it.raw) } }
-    LaunchedEffect(s.addsSeats, pickState?.picked) {
-        if (s.addsSeats) vm.setSeatPicks(pickState?.picked.orEmpty().map { PickedSeat(it.id, it.label, it.sectionName) })
+    LaunchedEffect(s.addsSeats, pickState?.picked, pickState?.holding) {
+        if (s.addsSeats) {
+            vm.setSeatPicks(pickState?.picked.orEmpty().map { PickedSeat(it.id, it.label, it.sectionName) }, settled = pickState?.holding != true)
+        }
     }
     // Leaving without adding lets every seat picked here go; after an addition
     // the seats are the booking's, and nothing is released.
@@ -846,16 +885,30 @@ private fun UpdateBookingSheet(
     }
 
     val changing = s.addedCount > 0 || s.removing.isNotEmpty()
-    // The bar's quiet line: seats the map holds for the buyer ("2 spots held for you", never a
-    // countdown), else what a removal or a free addition comes to, else the change in places
-    // ("+1 guest"), else nothing — the session's name says enough on its own.
-    val barDetail = when {
-        s.addsSeats && s.seatPicks.isNotEmpty() && !paidPending -> stringResource(
-            R.string.place_hold_held_for_you,
-            pluralStringResource(R.plurals.place_hold_spots, s.seatPicks.size, s.seatPicks.size),
-        )
-        // A removal, or an addition that costs nothing, keeps what it comes to in view ("$12.00
-        // back", "No charge"): the button only names the places. A charge's amount is on Pay.
+    // The bar's line over its figure, as a new booking's bar names its basket: the tickets being
+    // added ("1× Adult, 1× Student & senior"), "+1 guest", "−2 people", or the party as it stands.
+    val addedBands = s.ticketTypes.mapNotNull { type ->
+        val count = if (s.addsSeats) s.seatCount(type) else s.adding[type.id] ?: 0
+        if (count > 0) type to count else null
+    }
+    val bandLine = addedBands.take(TICKET_BAND_SUMMARY_LIMIT)
+        .map { (type, count) -> stringResource(R.string.session_booking_ticket_line, count, type.name) }
+        .joinToString(", ")
+    val barLabel = when {
+        s.addedCount > 0 && addedBands.isNotEmpty() -> {
+            val rest = addedBands.size - TICKET_BAND_SUMMARY_LIMIT
+            if (rest > 0) pluralStringResource(R.plurals.session_booking_ticket_bands_more, rest, bandLine, rest) else bandLine
+        }
+        s.addedCount > 0 -> pluralStringResource(R.plurals.manage_update_plus_guests, s.addedCount, s.addedCount)
+        s.removing.isNotEmpty() -> "−" + people(s.removing.size)
+        else -> people(booking.tickets.size)
+    }
+    // The bar's figure, never truncated: what adding comes to (the list price while the quote is
+    // on its way), what comes back, or nothing before anything is staged.
+    val barValue = when {
+        s.addedCount > 0 -> s.addition?.let {
+            if (it.charged && it.amount > 0) money(it.amount, it.currency) else stringResource(R.string.manage_update_no_charge)
+        } ?: if (s.ticketTypes.isEmpty()) "" else money(addedBands.sumOf { (type, count) -> type.unitPrice * count }, booking.currency)
         s.removing.isNotEmpty() && s.release != null -> {
             val release = s.release!!
             when {
@@ -867,49 +920,47 @@ private fun UpdateBookingSheet(
                 else -> stringResource(R.string.manage_update_no_charge)
             }
         }
-        s.addedCount > 0 && s.addition?.let { !(it.charged && it.amount > 0) } == true ->
-            pluralStringResource(R.plurals.manage_update_plus_guests, s.addedCount, s.addedCount) + " · " +
-                stringResource(R.string.manage_update_no_charge)
-        s.addedCount > 0 -> pluralStringResource(R.plurals.manage_update_plus_guests, s.addedCount, s.addedCount)
-        s.removing.isNotEmpty() -> "−" + people(s.removing.size)
-        else -> null
+        else -> ""
+    }
+    val submit = {
+        showsSummary = false
+        vm.submitUpdate(
+            pay = { secret, key, account ->
+                when (val outcome = checkout.awaitPayment(secret, key, merchantName, account, testCard)) {
+                    CheckoutOutcome.Completed -> true
+                    CheckoutOutcome.Canceled -> false
+                    is CheckoutOutcome.Failed -> null.also { outcome.message }
+                }
+            },
+            done = onDismiss,
+            onAdded = { picker?.keepPicks() },
+        )
     }
     BrandSheet(
         title = stringResource(R.string.manage_update_title),
         onDismiss = dismiss,
-        // The booking step's bar: the session and the change in places beside the one action; a
-        // tap on the summary raises the itemized charge or refund from the bar.
-        summary = SummaryTray(
-            title = s.session?.title ?: stringResource(R.string.manage_update_title),
-            detail = barDetail,
-            enabled = changing,
-            trayLabel = stringResource(R.string.session_booking_order_summary),
-            hint = stringResource(R.string.session_booking_order_summary_show),
-            tray = { moneyLines() },
-            action = {
+        // The booking step's bar, one layout for both: what the change comes to over the
+        // full-width action. A tap on the summary raises the itemized charge or refund from the bar.
+        bar = {
+            UpdateBar(
+                label = barLabel,
+                value = barValue,
+                open = showsSummary,
+                enabled = changing,
+                onToggle = { showsSummary = !showsSummary },
+            ) {
                 SessionsButton(
                     text = confirm,
                     variant = if (s.removing.isEmpty()) ButtonVariant.Primary else ButtonVariant.Destructive,
                     loading = s.submitting,
-                    fullWidth = false,
                     enabled = !s.submitting && !s.quoting && (s.removing.isNotEmpty() || s.addedCount > 0),
-                    onClick = {
-                        showsSummary = false
-                        vm.submitUpdate(
-                            pay = { secret, key, account ->
-                                when (val outcome = checkout.awaitPayment(secret, key, merchantName, account, testCard)) {
-                                    CheckoutOutcome.Completed -> true
-                                    CheckoutOutcome.Canceled -> false
-                                    is CheckoutOutcome.Failed -> null.also { outcome.message }
-                                }
-                            },
-                            done = onDismiss,
-                            onAdded = { picker?.keepPicks() },
-                        )
-                    },
+                    onClick = submit,
                 )
-            },
-        ),
+            }
+        },
+        trayLabel = stringResource(R.string.session_booking_order_summary),
+        trayEnabled = changing,
+        tray = { moneyLines() },
         summaryOpen = showsSummary,
         onSummaryOpenChange = { showsSummary = it },
     ) {
@@ -921,11 +972,14 @@ private fun UpdateBookingSheet(
         if (session == null) {
             SkeletonView(Modifier.fillMaxWidth().height(84.dp))
         } else {
+            // As a new booking's card: a show's poster, else the business's mark — never the
+            // host's face; a class's staff.
             BookingSummaryCard(
                 title = session.title,
                 whenLine = session.whenLine(formatters),
                 place = session.locationName,
-                staff = session.staff,
+                staff = if (performance) emptyList() else session.staff,
+                posterUrl = session.posterUrl.takeIf { performance },
                 businessName = session.businessName,
                 businessIconUrl = session.businessIconUrl,
             )
@@ -935,8 +989,50 @@ private fun UpdateBookingSheet(
             // Picks apply as they're made: each tap holds one more seat for a new place, or lets
             // a picked one go.
             LaunchedEffect(s.pickCap) { picker.setPickCap(s.pickCap) }
-            Box(Modifier.alpha(if (s.removing.isEmpty() && !paidPending) 1f else 0.45f)) {
-                SeatPicker(pickState, picker, header = false)
+            val mapEnabled = s.removing.isEmpty() && !paidPending
+            Box(Modifier.alpha(if (mapEnabled) 1f else 0.45f)) {
+                // Still while a paid addition completes, its chips put away: its retry needs these
+                // seats.
+                SeatPicker(pickState, picker, header = false, readout = mapEnabled, enabled = mapEnabled)
+            }
+        }
+        // The new tickets, under the map as on a new booking: a stepper per type, no heading. At a
+        // seated show each + picks a seat beside the party and each − lets one go.
+        if (session != null && s.ticketTypes.isNotEmpty() && (s.canAdd || s.addedCount > 0)) {
+            // The seat a + would pick, worked out once per map state rather than per row.
+            val beside = remember(pickState) { picker?.seatBeside() }
+            SessionsCard(Modifier.fillMaxWidth(), padding = Spacing.md) {
+                Column(Modifier.animateContentSize()) {
+                    s.ticketTypes.forEachIndexed { index, type ->
+                        val value = if (s.addsSeats) s.seatCount(type) else s.adding[type.id] ?: 0
+                        val room = (s.roomLeft ?: Int.MAX_VALUE) > s.addedCount
+                        val canAdd = if (s.addsSeats) {
+                            s.canAdd && !paidPending && !holding && room && beside != null
+                        } else {
+                            s.canAdd && value < s.ceiling(type)
+                        }
+                        StepperRow(
+                            name = type.name,
+                            price = money(type.unitPrice, booking.currency),
+                            value = value,
+                            canDecrease = value > 0 && s.removing.isEmpty() && !paidPending && !holding,
+                            canIncrease = canAdd,
+                        ) { next ->
+                            when {
+                                !s.addsSeats -> vm.setAdding(type, next)
+                                next > value -> picker?.seatBeside()?.let { seat ->
+                                    vm.stageSeatTicket(seat.id, type)
+                                    picker?.toggleSeat(seat)
+                                }
+                                else -> picker?.seatAtEdge()?.let { seat ->
+                                    s.seatPicks.firstOrNull { it.id == seat.id }?.let { vm.releaseSeatTicket(type, it) }
+                                    picker?.toggleSeat(seat)
+                                }
+                            }
+                        }
+                        if (index < s.ticketTypes.lastIndex) HorizontalDivider(color = brand.surfacePrimaryBorder)
+                    }
+                }
             }
         }
         // Every row keeps the spot column when any place has a spot, so the pills line up.
@@ -956,28 +1052,17 @@ private fun UpdateBookingSheet(
                 if (s.addsSeats) {
                     s.seatPicks.forEachIndexed { index, seat ->
                         if (index > 0) HorizontalDivider(color = brand.surfacePrimaryBorder)
+                        // What the place sells at; its seat is the pill, so it isn't said twice.
+                        val typeName = s.ticketTypes.firstOrNull { it.id == s.typeOf(seat) }?.name
                         AddedPlaceRow(
                             name = guest(index),
-                            detail = seat.sectionName,
+                            detail = typeName ?: seat.sectionName,
                             spot = seat.label,
                             spotColumn = spotColumn,
-                            undoEnabled = !paidPending && !holding,
-                            onUndo = { pickState?.picked?.firstOrNull { it.id == seat.id }?.let { picker?.toggleSeat(it) } },
-                        ) {
-                            if (s.ticketTypes.size >= 2) {
-                                AddedSeatRow(
-                                    seat = seat,
-                                    types = s.ticketTypes,
-                                    selected = s.typeOf(seat),
-                                    currency = booking.currency,
-                                    changesEnabled = !paidPending,
-                                    undoEnabled = false,
-                                    onType = { vm.setSeatType(seat, it) },
-                                    onUndo = {},
-                                    typeOnly = true,
-                                )
-                            }
-                        }
+                            removeEnabled = !paidPending && !holding,
+                            removeLabel = stringResource(R.string.manage_update_remove_added_seat, guest(index), seat.label),
+                            onRemove = { pickState?.picked?.firstOrNull { it.id == seat.id }?.let { picker?.toggleSeat(it) } },
+                        )
                     }
                 } else if (s.ticketTypes.isEmpty()) {
                     repeat(s.plainAdd) { index ->
@@ -986,8 +1071,9 @@ private fun UpdateBookingSheet(
                             name = guest(index),
                             detail = null,
                             spotColumn = spotColumn,
-                            undoEnabled = !paidPending,
-                            onUndo = { vm.setAdding(null, s.plainAdd - 1) },
+                            removeEnabled = !paidPending,
+                            removeLabel = stringResource(R.string.manage_update_remove_named, guest(index)),
+                            onRemove = { vm.setAdding(null, s.plainAdd - 1) },
                         )
                     }
                 } else {
@@ -999,8 +1085,9 @@ private fun UpdateBookingSheet(
                                 name = guest(n),
                                 detail = type.name,
                                 spotColumn = spotColumn,
-                                undoEnabled = !paidPending,
-                                onUndo = { vm.setAdding(type, (s.adding[type.id] ?: 1) - 1) },
+                                removeEnabled = !paidPending,
+                                removeLabel = stringResource(R.string.manage_update_remove_named, guest(n)),
+                                onRemove = { vm.setAdding(type, (s.adding[type.id] ?: 1) - 1) },
                             )
                             n++
                         }
@@ -1022,17 +1109,6 @@ private fun UpdateBookingSheet(
                 Spacer(Modifier.width(Spacing.sm))
                 Text(stringResource(R.string.session_booking_party_add), style = SessionsType.rowTitle)
                 Spacer(Modifier.weight(1f))
-            }
-        }
-        // Typed tickets with no map: a stepper per type, as the booking step's ticket picker.
-        if (session != null && !s.addsSeats && s.ticketTypes.isNotEmpty() && (s.canAdd || s.addedCount > 0)) {
-            SessionsCard(Modifier.fillMaxWidth(), padding = Spacing.md) {
-                Column {
-                    s.ticketTypes.forEachIndexed { index, type ->
-                        StepperRow(type.name, money(type.unitPrice, booking.currency), s.adding[type.id] ?: 0, s.removing.isEmpty()) { vm.setAdding(type, it) }
-                        if (index < s.ticketTypes.lastIndex) HorizontalDivider(color = brand.surfacePrimaryBorder)
-                    }
-                }
             }
         }
         // The booking's other changes, quiet, under who's coming.
@@ -1099,120 +1175,104 @@ private fun seatList(labels: List<String>): String = when (labels.size) {
 }
 
 /**
- * A seat picked for a new ticket: "Seat F12" with Undo, then its ticket type —
- * a menu ("Adult · $25 ▾") when there are two or more, else the price — and
- * "Adding" (with its section when the house has several) in the positive colour.
+ * A place being added, as the party list reads it: a face, "Guest 3", what it is and "Adding", then
+ * a small × before its pill that takes it off — so every row's pill keeps one column at the edge.
  */
-@Composable
-private fun AddedSeatRow(
-    seat: PickedSeat,
-    types: List<TicketType>,
-    selected: Id?,
-    currency: String,
-    changesEnabled: Boolean,
-    undoEnabled: Boolean,
-    onType: (TicketType) -> Unit,
-    onUndo: () -> Unit,
-    /** Only the ticket type menu, under an added place's own row. */
-    typeOnly: Boolean = false,
-) {
-    val brand = LocalBrandTheme.current
-    val type = types.firstOrNull { it.id == selected } ?: types.firstOrNull()
-    var menuOpen by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().padding(vertical = if (typeOnly) 0.dp else Spacing.sm)) {
-        if (!typeOnly) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                stringResource(R.string.session_booking_seat, seat.label),
-                style = SessionsType.rowTitle,
-                color = brand.surfacePrimaryText,
-                modifier = Modifier.weight(1f),
-            )
-            TextButton(onClick = onUndo, enabled = undoEnabled) {
-                Text(stringResource(R.string.manage_update_undo), color = if (undoEnabled) brand.accent else brand.surfacePrimaryTextSubdued)
-            }
-        }
-        if (types.size >= 2 && type != null) {
-            val typeLabel = stringResource(R.string.booking_parity_seat_ticket_type, seat.label)
-            Box {
-                Row(
-                    Modifier
-                        .clip(brandFieldShape())
-                        .clickable(enabled = changesEnabled) { menuOpen = true }
-                        .semantics { contentDescription = typeLabel }
-                        .padding(vertical = Spacing.xs),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        stringResource(R.string.booking_parity_type_option, type.name, money(type.unitPrice, currency)),
-                        style = SessionsType.rowSubtitle,
-                        color = if (changesEnabled) brand.surfacePrimaryText else brand.surfacePrimaryTextSubdued,
-                    )
-                    Icon(Icons.Filled.ArrowDropDown, contentDescription = null, tint = brand.surfacePrimaryTextSubdued)
-                }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, containerColor = brand.surfacePrimaryBackground) {
-                    types.forEach { option ->
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.booking_parity_type_option, option.name, money(option.unitPrice, currency)), color = brand.surfacePrimaryText) },
-                            leadingIcon = if (option.id == type.id) {
-                                { Icon(Icons.Filled.Check, contentDescription = null, tint = brand.accentText) }
-                            } else null,
-                            onClick = { menuOpen = false; onType(option) },
-                        )
-                    }
-                }
-            }
-        } else if (type != null) {
-            Text(money(type.unitPrice, currency), style = SessionsType.rowSubtitle, color = brand.surfacePrimaryText)
-        }
-        if (!typeOnly) Text(
-            listOfNotNull(stringResource(R.string.booking_parity_adding), seat.sectionName).joinToString(" · "),
-            style = SessionsType.caption,
-            color = brand.positive,
-        )
-    }
-}
-
-/** A place being added, as the party list reads it: a face, "Guest 3", what it is and "Adding", Undo. */
 @Composable
 private fun AddedPlaceRow(
     name: String,
     detail: String?,
-    undoEnabled: Boolean,
-    onUndo: () -> Unit,
+    removeEnabled: Boolean,
+    removeLabel: String,
+    onRemove: () -> Unit,
     /** The spot picked for it, in the spot column. */
     spot: String? = null,
     spotColumn: Boolean = false,
-    below: @Composable () -> Unit = {},
 ) {
     val brand = LocalBrandTheme.current
-    Column(Modifier.fillMaxWidth().padding(vertical = Spacing.sm)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Avatar(imageUrl = null, initials = initials(name), diameter = 32.dp)
-            Spacer(Modifier.width(Spacing.md))
-            Column(Modifier.weight(1f)) {
-                Text(name, style = SessionsType.rowTitle, color = brand.surfacePrimaryText)
-                Text(
-                    listOfNotNull(detail, stringResource(R.string.booking_parity_adding)).joinToString(" · "),
-                    style = SessionsType.caption,
-                    color = brand.positive,
-                )
-            }
-            if (spotColumn) PartySpotPill(spot)
-            Box(Modifier.width(UpdateActionColumn), contentAlignment = Alignment.CenterEnd) {
-                TextButton(onClick = onUndo, enabled = undoEnabled, contentPadding = PaddingValues(horizontal = 4.dp)) {
-                    Text(stringResource(R.string.manage_update_undo), color = if (undoEnabled) brand.surfacePrimaryText else brand.surfacePrimaryTextSubdued, maxLines = 1)
-                }
-            }
+    Row(Modifier.fillMaxWidth().padding(vertical = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+        Avatar(imageUrl = null, initials = initials(name), diameter = 32.dp)
+        Spacer(Modifier.width(Spacing.md))
+        Column(Modifier.weight(1f)) {
+            Text(name, style = SessionsType.rowTitle, color = brand.surfacePrimaryText)
+            Text(
+                listOfNotNull(detail, stringResource(R.string.booking_parity_adding)).joinToString(" · "),
+                style = SessionsType.caption,
+                color = brand.positive,
+            )
         }
-        Box(Modifier.padding(start = 32.dp + Spacing.md)) { below() }
+        PartyRowButton(Icons.Filled.Close, removeLabel, enabled = removeEnabled, onClick = onRemove)
+        if (spotColumn) PartySpotPill(spot)
     }
 }
 
 /**
- * The Update list's action column — ×, or Undo once marked — one width on every row, wide enough
- * for "Undo", so the spot pills before it line up down the list as the web's `PartyList` grid.
+ * A party row's small round control before its pill — × to take a place off, ↺ to keep one marked
+ * to go — or its room kept empty, so the spot pills after it line up down the list as the web's
+ * `PartyList` grid.
  */
-private val UpdateActionColumn = 56.dp
+@Composable
+private fun PartyRowButton(icon: ImageVector?, label: String, enabled: Boolean = true, onClick: () -> Unit = {}) {
+    val brand = LocalBrandTheme.current
+    Box(Modifier.size(UpdateActionColumn), contentAlignment = Alignment.Center) {
+        if (icon != null) {
+            IconButton(onClick = onClick, enabled = enabled) {
+                Box(
+                    Modifier.size(28.dp).clip(CircleShape).background(brand.surfacePrimaryText.copy(alpha = 0.06f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        icon,
+                        contentDescription = label,
+                        tint = if (enabled) brand.surfacePrimaryTextSubdued else brand.surfacePrimaryTextSubdued.copy(alpha = 0.4f),
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** The room every party row keeps before its pill for its × or ↺. */
+private val UpdateActionColumn = 48.dp
+
+/**
+ * Update booking's bar, laid out as the booking step's: what the change comes to ("1× Adult" over
+ * "$34.00", "−1 person" over "$12.00 back") — a tap raises the itemization — over the full-width
+ * action.
+ */
+@Composable
+private fun UpdateBar(
+    label: String,
+    value: String,
+    open: Boolean,
+    enabled: Boolean,
+    onToggle: () -> Unit,
+    action: @Composable () -> Unit,
+) {
+    val brand = LocalBrandTheme.current
+    Box(Modifier.fillMaxWidth()) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.lg)
+                .padding(top = Spacing.md, bottom = Spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+        ) {
+            SummaryToggleRow(
+                label = label,
+                value = value,
+                open = open,
+                onToggle = onToggle,
+                enabled = enabled,
+                onClickLabel = stringResource(R.string.session_booking_order_summary),
+            )
+            action()
+        }
+        // Off while the itemization stands on the bar: the two are one surface.
+        if (!open) HorizontalDivider(Modifier.align(Alignment.TopStart), color = brand.surfacePrimaryBorder)
+    }
+}
 
 /** A place's spot as the booking step's pill, 44 × 28 on the trailing side; the same room kept when it has none. */
 @Composable
@@ -1253,13 +1313,14 @@ private fun SeatRow(ticket: ManagedTicket, booking: ManagedBooking, removing: Se
         isBooker || lastLeft -> stringResource(R.string.manage_update_locked_booker)
         else -> null
     }
+    val name = ticket.participantName ?: stringResource(R.string.manage_update_seat_unnamed, ticket.typeName ?: stringResource(R.string.manage_update_guest), ticket.number)
     Row(Modifier.fillMaxWidth().padding(vertical = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
         // A face on every place: the person's photo, else their initials or the place's number.
         Avatar(imageUrl = ticket.avatarUrl, initials = ticket.participantName?.let(::initials) ?: "${ticket.number}", diameter = 32.dp)
         Spacer(Modifier.width(Spacing.md))
         Column(Modifier.weight(1f)) {
             Text(
-                ticket.participantName ?: stringResource(R.string.manage_update_seat_unnamed, ticket.typeName ?: stringResource(R.string.manage_update_guest), ticket.number),
+                name,
                 style = SessionsType.rowTitle,
                 color = brand.surfacePrimaryText,
                 textDecoration = if (marked) TextDecoration.LineThrough else null,
@@ -1270,38 +1331,41 @@ private fun SeatRow(ticket: ManagedTicket, booking: ManagedBooking, removing: Se
                 ticket.participantName != null && ticket.typeName != null -> Note(ticket.typeName)
             }
         }
+        // × marks the place to go, ↺ keeps it once marked — before the pill, in a room every row
+        // keeps, so the pills line up at the trailing edge down the list.
+        when {
+            marked -> PartyRowButton(Icons.AutoMirrored.Filled.Undo, stringResource(R.string.manage_update_keep, name), onClick = onToggle)
+            locked == null -> PartyRowButton(Icons.Filled.Close, stringResource(R.string.manage_update_remove_named, name), onClick = onToggle)
+            else -> PartyRowButton(null, "")
+        }
         // The place's spot, as the booking step's pill, in its column whether or not it has one.
         if (spotColumn) PartySpotPill(ticket.seatLabel?.takeIf { !marked })
-        // × marks the place to go; Undo takes its place once marked — in one fixed column, kept
-        // empty on a row that can't be changed.
-        Box(Modifier.width(UpdateActionColumn), contentAlignment = Alignment.CenterEnd) {
-            if (marked) {
-                TextButton(onClick = onToggle, contentPadding = PaddingValues(horizontal = 4.dp)) {
-                    Text(stringResource(R.string.manage_update_undo), color = brand.surfacePrimaryText, maxLines = 1)
-                }
-            } else if (locked == null) {
-                IconButton(onClick = onToggle) {
-                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.manage_update_remove), tint = brand.surfacePrimaryTextSubdued, modifier = Modifier.size(18.dp))
-                }
-            }
-        }
     }
 }
 
+/** A ticket type's stepper, as the booking step's ticket picker draws one: name and price, − count +. */
 @Composable
-private fun StepperRow(name: String, price: String?, value: Int, enabled: Boolean, onChange: (Int) -> Unit) {
+private fun StepperRow(name: String, price: String?, value: Int, canDecrease: Boolean, canIncrease: Boolean, onChange: (Int) -> Unit) {
     val brand = LocalBrandTheme.current
-    Row(Modifier.fillMaxWidth().padding(vertical = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(vertical = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(name, style = SessionsType.rowTitle, color = brand.surfacePrimaryText)
-            price?.let { Note(it) }
+            Text(name, style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText)
+            price?.let { Text(it, style = SessionsType.rowSubtitle, color = brand.surfacePrimaryText) }
         }
-        IconButton(onClick = { onChange(value - 1) }, enabled = enabled && value > 0) {
-            Icon(Icons.Filled.Remove, contentDescription = stringResource(R.string.manage_update_one_fewer, name))
+        IconButton(onClick = { onChange(value - 1) }, enabled = canDecrease) {
+            Icon(
+                Icons.Filled.Remove,
+                contentDescription = stringResource(R.string.manage_update_one_fewer, name),
+                tint = if (canDecrease) brand.accent else brand.surfacePrimaryTextSubdued,
+            )
         }
-        Text("$value", style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText)
-        IconButton(onClick = { onChange(value + 1) }, enabled = enabled) {
-            Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.manage_update_one_more, name))
+        Text("$value", style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText, modifier = Modifier.width(24.dp), textAlign = TextAlign.Center)
+        IconButton(onClick = { onChange(value + 1) }, enabled = canIncrease) {
+            Icon(
+                Icons.Filled.Add,
+                contentDescription = stringResource(R.string.manage_update_one_more, name),
+                tint = if (canIncrease) brand.accent else brand.surfacePrimaryTextSubdued,
+            )
         }
     }
 }

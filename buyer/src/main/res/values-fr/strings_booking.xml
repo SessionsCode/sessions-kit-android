@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="session_booking_tickets_heading">Billets</string>
     <plurals name="session_booking_tickets">
         <item quantity="one">%1$d billet</item>
         <item quantity="many">%1$d billets</item>
@@ -186,7 +185,6 @@
     <string name="session_booking_step">Étape %1$d sur %2$d</string>
 
     <!-- A class’s places are spots, not tickets: only a performance says tickets. -->
-    <string name="session_booking_prices_heading">Tarifs</string>
     <string name="session_booking_choose_spots">Choisissez les places</string>
     <string name="session_booking_spot">Place %1$s</string>
     <string name="session_booking_spots">Places %1$s</string>

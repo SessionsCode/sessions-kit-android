@@ -13,8 +13,9 @@
     <string name="manage_update_title">Modificar reserva</string>
     <string name="manage_update_summary">%1$s en esta reserva</string>
     <string name="manage_update_summary_queued">%1$s en la lista de espera</string>
-    <string name="manage_update_remove">Quitar</string>
-    <string name="manage_update_undo">Deshacer</string>
+    <string name="manage_update_remove_named">Quitar a %1$s</string>
+    <string name="manage_update_remove_added_seat">Quitar el asiento %2$s de %1$s</string>
+    <string name="manage_update_keep">Conservar a %1$s</string>
     <string name="manage_update_removing">Se quitará</string>
     <string name="manage_update_add">Reservar más</string>
     <string name="manage_update_guests">Invitados</string>

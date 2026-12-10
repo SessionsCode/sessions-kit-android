@@ -13,8 +13,9 @@
     <string name="manage_update_title">Modifier la réservation</string>
     <string name="manage_update_summary">%1$s dans la réservation</string>
     <string name="manage_update_summary_queued">%1$s sur la liste d’attente</string>
-    <string name="manage_update_remove">Retirer</string>
-    <string name="manage_update_undo">Annuler</string>
+    <string name="manage_update_remove_named">Retirer %1$s</string>
+    <string name="manage_update_remove_added_seat">Retirer la place %2$s (%1$s)</string>
+    <string name="manage_update_keep">Garder %1$s</string>
     <string name="manage_update_removing">À retirer</string>
     <string name="manage_update_add">Réserver d’autres places</string>
     <string name="manage_update_guests">Invités</string>

@@ -13,8 +13,9 @@
     <string name="manage_update_title">Update booking</string>
     <string name="manage_update_summary">%1$s in this booking</string>
     <string name="manage_update_summary_queued">%1$s on the waitlist</string>
-    <string name="manage_update_remove">Remove</string>
-    <string name="manage_update_undo">Undo</string>
+    <string name="manage_update_remove_named">Remove %1$s</string>
+    <string name="manage_update_remove_added_seat">Remove %1$s’s seat %2$s</string>
+    <string name="manage_update_keep">Keep %1$s</string>
     <string name="manage_update_removing">Removing</string>
     <string name="manage_update_add">Book more</string>
     <string name="manage_update_guests">Guests</string>

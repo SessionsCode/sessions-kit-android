@@ -8,8 +8,6 @@
     <string name="booking_parity_pick_done">Terminé</string>
     <string name="booking_parity_pick_seats">Choisir des places</string>
     <string name="booking_parity_change_seats">Changer de places</string>
-    <string name="booking_parity_seat_ticket_type">Type de billet pour la place %1$s</string>
-    <string name="booking_parity_type_option">%1$s · %2$s</string>
     <string name="booking_parity_review_write">Rédiger un avis</string>
     <string name="booking_parity_review_update">Modifier l’avis</string>
     <string name="booking_parity_review_prompt_title">Évaluer %1$s</string>

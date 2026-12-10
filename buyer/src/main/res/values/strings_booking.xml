@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Booking one session: tickets, seats, who's attending, the waitlist and checkout. Mirrors the iOS session.* and showtimes.* strings. -->
 <resources>
-    <string name="session_booking_tickets_heading">Tickets</string>
     <plurals name="session_booking_tickets">
         <item quantity="one">%1$d ticket</item>
         <item quantity="other">%1$d tickets</item>
@@ -185,7 +184,6 @@
     <string name="session_booking_step">Step %1$d of %2$d</string>
 
     <!-- A class’s places are spots, not tickets: only a performance says tickets. -->
-    <string name="session_booking_prices_heading">Prices</string>
     <string name="session_booking_choose_spots">Choose spots</string>
     <string name="session_booking_spot">Spot %1$s</string>
     <string name="session_booking_spots">Spots %1$s</string>

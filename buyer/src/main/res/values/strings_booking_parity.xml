@@ -8,8 +8,6 @@
     <string name="booking_parity_pick_done">Done</string>
     <string name="booking_parity_pick_seats">Choose seats</string>
     <string name="booking_parity_change_seats">Change seats</string>
-    <string name="booking_parity_seat_ticket_type">Ticket type for seat %1$s</string>
-    <string name="booking_parity_type_option">%1$s · %2$s</string>
     <string name="booking_parity_review_write">Write a review</string>
     <string name="booking_parity_review_update">Update review</string>
     <string name="booking_parity_review_prompt_title">Review %1$s</string>

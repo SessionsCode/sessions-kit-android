@@ -162,6 +162,10 @@ class BookingManagementViewModel(
         val seatTypes: Map<Id, Id> = emptyMap(),
         /** The session's seat-hold key, which the picked seats are held under. */
         val holderKey: String? = null,
+        /** A seat a ticket's + is holding, and the type it goes on once the hold lands. */
+        val pendingSeatType: Pair<Id, Id>? = null,
+        /** A seat a ticket's − is letting go, and the type to take one of once it has gone. */
+        val pendingSeatRelease: Pair<Id, Id>? = null,
     ) {
         /**
          * The types a place can be added with, one person at a time: a group package sells its
@@ -225,6 +229,38 @@ class BookingManagementViewModel(
             val type = ticketTypes.firstOrNull() ?: return copy(plainAdd = 1)
             return if (ceiling(type) >= 1) copy(adding = adding + (type.id to 1)) else this
         }
+
+        /**
+         * The map's picks as they now stand. A seat a ticket's + held lands on the type it was
+         * picked for. A seat a ticket's − let go took a ticket of its type: when that seat sold at
+         * another type, a seat of the type pressed takes the type it had, so only the pressed
+         * type's count goes down. [settled] (the map no longer holding) drops a + or − whose seat
+         * never came or went — a refused hold, a failed release — rather than let it land on a
+         * later pick.
+         */
+        fun withSeatPicks(picks: List<PickedSeat>, settled: Boolean): UpdateState {
+            var types = seatTypes.filterKeys { id -> picks.any { it.id == id } }
+            val landed = pendingSeatType?.takeIf { (seat, _) -> picks.any { it.id == seat } }
+            if (landed != null) types = types + landed
+            val released = pendingSeatRelease?.takeIf { (seat, _) -> picks.none { it.id == seat } }
+            if (released != null) {
+                val (edgeId, typeId) = released
+                val edgeType = seatPicks.firstOrNull { it.id == edgeId }?.let(::typeOf)
+                if (edgeType != null && edgeType != typeId) {
+                    val next = copy(seatPicks = picks, seatTypes = types)
+                    picks.lastOrNull { next.typeOf(it) == typeId }?.let { types = types + (it.id to edgeType) }
+                }
+            }
+            return copy(
+                seatPicks = picks,
+                seatTypes = types,
+                pendingSeatType = if (landed != null || settled) null else pendingSeatType,
+                pendingSeatRelease = if (released != null || settled) null else pendingSeatRelease,
+            )
+        }
+
+        /** How many of the picked seats go on [type]. */
+        fun seatCount(type: TicketType): Int = seatPicks.count { typeOf(it) == type.id }
 
         fun typeOf(seat: PickedSeat): Id? = seatTypes[seat.id]?.takeIf { id -> ticketTypes.any { it.id == id } } ?: ticketTypes.firstOrNull()?.id
 
@@ -339,20 +375,27 @@ class BookingManagementViewModel(
         _update.update { it.copy(ageRuleAccepted = accepted, ageRuleInvalid = it.ageRuleInvalid && !accepted) }
     }
 
-    /** The seats the map holds for new tickets, as they change. */
-    fun setSeatPicks(picks: List<PickedSeat>) {
+    /**
+     * The seats the map holds for new tickets, as they change. [settled] is the map no longer
+     * holding: a + or − still waiting then lost its seat (a refused hold, a failed release), so its
+     * staged type change is dropped rather than landing on a later pick.
+     */
+    fun setSeatPicks(picks: List<PickedSeat>, settled: Boolean = true) {
         val current = _update.value
-        if (current.seatPicks == picks) return
-        _update.update { s ->
-            s.copy(seatPicks = picks, seatTypes = s.seatTypes.filterKeys { id -> picks.any { it.id == id } })
-        }
-        if (current.removing.isEmpty()) requote()
+        val waiting = current.pendingSeatType != null || current.pendingSeatRelease != null
+        if (current.seatPicks == picks && !(settled && waiting)) return
+        _update.update { it.withSeatPicks(picks, settled) }
+        if (current.removing.isEmpty() && current.seatPicks != picks) requote()
     }
 
-    /** The ticket type a picked seat goes on. */
-    fun setSeatType(seat: PickedSeat, type: TicketType) {
-        _update.update { it.copy(seatTypes = it.seatTypes + (seat.id to type.id)) }
-        requote()
+    /** A ticket's + is holding [seatId]: once it lands, it goes on [type]. */
+    fun stageSeatTicket(seatId: Id, type: TicketType) {
+        _update.update { it.copy(pendingSeatType = seatId to type.id) }
+    }
+
+    /** A ticket's − is letting [edge] go: once it has gone, one fewer [type] ticket. */
+    fun releaseSeatTicket(type: TicketType, edge: PickedSeat) {
+        _update.update { it.copy(pendingSeatRelease = edge.id to type.id) }
     }
 
     fun setAdding(type: TicketType?, count: Int) {

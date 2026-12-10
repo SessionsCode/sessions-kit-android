@@ -1286,6 +1286,31 @@ class SessionBookingViewModel(
         }
     }
 
+    /**
+     * The seat an addition's ticket + picks, as a new booking's + does: the best free seat beside
+     * the party (its own seats and those picked), or the best in the house for the first. Null when
+     * none is free or the pick is full. Picking it is [toggleSeat].
+     */
+    fun seatBeside(): Seat? {
+        val s = _state.value ?: return null
+        if (!s.multiPick || s.holding || s.heldSeatIds.size >= (s.pickCap ?: MAX_SEATS_PER_ADDITION)) return null
+        val free = { seat: Seat -> seat.freeFor(s.heldSeatIds) }
+        val owned = s.seats.filter { it.owned }.map { it.bareId }
+        val id = if (s.heldSeatIds.isEmpty() && owned.isEmpty()) BestAvailable.spots(s.seats, 1, s.detail.stage, free).firstOrNull()
+        else BestAvailable.beside(s.seats, s.heldSeatIds + owned, s.detail.stage, free)
+        return s.seats.firstOrNull { it.bareId == id }
+    }
+
+    /** The picked seat an addition's ticket − lets go: the one at the party's edge. */
+    fun seatAtEdge(): Seat? {
+        val s = _state.value ?: return null
+        // Not while a pick is in flight: a second − would find the same edge.
+        if (!s.multiPick || s.holding || s.heldSeatIds.isEmpty()) return null
+        val kept = SeatLayout.withoutEdge(s.heldSeatIds, s.seats, s.detail.stage)
+        val dropped = s.heldSeatIds.lastOrNull { it !in kept } ?: s.heldSeatIds.last()
+        return s.heldSeats.firstOrNull { it.bareId == dropped }
+    }
+
     /** The picked seats were added to the booking: they are no longer holds to let go. */
     fun keepPicks() {
         pickGeneration++
@@ -1417,6 +1442,13 @@ class SessionBookingViewModel(
     /** Every picked seat let go, as the seat card's "Clear" does — with their tickets, where each seat is one. */
     fun clearSeats() {
         val s = _state.value ?: return
+        // An addition's picks go as its own do, keeping the addition's cap.
+        if (s.multiPick) {
+            val cap = s.pickCap
+            releasePicks()
+            cap?.let(::setPickCap)
+            return
+        }
         if (s.holding || s.submitting || s.booked || s.heldSeatIds.isEmpty()) return
         _state.update { it?.copy(seatMessage = null, holding = true) }
         viewModelScope.launch { release(s, s.heldSeatIds) }
@@ -3500,8 +3532,8 @@ private fun TicketPicker(s: SessionBookingViewModel.State, vm: SessionBookingVie
     val feeEachFormat = stringResource(R.string.session_booking_includes_fee_each)
     val unnamedFee = stringResource(R.string.session_booking_ticket_fee)
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        // A class's Member / Drop-in are prices, not tickets: only a performance says tickets.
-        SectionHeader(stringResource(if (s.detail.saysTickets) R.string.session_booking_tickets_heading else R.string.session_booking_prices_heading))
+        // No heading, as on the web: the map or the summary above says what the steppers are for,
+        // and Update booking's read the same.
         SessionsCard(Modifier.fillMaxWidth(), padding = Spacing.md) {
             Column(Modifier.animateContentSize()) {
                 s.tickets.listed.forEach { type ->
@@ -3630,6 +3662,8 @@ internal fun SeatPicker(
     readout: Boolean = true,
     /** The key under the map; off where the sheet pins it above Continue ([PinnedSeatLegend]). */
     legend: Boolean = true,
+    /** False keeps the map still: nothing picked or let go on it. Pair it with `readout = false`. */
+    enabled: Boolean = true,
 ) {
     val brand = LocalBrandTheme.current
     val detail = s.detail
@@ -3649,7 +3683,7 @@ internal fun SeatPicker(
         }
         val section = s.selectedSection
         if (!detail.opensSectionFirst) {
-            SeatsCard(s, vm, null, readout, legend)
+            SeatsCard(s, vm, null, readout, legend, enabled)
             if (detail.sections.size > 1) {
                 // Under the whole house, each section's availability and price.
                 SectionList(detail.sections, interactive = false, onSelect = {})
@@ -3663,7 +3697,7 @@ internal fun SeatPicker(
                     Text(stringResource(R.string.session_booking_all_sections), style = SessionsType.rowSubtitle, color = brand.accentText)
                 }
             }
-            SeatsCard(s, vm, section, readout, legend)
+            SeatsCard(s, vm, section, readout, legend, enabled)
         }
     }
 }
@@ -3719,6 +3753,7 @@ private fun SeatsCard(
     section: SeatSection?,
     readout: Boolean = true,
     legend: Boolean = true,
+    enabled: Boolean = true,
 ) {
     val brand = LocalBrandTheme.current
     // The map is its own surface: no card around it (a card inside the sheet framed it twice and
@@ -3728,7 +3763,8 @@ private fun SeatsCard(
             // A multi-seat pick says what it picked under the map, in its own sheet; a party says
             // whose each spot is in its list.
             // No "Nothing picked" over a map that failed to load.
-            if (!s.multiPick && readout && !s.seatsFailed) PickedSeats(s, vm)
+            // An addition to a booking leads with them too, so Update booking's map reads as a new booking's.
+            if (readout && !s.seatsFailed) PickedSeats(s, vm)
             if (s.loadingSeats) {
                 // The map's footprint while the section's seats load.
                 SkeletonView(Modifier.fillMaxWidth().aspectRatio(1.6f), brand.radii.nested.mdShape)
@@ -3742,7 +3778,7 @@ private fun SeatsCard(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 240.dp).semantics { liveRegion = LiveRegionMode.Polite },
                 )
             } else {
-                SeatMap(s, onTap = vm::toggleSeat)
+                SeatMap(s, onTap = { if (enabled) vm.toggleSeat(it) })
                 if (legend) SeatLegend(s.seats, stage = s.detail.stage)
             }
             // More tickets than seats: checkout seats every ticket, so say what holds the button back.
@@ -5806,7 +5842,7 @@ private fun ticketSetLine(count: Int, name: String): String = stringResource(R.s
 private fun ticketLine(count: Int, name: String): String = stringResource(R.string.session_booking_ticket_line, count, name)
 
 /** The most bands the bar names before the rest become "+N more", as on the web and iPhone. */
-private const val TICKET_BAND_SUMMARY_LIMIT = 2
+internal const val TICKET_BAND_SUMMARY_LIMIT = 2
 
 /**
  * A ticket basket in one short line for the bar over its total: each band picked, in the picker's
@@ -5990,9 +6026,10 @@ private fun BookingSummaryCard(detail: BookableSession, formatters: DateFormatte
         whenLine = detail.whenLine(formatters),
         detail = listOfNotNull(detail.locationName?.takeIf { it.isNotBlank() }, with).joinToString(" · ").takeIf { it.isNotEmpty() },
         businessName = detail.businessName,
-        staff = detail.staff.map { BookingSummaryPerson(it.name, it.imageUrl?.let { url -> absoluteAssetUrl(origin, url) }) },
-        // A production's poster leads; a class leads with who runs it, never its photo (the web's
-        // `resolveSessionPoster`).
+        // A show is the business's own: its poster leads, else the business's mark — never the host's
+        // face. A class leads with who runs it, never its photo (the web's `resolveSessionPoster`).
+        staff = if (Vocabulary.activityIsPerformance(detail.activityType)) emptyList()
+        else detail.staff.map { BookingSummaryPerson(it.name, it.imageUrl?.let { url -> absoluteAssetUrl(origin, url) }) },
         posterUrl = detail.posterUrl?.takeIf { Vocabulary.activityIsPerformance(detail.activityType) }?.let { absoluteAssetUrl(origin, it) },
         posterThumbHash = detail.posterThumbHash,
         businessIconUrl = detail.businessIconUrl?.let { absoluteAssetUrl(origin, it) },

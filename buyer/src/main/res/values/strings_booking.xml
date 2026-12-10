@@ -145,13 +145,11 @@
     <string name="place_hold_sold_out_body">There’s nothing left for this date.</string>
     <string name="place_hold_not_charged">You weren’t charged.</string>
     <string name="place_hold_not_charged_join_waitlist">You weren’t charged. You can join the waitlist instead.</string>
-    <string name="place_hold_held_for_you">%1$s held for you</string>
     <plurals name="place_hold_spots">
         <item quantity="one">%1$d spot</item>
         <item quantity="other">%1$d spots</item>
     </plurals>
     <string name="place_hold_hold_ended_body">Pay now and we’ll check they’re still available.</string>
-    <string name="place_hold_time_left">%1$s left</string>
     <plurals name="place_hold_minutes_short">
         <item quantity="one">%1$d min</item>
         <item quantity="other">%1$d min</item>

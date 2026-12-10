@@ -496,8 +496,8 @@ fun ProductDetailSheet(
                                 // A membership's checkout subscribes, as the web's does: "Subscribe | $168.37/month".
                                 val payVerb = stringResource(if (subscribes) R.string.product_subscribe else R.string.product_card_checkout_pay)
                                 val summaryLabel = stringResource(R.string.product_card_checkout_order_summary)
-                                // The session checkout's bar: the total on one line, its chevron before the
-                                // amount, raising the itemized order; Pay full width under it.
+                                // The session checkout's bar: the total with its chevron beside it, the amount
+                                // alone at the trailing edge, raising the itemized order; Pay full width under it.
                                 SummaryToggleRow(
                                     label = stringResource(R.string.session_booking_total),
                                     value = amount ?: stringResource(R.string.common_free),

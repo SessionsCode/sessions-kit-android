@@ -526,7 +526,7 @@ fun SessionDetailScreen(
                             exit = sessionsExit(),
                         ) {
                             SessionsCard(Modifier.fillMaxWidth()) {
-                                BookedGuestsStep(detail.guests, continues = false, saysSeats = detail.price.saysTickets, onChanged = { vm.reload(id) })
+                                BookedGuestsStep(detail.guests, continues = false, saysSeats = detail.price.saysTickets, onChanged = { vm.reload(id) }, lead = true)
                             }
                         }
                         // The status card animates in once the viewer holds a
@@ -993,6 +993,7 @@ private fun BookingStatusCard(
                         time = bookedOn,
                         past = true,
                         strong = true,
+                        lead = true,
                         last = steps.isEmpty() && detail.guests.isEmpty(),
                         trailing = actions,
                         extra = resource,
@@ -1010,7 +1011,7 @@ private fun BookingStatusCard(
                     TimelineRow(
                         icon = Icons.Outlined.Check,
                         title = stringResource(if (ticketed) R.string.session_booking_going else R.string.booking_confirmation_title),
-                        titleStyle = SessionsType.sectionTitle,
+                        lead = true,
                         detail = bookedPartyLine(booking.admissions, landed.spots.ifEmpty { listOfNotNull(booking.spotLabel) }, tickets = ticketed),
                         past = true,
                         strong = true,

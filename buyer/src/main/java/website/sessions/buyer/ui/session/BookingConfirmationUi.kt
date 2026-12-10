@@ -33,7 +33,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.unit.sp
 import website.sessions.core.design.Avatar
 import website.sessions.core.design.initials
 import java.time.Duration
@@ -185,7 +188,7 @@ private fun CheckInPlaceRow(place: CheckInPlace) {
     }
     Column(
         Modifier
-            .padding(top = Spacing.sm)
+            .padding(top = Spacing.md)
             .fillMaxWidth()
             .clip(shape)
             .background(brand.surfacePrimaryText.copy(alpha = 0.05f))
@@ -328,6 +331,12 @@ internal fun BookedGuestsStep(
     saysSeats: Boolean = false,
     /** A guest's booking changed from its sheet: the session reloads. */
     onChanged: () -> Unit = {},
+    /**
+     * The step heads its timeline (booked only for guests, no booked step above it): the larger accent
+     * disc and section-sized title every timeline's head draws. Under the viewer's own booked step it is
+     * a done step like any other.
+     */
+    lead: Boolean = false,
 ) {
     if (guests.isEmpty()) return
     val words = addedGuestsWords()
@@ -352,7 +361,8 @@ internal fun BookedGuestsStep(
         title = heading,
         time = spots,
         past = true,
-        strong = true,
+        strong = lead,
+        lead = lead,
         last = !continues,
         extra = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -498,6 +508,14 @@ fun WhatHappensNextTimeline(
  * One step: its icon (filled once it has happened, outlined while it is ahead) with the rail running
  * down to the next, then the title — the time beside it for a step already done ("Confirmation sent
  * Today"), under it for one ahead — and any detail.
+ *
+ * The timeline keeps one geometry, the web's `WhatHappensNext` and iPhone's `BookingTimelineStep`:
+ * every marker centres in one [TimelineColumn], so the rail runs straight down through all of them and
+ * every step's words start on one edge. The head ([lead], the news) draws a [TimelineLeadMarker] marker
+ * and a section-sized title; every other step a [TimelineStepMarker] marker and a row title. A step
+ * that's done is a filled disc, one still ahead an outlined one, the door an accent ring, always the
+ * same outer size. The rail is one [TimelineRailWidth] line, unbroken from each marker to the next, and
+ * each title's first line is centred on its marker.
  */
 @Composable
 internal fun TimelineRow(
@@ -519,8 +537,8 @@ internal fun TimelineRow(
     extra: (@Composable () -> Unit)? = null,
     /** The check-in step's code, as a ticket stub above its place. */
     code: (@Composable () -> Unit)? = null,
-    /** The title's type, for a head that is the page's news ("You're in"): a heading. */
-    titleStyle: TextStyle? = null,
+    /** The head that is the page's news ("You're in"): the larger marker and title, and a heading. */
+    lead: Boolean = false,
     /**
      * A person's step (a guest booked on a booking of their own): their face is the medallion,
      * ringed in the accent, so the title and line sit in the same column as every other step's.
@@ -528,29 +546,43 @@ internal fun TimelineRow(
     face: Pair<String?, String>? = null,
 ) {
     val brand = LocalBrandTheme.current
+    val density = LocalDensity.current
+    // The title's first line and the marker share one centre: whichever is shorter is let down by
+    // half the difference (a large font scale makes the line the taller).
+    val line = if (lead) TimelineLeadTitleLine else TimelineTitleLine
+    val iconSize = if (lead) TimelineLeadMarker else TimelineStepMarker
+    val titleLine = with(density) { line.toDp() }
+    val titleInset = ((iconSize - titleLine) / 2).coerceAtLeast(0.dp)
+    val markerInset = ((titleLine - iconSize) / 2).coerceAtLeast(0.dp)
+    // Still ahead and asking nothing yet (free cancellation closing): an outlined marker, a quieter title.
+    val upcoming = !past && !strong && !ringed && face == null
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-        Column(Modifier.fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.width(TimelineColumn).fillMaxHeight().padding(top = markerInset), horizontalAlignment = Alignment.CenterHorizontally) {
             if (face != null) {
                 Avatar(
                     imageUrl = face.first,
                     initials = face.second,
-                    diameter = TimelineIconSize,
-                    modifier = Modifier.border(2.dp, brand.accent, brand.radii.roundShape),
+                    diameter = iconSize,
+                    modifier = Modifier.border(1.5.dp, brand.accent, brand.radii.roundShape),
                 )
             } else Box(
                 Modifier
-                    .size(TimelineIconSize)
+                    .size(iconSize)
                     .then(
+                        // One outer size for every kind: a ring or border is drawn inside the disc.
                         if (strong) {
                             Modifier.background(brand.accent, brand.radii.roundShape)
                         } else if (ringed) {
                             Modifier
-                                .background(brand.surfaceTertiaryBackground, brand.radii.roundShape)
+                                .background(brand.surfacePrimaryBackground, brand.radii.roundShape)
                                 .border(1.5.dp, brand.accent, brand.radii.roundShape)
                         } else if (past) {
-                            Modifier.background(brand.surfaceTertiaryBackground, brand.radii.roundShape)
+                            // A tint of the text colour (the web's text-a14), so it reads on any card.
+                            Modifier.background(brand.surfacePrimaryText.copy(alpha = 0.1f), brand.radii.roundShape)
                         } else {
-                            Modifier.border(1.dp, brand.surfacePrimaryBorder, brand.radii.roundShape)
+                            Modifier
+                                .background(brand.surfacePrimaryBackground, brand.radii.roundShape)
+                                .border(1.5.dp, brand.surfacePrimaryTextSubdued.copy(alpha = 0.45f), brand.radii.roundShape)
                         },
                     ),
                 contentAlignment = Alignment.Center,
@@ -559,39 +591,31 @@ internal fun TimelineRow(
                     icon,
                     contentDescription = null,
                     tint = if (strong) brand.accentOn else if (ringed) brand.accentText else if (past) brand.surfacePrimaryText else brand.surfacePrimaryTextSubdued,
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(if (lead) 20.dp else 15.dp),
                 )
             }
             if (!last) {
+                // The rail down to the next marker: one width, centred under this marker and meeting
+                // both. From a step that's done it starts in the accent and fades into the timeline's
+                // grey by the time it leaves the row, the web booked card's rail.
                 Box(
-                    if (strong) {
-                        // From the filled head, the step that's done hands off down the rail: the
-                        // accent fading into the timeline's grey by the time it leaves the row, the
-                        // web booked card's rail.
-                        Modifier
-                            .padding(top = Spacing.xs)
-                            .width(3.dp)
-                            .weight(1f)
-                            .background(
-                                Brush.verticalGradient(0f to brand.accent, 0.85f to brand.surfacePrimaryBorder),
-                                RoundedCornerShape(topStart = 1.5.dp, topEnd = 1.5.dp),
-                            )
-                    } else {
-                        Modifier
-                            .padding(vertical = Spacing.xs)
-                            .width(2.dp)
-                            .weight(1f)
-                            .background(brand.surfacePrimaryBorder)
-                    },
+                    Modifier
+                        .width(TimelineRailWidth)
+                        .weight(1f)
+                        .background(
+                            if (strong || face != null) {
+                                Brush.verticalGradient(0f to brand.accent, 0.85f to brand.surfacePrimaryBorder)
+                            } else {
+                                SolidColor(brand.surfacePrimaryBorder)
+                            },
+                        ),
                 )
             }
         }
         Column(
             Modifier
                 .weight(1f)
-                // A heading's line is the medallion's own height, centred on it; a row's title sits
-                // a little down to meet the icon's middle.
-                .padding(top = if (titleStyle != null) 0.dp else Spacing.xs, bottom = if (last) 0.dp else Spacing.lg),
+                .padding(top = titleInset, bottom = if (last) 0.dp else Spacing.xl),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -599,49 +623,77 @@ internal fun TimelineRow(
                     Modifier.weight(1f).semantics(mergeDescendants = true) {},
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         Text(
                             title,
-                            style = titleStyle ?: if (past) SessionsType.rowTitleStrong else SessionsType.rowTitle,
-                            color = brand.surfacePrimaryText,
-                            modifier = Modifier.weight(1f, fill = false).then(
-                                if (titleStyle != null) {
-                                    Modifier
-                                        .semantics { heading() }
-                                        .heightIn(min = TimelineIconSize)
-                                        .wrapContentHeight(Alignment.CenterVertically)
-                                } else {
-                                    Modifier
-                                },
-                            ),
+                            style = when {
+                                lead -> SessionsType.sectionTitle.timelineTitle(TimelineLeadTitleLine)
+                                upcoming -> SessionsType.rowTitle.timelineTitle(TimelineTitleLine)
+                                else -> SessionsType.rowTitleStrong.timelineTitle(TimelineTitleLine)
+                            },
+                            color = if (upcoming) brand.surfacePrimaryTextSubdued else brand.surfacePrimaryText,
+                            modifier = Modifier
+                                .weight(1f, fill = false)
+                                .alignByBaseline()
+                                .then(if (lead) Modifier.semantics { heading() } else Modifier),
                         )
                         inlineTime?.let {
-                            Text(it, style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                it,
+                                style = SessionsType.rowSubtitle,
+                                color = brand.surfacePrimaryTextSubdued,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.alignByBaseline(),
+                            )
                         }
                     }
-                    time?.let { Text(it, style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued) }
+                    time?.let { Text(it, style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued) }
                     detail?.let { Text(it, style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued) }
                 }
                 trailing?.let {
-                    // Its 48dp targets centred on the title's line (and so the icon), taking only
-                    // that line's height, so they never push the title or the next step down.
+                    // Its 48dp targets centred on the title's first line (and so the marker), taking
+                    // only that line's height, so they never push the title or the next step down.
                     Box(
                         Modifier.layout { measurable, constraints ->
                             val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
-                            val line = (if (titleStyle != null) TimelineIconSize else 24.dp).roundToPx()
-                            layout(placeable.width, line) { placeable.place(0, (line - placeable.height) / 2) }
+                            val lineHeight = line.roundToPx()
+                            layout(placeable.width, lineHeight) { placeable.place(0, (lineHeight - placeable.height) / 2) }
                         },
                     ) { it() }
                 }
             }
-            extra?.let { Box(Modifier.padding(top = Spacing.sm)) { it() } }
-            code?.let { Box(Modifier.padding(top = Spacing.sm)) { it() } }
+            // Cards under a title (what paid, the door's stub, the place) start one step below it.
+            extra?.let { Box(Modifier.padding(top = Spacing.md)) { it() } }
+            code?.let { Box(Modifier.padding(top = Spacing.md)) { it() } }
             place?.let { CheckInPlaceRow(it) }
         }
     }
 }
 
-private val TimelineIconSize = 32.dp
+/** The column every marker centres in, the web's 2.5rem. */
+private val TimelineColumn = 40.dp
+
+/** The head's marker, the step that is the news: the web's 2.25rem. */
+private val TimelineLeadMarker = 36.dp
+
+/** Every other step's marker, whatever its kind: the web's 1.75rem. */
+private val TimelineStepMarker = 28.dp
+
+/** The rail, from every marker to the next. */
+private val TimelineRailWidth = 2.dp
+
+/** A step title's line: every title is set on it, its glyphs centred, so the marker centres on it. */
+private val TimelineTitleLine = 22.sp
+
+/** The head's title line, a section title's. */
+private val TimelineLeadTitleLine = 26.sp
+
+/** A title set on [line], its glyphs centred in the line, so the marker centres on it. */
+private fun TextStyle.timelineTitle(line: androidx.compose.ui.unit.TextUnit): TextStyle = copy(
+    lineHeight = line,
+    lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+)
 
 /**
  * The booked view's lead, as the web's booked row says it the moment a place lands: the title, who

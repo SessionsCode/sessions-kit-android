@@ -344,7 +344,6 @@ import kotlin.math.roundToInt
 import website.sessions.buyer.ui.showtimes.Poster
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.ui.focus.FocusRequester
@@ -353,10 +352,8 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.input.pointer.PointerEventPass
 import website.sessions.core.design.ButtonVariant
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.foundation.layout.calculateStartPadding
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.runtime.DisposableEffect
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
@@ -2842,7 +2839,7 @@ private fun BookingContinueBar(
                 val credit = creditTotal(s)
                 // Nothing picked: nothing to itemize, so no tray to raise (and no chevron).
                 val opens = s.opensOrderSummary
-                // The chevron sits before the amount, so the amount stays flush with the bar's edge.
+                // The chevron rides beside the label; the amount stands alone at the bar's edge.
                 SummaryToggleRow(
                     label = when {
                         // The class by name, as the web's bar says it, with "3 spots" under it when
@@ -4363,7 +4360,7 @@ private fun BookingLanded(
                     icon = Icons.Outlined.Check,
                     title = guest?.let { stringResource(R.string.booking_confirmation_title_guest, it) }
                         ?: stringResource(R.string.booking_confirmation_title),
-                    titleStyle = SessionsType.sectionTitle,
+                    lead = true,
                     // A place booked for someone else says whose guest it is: "Your guest · Spot 6"
                     // — unless the "Added" step under it names them and their spots.
                     detail = if (guests.isNotEmpty()) {
@@ -4410,6 +4407,8 @@ private fun BookingLanded(
                 WhatHappensNextTimeline(
                     steps,
                     formatters.zone,
+                    // Under the filled check the door rings in the accent, as on iPhone and the web.
+                    ringsDoor = true,
                     checkInCode = checkInCode,
                     checkInActions = checkInActions,
                     checkInPlace = detail.locationName?.let { name ->
@@ -4568,24 +4567,27 @@ private fun SessionCheckoutContent(
             hairline = !summaryOpen,
             edge = {
                 // Pay is the last step: of two in its own sheet, of one on "Your booking". While the
-                // booking is made, its segment runs. Until then a hold's drain owns this edge.
-                if (countdown != null && !paying) {
-                    PlaceHoldDrain(countdown, Modifier.align(Alignment.TopStart))
-                } else if (lostAction == null) {
+                // booking is made, its segment runs. While a hold counts down the edge stays empty until
+                // then, as the web's does: the countdown is the ring in the summary's quiet line, never
+                // a line draining along here.
+                if (lostAction == null && (countdown == null || paying)) {
                     BookingStepMeter(steps = if (summary) 2 else 1, current = if (summary) 1 else 0, busy = paying, Modifier.align(Alignment.TopStart))
                 }
             },
         ) {
             // What it comes to — tax, the add-ons and the Total — pinned over Pay as iPhone's pay bar
-            // pins it, then the hold as its last line; emptied, not removed, once it is lost, so the
-            // sheet changes height once — as the banner opens above Pay — not twice.
+            // pins it, with the hold leading its quiet line; that badge crossfades, not removed, once
+            // the hold is lost, so the sheet changes height once — as the banner opens above Pay — not
+            // twice.
+            val showsHold = countdown != null || lost
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 if (s.joinsWaitlist) {
                     Text(stringResource(R.string.session_booking_no_charge), style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued)
+                    if (showsHold) PlaceHoldBadge(s, countdown, lost, formatters)
                 } else {
                     // How many places and what they come to — in credits when a pass covers them —
-                    // raising the itemized order. The chevron sits before the amount, so the amount
-                    // stays flush with the hold's time under it.
+                    // raising the itemized order. The chevron rides beside the class's name, and the
+                    // amount stands alone at the trailing edge.
                     val credit = creditTotal(s)
                     SummaryToggleRow(
                         // The class by name, as the web's bar says it, with "3 spots" under it.
@@ -4596,9 +4598,10 @@ private fun SessionCheckoutContent(
                         onToggle = { summaryOpen = !summaryOpen },
                         enabled = !paying,
                         onClickLabel = stringResource(R.string.session_booking_order_summary),
+                        // The hold leads that quiet line, "◔ 6 min · 3 spots", never a row of its own.
+                        detailLead = if (showsHold) ({ PlaceHoldBadge(s, countdown, lost, formatters) }) else null,
                     )
                 }
-                if (countdown != null || lost) PlaceHoldSummaryLine(s, countdown, lost, formatters)
             }
 
             // A lost hold opens here, above the button it turned: what happened, then the way on,
@@ -5006,30 +5009,31 @@ private fun endingDetail(ending: PlaceHoldEnding, waitlistOpen: Boolean = false)
 }
 
 /**
- * The hold, as one quiet last line of the order summary: "2 tickets held for you … 9 min left" beside a
- * pie that drains across it, in caution for the last minute. TalkBack reads the fixed time it is held
- * until, with what for, instead of the ticking text. Once the hold is lost the line stays,
- * crossfading to say so.
+ * The hold, leading the bar's quiet line under the class: a pie that drains across it and the time
+ * left, "◔ 6 min · 3 spots", in caution with seconds for the last minute. One line with an icon, never
+ * a row of its own, so a hold makes the bar no taller than "3 spots" does. TalkBack reads the fixed
+ * time it is held until, with what for, instead of the ticking text. Once the hold is lost it stays,
+ * crossfading to an empty ring and "Hold ended".
  */
 @Composable
-private fun PlaceHoldSummaryLine(
+private fun PlaceHoldBadge(
     s: SessionBookingViewModel.State,
     countdown: PlaceHoldModel.Countdown?,
     lost: Boolean,
     formatters: DateFormatters,
 ) {
-    // The held line keeps its last countdown while it fades out over the ended one.
+    // The countdown keeps its last value while it fades out over the ended one.
     var last by remember { mutableStateOf(countdown) }
     if (countdown != null) last = countdown
-    val line = when {
+    val shown = when {
         countdown != null -> PlaceHoldLine.Held
         lost -> PlaceHoldLine.Ended
         else -> null
     }
-    Crossfade(targetState = line, animationSpec = tween(320), label = "place-hold-line") { shown ->
-        when (shown) {
-            PlaceHoldLine.Held -> (countdown ?: last)?.let { PlaceHoldHeldLine(s, it, formatters) }
-            PlaceHoldLine.Ended -> PlaceHoldEndedLine()
+    Crossfade(targetState = shown, animationSpec = tween(320), label = "place-hold-badge") { line ->
+        when (line) {
+            PlaceHoldLine.Held -> (countdown ?: last)?.let { PlaceHoldHeldBadge(s, it, formatters) }
+            PlaceHoldLine.Ended -> PlaceHoldEndedBadge()
             null -> Unit
         }
     }
@@ -5038,7 +5042,7 @@ private fun PlaceHoldSummaryLine(
 private enum class PlaceHoldLine { Held, Ended }
 
 @Composable
-private fun PlaceHoldHeldLine(
+private fun PlaceHoldHeldBadge(
     s: SessionBookingViewModel.State,
     countdown: PlaceHoldModel.Countdown,
     formatters: DateFormatters,
@@ -5048,26 +5052,14 @@ private fun PlaceHoldHeldLine(
     val accessible = stringResource(R.string.place_hold_pay_until, formatters.time(countdown.expiresAt), places)
     val tone = if (countdown.urgent) brand.warning else brand.surfacePrimaryTextSubdued
     Row(
-        Modifier
-            .fillMaxWidth()
-            .clearAndSetSemantics { contentDescription = accessible },
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        Modifier.clearAndSetSemantics { contentDescription = accessible },
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         PlaceHoldRing(countdown, tone)
-        // One quiet line: what is held on the leading side, the time left at the trailing edge,
-        // flush with the amount above it (whose chevron sits before it for that reason).
         Text(
-            stringResource(R.string.place_hold_held_for_you, places),
-            style = SessionsType.rowSubtitle,
-            color = tone,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            stringResource(R.string.place_hold_time_left, holdTimeLeft(countdown.remainingMillis, short = true)),
-            style = SessionsType.rowSubtitle.copy(fontFeatureSettings = "tnum"),
+            holdTimeLeft(countdown.remainingMillis, short = true),
+            style = SessionsType.caption.copy(fontFeatureSettings = "tnum"),
             color = tone,
             maxLines = 1,
             softWrap = false,
@@ -5076,48 +5068,21 @@ private fun PlaceHoldHeldLine(
 }
 
 @Composable
-private fun PlaceHoldEndedLine() {
+private fun PlaceHoldEndedBadge() {
     val brand = LocalBrandTheme.current
-    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-        Canvas(Modifier.size(16.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+        Canvas(Modifier.size(12.dp)) {
             val stroke = 1.5.dp.toPx()
             drawCircle(brand.surfacePrimaryTextSubdued.copy(alpha = 0.55f), radius = size.minDimension / 2 - stroke / 2, style = Stroke(stroke))
         }
-        Text(stringResource(R.string.place_hold_hold_ended), style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued)
+        Text(
+            stringResource(R.string.place_hold_hold_ended),
+            style = SessionsType.caption,
+            color = brand.surfacePrimaryTextSubdued,
+            maxLines = 1,
+            softWrap = false,
+        )
     }
-}
-
-/**
- * A hairline shortening toward the leading edge as the hold runs down, in caution for the last
- * minute. Redrawn in about 120 steps and eased between them. Decorative: the summary line says the
- * same thing in words.
- */
-@Composable
-private fun PlaceHoldDrain(countdown: PlaceHoldModel.Countdown, modifier: Modifier = Modifier) {
-    val brand = LocalBrandTheme.current
-    val step = if (countdown.urgent) 1_000L else maxOf(1_000L, countdown.windowMillis / 120)
-    var now by remember { mutableStateOf(Instant.now()) }
-    LaunchedEffect(countdown.expiresAt, countdown.urgent) {
-        while (true) {
-            now = Instant.now()
-            delay(step)
-        }
-    }
-    val left by animateFloatAsState(countdown.left(now), tween(step.toInt(), easing = LinearEasing), label = "hold-drain")
-    // Scaled from the leading edge rather than resized, as on iPhone and web, so a step redraws
-    // without laying anything out.
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    Box(
-        modifier
-            .fillMaxWidth()
-            .height(2.dp)
-            .graphicsLayer {
-                scaleX = left
-                transformOrigin = TransformOrigin(if (rtl) 1f else 0f, 0.5f)
-            }
-            .background(if (countdown.urgent) brand.warning else brand.accent)
-            .clearAndSetSemantics { },
-    )
 }
 
 /**
@@ -5137,7 +5102,7 @@ private fun PlaceHoldRing(countdown: PlaceHoldModel.Countdown, tone: Color) {
         }
     }
     val left = countdown.left(now)
-    Canvas(Modifier.size(16.dp)) {
+    Canvas(Modifier.size(12.dp)) {
         val stroke = 1.5.dp.toPx()
         drawCircle(tone.copy(alpha = if (countdown.urgent) 1f else 0.55f), radius = size.minDimension / 2 - stroke / 2, style = Stroke(stroke))
         if (left > 0f) {
@@ -5776,7 +5741,7 @@ private fun summaryLines(s: SessionBookingViewModel.State): List<Pair<String, In
 
 /**
  * A booking step's bottom bar: its content, under a hairline along the top edge, end to end. What runs
- * along that edge — the step meter, or the place hold's drain — is drawn over it in [edge], taking no
+ * along that edge — the step meter — is drawn over it in [edge], taking no
  * room from the bar, so the button never moves when it appears.
  */
 @Composable

@@ -149,14 +149,12 @@
     <string name="place_hold_sold_out_body">No queda nada para esta fecha.</string>
     <string name="place_hold_not_charged">No se te ha cobrado.</string>
     <string name="place_hold_not_charged_join_waitlist">No se te ha cobrado. Puedes unirte a la lista de espera.</string>
-    <string name="place_hold_held_for_you">Apartado para ti: %1$s</string>
     <plurals name="place_hold_spots">
         <item quantity="one">%1$d lugar</item>
         <item quantity="many">%1$d lugares</item>
         <item quantity="other">%1$d lugares</item>
     </plurals>
     <string name="place_hold_hold_ended_body">Paga ahora y comprobaremos la disponibilidad.</string>
-    <string name="place_hold_time_left">Quedan %1$s</string>
     <plurals name="place_hold_minutes_short">
         <item quantity="one">%1$d min</item>
         <item quantity="many">%1$d min</item>

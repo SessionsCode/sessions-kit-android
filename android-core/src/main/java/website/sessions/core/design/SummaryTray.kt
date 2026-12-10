@@ -229,10 +229,11 @@ fun SummaryTrayScaffold(
 
 /**
  * The summary line of a checkout's bar, over its full-width Pay: what the order comes to ("Total",
- * "2 spots") at the leading edge and the amount ("$59.00", "1 credit") at the trailing edge, with
- * the chevron *before* it so the amount stays flush with the bar's edge — and with the hold's line
- * under it. A tap raises the order summary ([SummaryTrayScaffold]'s bar form). The session
- * checkout and the product checkout both use it; iPhone's `SessionsSummaryToggle`.
+ * "Vinyasa Flow") at the leading edge with the chevron beside it and an optional quiet line under it
+ * ("3 spots", led by a hold's countdown when there is one), and the amount ("$59.00", "1 credit")
+ * alone at the trailing edge, flush with the bar's. A tap raises the order summary
+ * ([SummaryTrayScaffold]'s bar form). The session checkout and the product checkout both use it;
+ * iPhone's `SessionsSummaryToggle`.
  */
 @Composable
 fun SummaryToggleRow(
@@ -247,6 +248,8 @@ fun SummaryToggleRow(
     onClickLabel: String? = null,
     /** A quieter line under [label], as the web's bar has: "3 spots". */
     detail: String? = null,
+    /** What leads that quiet line, before [detail]: a hold's ring and time ("◔ 6 min · 3 spots"). */
+    detailLead: (@Composable () -> Unit)? = null,
 ) {
     val brand = LocalBrandTheme.current
     val reduceMotion = rememberReduceMotion()
@@ -274,25 +277,50 @@ fun SummaryToggleRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                label,
-                style = SessionsType.rowTitle,
-                color = brand.surfacePrimaryText,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (detail != null) Text(detail, style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued)
+            // The chevron rides beside what it opens, the label, not the amount.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    label,
+                    style = SessionsType.rowTitle,
+                    color = brand.surfacePrimaryText,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (enabled) {
+                    Spacer(Modifier.width(Spacing.xs))
+                    Icon(
+                        Icons.Filled.KeyboardArrowUp,
+                        contentDescription = null,
+                        tint = brand.surfacePrimaryTextSubdued,
+                        modifier = Modifier.size(20.dp).rotate(turn),
+                    )
+                }
+            }
+            // One quiet line, however much it carries: a hold's countdown leads it, then "3 spots", so a
+            // hold never makes the bar taller than a detail does.
+            if (detailLead != null || detail != null) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    detailLead?.invoke()
+                    if (detailLead != null && detail != null) {
+                        Text("·", style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued, modifier = Modifier.clearAndSetSemantics { })
+                    }
+                    if (detail != null) {
+                        Text(
+                            detail,
+                            style = SessionsType.caption,
+                            color = brand.surfacePrimaryTextSubdued,
+                            maxLines = if (detailLead != null) 1 else Int.MAX_VALUE,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
         }
         Spacer(Modifier.width(Spacing.sm))
-        if (enabled) {
-            Icon(
-                Icons.Filled.KeyboardArrowUp,
-                contentDescription = null,
-                tint = brand.surfacePrimaryTextSubdued,
-                modifier = Modifier.size(20.dp).rotate(turn),
-            )
-            Spacer(Modifier.width(Spacing.xs))
-        }
         // The amount never breaks or truncates; a long label wraps beside it instead.
         Text(value, style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText, maxLines = 1, softWrap = false)
     }

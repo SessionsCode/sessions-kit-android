@@ -231,8 +231,6 @@ import androidx.compose.ui.platform.LocalContext
 import website.sessions.core.util.openCustomTab
 import website.sessions.buyer.data.SeatMapStage
 import website.sessions.buyer.data.absoluteAssetUrl
-import website.sessions.buyer.ui.session.LineupSection
-import website.sessions.buyer.ui.session.TrailerTile
 import website.sessions.buyer.data.Attendee
 import website.sessions.buyer.data.AvailabilityLabels
 import website.sessions.buyer.data.FamilyMember
@@ -2230,7 +2228,6 @@ class SessionBookingViewModel(
 @Composable
 fun SessionBookingScreen(sessionId: String, navController: NavController) {
     val container = Deps.current
-    val context = LocalContext.current
     val brand = LocalBrandTheme.current
     val phase by container.session.phase.collectAsState()
     val chrome = LocalBusiness.current.chrome
@@ -2306,15 +2303,7 @@ fun SessionBookingScreen(sessionId: String, navController: NavController) {
                         BookingChoices(s, vm, hold, checkingOut, signedIn)
                         PartyList(s, vm, signedIn)
 
-                        detail.description?.let { Text(it, style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued) }
-                        // What a one-night event has no other screen for: its trailer and who
-                        // performs, under the description as on the web's sheet.
-                        detail.trailer?.let { trailer ->
-                            TrailerTile(trailer, posterUrl = detail.posterUrl?.let { absoluteAssetUrl(container.origin, it) }, onOpen = { openCustomTab(context, it) })
-                        }
-                        detail.lineup?.let { lineup ->
-                            LineupSection(lineup, origin = container.origin, onOpen = { openCustomTab(context, it) })
-                        }
+                        // No description, trailer or lineup, as on the sheet over the session: the session's page is where they are.
                     }
                 }
             }
@@ -2395,6 +2384,8 @@ private fun BookingStepHeading(
     line: String? = null,
     /** Under the line, the session's "Few left" and its door age ("20+"), as iPhone's "Your booking" has. */
     tags: Boolean = false,
+    /** The card as the way back to the session beneath: a trailing chevron, and a tap closes the step. */
+    onBack: (() -> Unit)? = null,
 ) {
     val brand = LocalBrandTheme.current
     val origin = Deps.current.origin
@@ -2418,7 +2409,7 @@ private fun BookingStepHeading(
                 }
                 return@Column
             }
-            BookingSummaryCard(detail, formatters)
+            BookingSummaryCard(detail, formatters, onBack)
             if (tags) {
                 val availability = AvailabilityLabels.label(detail.availability, detail.waitlistEnabled, detail.hasOwnPlace)
                 AdmissionAgeFacts(
@@ -2606,6 +2597,12 @@ fun YourBookingSheet(
                 Modifier.padding(horizontal = Spacing.lg).padding(bottom = Spacing.sm),
                 poster = true,
                 tags = !done,
+                // The card goes back to the session beneath, as dragging the sheet down does.
+                onBack = {
+                    if (current?.submitting != true) {
+                        scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss(done) }
+                    }
+                },
             )
             LoadStateContent(
                 status,
@@ -6145,8 +6142,10 @@ private fun OrderSummaryBlock(s: SessionBookingViewModel.State, formatters: Date
  * `BookingSummaryCard`.
  */
 @Composable
-private fun BookingSummaryCard(detail: BookableSession, formatters: DateFormatters) {
+private fun BookingSummaryCard(detail: BookableSession, formatters: DateFormatters, onBack: (() -> Unit)? = null) {
     val origin = Deps.current.origin
+    val brand = LocalBrandTheme.current
+    val backLabel = stringResource(R.string.session_booking_summary_back)
     val with = detail.staff.map { it.name }.takeIf { it.isNotEmpty() }?.let { bookingSummaryWith(it.joinToString(", ")) }
     // android-core's card, from plain values: the staff Booking screen draws the same one.
     website.sessions.core.design.BookingSummaryCard(
@@ -6161,6 +6160,20 @@ private fun BookingSummaryCard(detail: BookableSession, formatters: DateFormatte
         posterUrl = detail.posterUrl?.takeIf { Vocabulary.activityIsPerformance(detail.activityType) }?.let { absoluteAssetUrl(origin, it) },
         posterThumbHash = detail.posterThumbHash,
         businessIconUrl = detail.businessIconUrl?.let { absoluteAssetUrl(origin, it) },
+        // Stacked over the session, the card goes back to it — the session's own page, never a
+        // second copy of it — as iPhone's and the web's do.
+        modifier = if (onBack == null) Modifier else Modifier
+            .clip(brand.radii.cardShape)
+            .clickable(onClickLabel = backLabel, role = Role.Button, onClick = onBack),
+        trailing = onBack?.let {
+            {
+                Icon(
+                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = brand.surfacePrimaryTextSubdued,
+                )
+            }
+        },
     )
 }
 

@@ -180,6 +180,7 @@
 
     <!-- The booking’s steps: each sheet names itself, and a thin meter over its button says which. -->
     <string name="session_booking_your_booking">Your booking</string>
+    <string name="session_booking_summary_back">Back to details</string>
     <string name="session_booking_checkout_heading">Checkout</string>
     <string name="session_booking_step">Step %1$d of %2$d</string>
 

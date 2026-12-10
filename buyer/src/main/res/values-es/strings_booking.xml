@@ -187,6 +187,7 @@
 
     <!-- The booking’s steps: each sheet names itself, and a thin meter over its button says which. -->
     <string name="session_booking_your_booking">Tu reserva</string>
+    <string name="session_booking_summary_back">Volver a los detalles</string>
     <string name="session_booking_checkout_heading">Pago</string>
     <string name="session_booking_step">Paso %1$d de %2$d</string>
 

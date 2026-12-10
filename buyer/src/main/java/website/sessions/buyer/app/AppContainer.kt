@@ -30,6 +30,9 @@ import website.sessions.buyer.data.ReviewsRepository
 import website.sessions.buyer.data.SessionBookingRepository
 import website.sessions.buyer.data.ChallengesRepository
 import website.sessions.buyer.data.SessionsRepository
+import website.sessions.buyer.data.BusinessIdentities
+import website.sessions.buyer.data.BusinessIdentity
+import website.sessions.buyer.data.BusinessPagePreviews
 import website.sessions.buyer.data.ShowtimesRepository
 import website.sessions.buyer.data.SpotHolderKeys
 import java.time.Instant
@@ -66,6 +69,12 @@ data class BuyerBuild(
      * their names.
      */
     val storagePrefix: String = "",
+    /**
+     * A white-label build's own business identity (name, mark, brand), base64
+     * JSON baked in by `scripts/white-label/build.ts`, so even a first launch
+     * opens in the business's colours ([BusinessIdentities]). Null elsewhere.
+     */
+    val bakedBusinessIdentity: String? = null,
 ) {
     /** [name] as this host's storage names it. */
     fun storageName(name: String): String = storagePrefix + name
@@ -134,7 +143,23 @@ class AppContainer(
         )
     }
 
-    val repository = SessionsRepository(rootClient) { attribution.input() }
+    /**
+     * Each business's name, mark and brand as this device last saw it, kept
+     * whoever is signed in and never expiring, so a business opens in its own
+     * colours from the first frame. Every chrome load refreshes it.
+     */
+    val identities = BusinessIdentities(
+        java.io.File(context.filesDir, build.storageName("business-identities")),
+        baked = build.bakedBusinessIdentity,
+    )
+
+    /** Each business home's profile header as it last drew, for the next open's skeleton. */
+    val pagePreviews = BusinessPagePreviews(java.io.File(context.cacheDir, build.storageName("business-page-previews")))
+
+    val repository = SessionsRepository(
+        rootClient,
+        onChrome = { identities.save(BusinessIdentity.of(it)) },
+    ) { attribution.input() }
     val challenges = ChallengesRepository(rootClient)
     val leagues = LeaguesRepository(rootClient, webOrigin = "https://${environment.host}") { attribution.input() }
     val appointments = AppointmentsRepository(rootClient) { attribution.input() }

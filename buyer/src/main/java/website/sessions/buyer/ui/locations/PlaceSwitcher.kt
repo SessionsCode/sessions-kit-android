@@ -254,10 +254,12 @@ fun HeroPlaceLine(
     shadow: Shadow? = null,
     onOpenBusiness: ((handle: String, name: String) -> Unit)? = null,
     onOpenOrganization: ((handle: String) -> Unit)? = null,
+    /** The line's ink where it sits on the page rather than a photo (the profile header); null follows [darkText]. */
+    ink: Color? = null,
 ) {
     val brand = LocalBrandTheme.current
     var open by remember { mutableStateOf(false) }
-    val ink = if (darkText) Color.Black else Color.White
+    val ink = ink ?: if (darkText) Color.Black else Color.White
     val description = "${data.currentName}, ${data.label}"
     Box(modifier) {
         FlowRow(

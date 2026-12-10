@@ -1,5 +1,7 @@
 package website.sessions.buyer.ui.booking
 
+import website.sessions.buyer.ui.overPhotoButton
+
 import website.sessions.core.design.SessionsModalBottomSheet
 import website.sessions.core.util.rethrowIfCancellation
 import androidx.compose.foundation.background
@@ -600,7 +602,12 @@ object FavoriteBusinesses {
 
 /** The same heart for a business — Go's, where a buyer follows many. */
 @Composable
-fun FavoriteBusinessButton(businessId: Id, name: String) {
+fun FavoriteBusinessButton(
+    businessId: Id,
+    name: String,
+    /** On a photo (the business home's cover): a dark round backing and a light heart. */
+    onPhoto: Boolean = false,
+) {
     val container = Deps.current
     val repo = container.bookingManagement
     val phase by container.session.phase.collectAsState()
@@ -629,11 +636,15 @@ fun FavoriteBusinessButton(businessId: Id, name: String) {
                 if (businessId !in FavoriteBusinesses.ids.value.orEmpty()) toggle()
             }
         }
-    }) {
+    }, modifier = if (onPhoto) Modifier.overPhotoButton() else Modifier) {
         Icon(
             if (on) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
             contentDescription = stringResource(if (on) R.string.favorites_remove else R.string.favorites_add),
-            tint = if (on) brand.accent else brand.surfacePrimaryTextSubdued,
+            tint = when {
+                onPhoto -> Color.White
+                on -> brand.accent
+                else -> brand.surfacePrimaryTextSubdued
+            },
         )
     }
 }

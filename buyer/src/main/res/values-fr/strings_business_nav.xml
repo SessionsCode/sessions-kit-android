@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The business's own nav: the bar's title and the profile header's name open a menu of its pages. -->
+<resources>
+    <string name="businessnav_home">Accueil</string>
+    <string name="businessnav_schedule">Horaire</string>
+    <string name="businessnav_account">Compte</string>
+    <string name="businessnav_shop">Boutique</string>
+    <!-- TalkBack's "Double-tap to …" on the business's name. -->
+    <string name="businessnav_hint">ouvrir un menu des pages de cette entreprise</string>
+    <!-- Spoken on the menu row whose page holds the one you're on (Home, on the Shop page). -->
+    <string name="businessnav_contains_current">Comprend cette page</string>
+    <!-- The menu's pane title: "Pages of Still Water Yoga". -->
+    <string name="businessnav_menu">Pages de %1$s</string>
+    <!-- The profile header's skeleton, spoken while the page loads. -->
+    <string name="businessnav_loading">Chargement</string>
+</resources>

@@ -1,0 +1,419 @@
+package website.sessions.buyer.ui.home.blocks
+
+import android.os.Build
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.expand
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import kotlinx.coroutines.flow.distinctUntilChanged
+import website.sessions.buyer.R
+import website.sessions.buyer.data.BusinessPagePreview
+import website.sessions.buyer.data.HomeAssets
+import website.sessions.buyer.data.HeroBackgroundKind
+import website.sessions.buyer.data.HeroBlockConfig
+import website.sessions.buyer.data.HeroCta
+import website.sessions.buyer.data.HeroCtaVariant
+import website.sessions.buyer.data.profileTagline
+import website.sessions.buyer.ui.home.BusinessNavMenuAnchor
+import website.sessions.buyer.ui.home.BusinessNavPage
+import website.sessions.buyer.ui.home.LocalBusinessNav
+import website.sessions.core.design.Avatar
+import website.sessions.core.design.LocalBrandTheme
+import website.sessions.core.design.SessionsType
+import website.sessions.core.design.SkeletonText
+import website.sessions.core.design.SkeletonView
+import website.sessions.core.design.Spacing
+import website.sessions.core.design.ThumbHash
+import website.sessions.core.design.brandGradientBrush
+import website.sessions.core.design.initials
+import website.sessions.core.design.rememberReduceMotion
+
+/**
+ * The business's mark for the page's opening cover, and the host's hooks into
+ * the page's scroll. Given to [HomeBlocksContent], it turns the leading cover
+ * into a profile header: the photo alone on top, the mark riding over its
+ * foot, and the name, lines and calls to action on the page below. iOS's
+ * `HeroIdentity` (`HomeBlocksView.heroIdentity`).
+ */
+class HeroIdentity(
+    val iconUrl: String?,
+    val iconThumbHash: String? = null,
+    /** The status bar and top app bar's height over the cover, which it runs up under. */
+    val barInset: Dp,
+    /**
+     * How far the page has scrolled past the cover's top, in px; read in the
+     * draw phase, so scrolling never recomposes. Large once the cover has gone.
+     */
+    val scrolled: () -> Int,
+    /** How far the page is pulled down past its top (pull to refresh), 0 to 1 and past. */
+    val pull: () -> Float = { 0f },
+    /**
+     * Told whether the business's name has started under the bar: the bar's
+     * title comes in as it goes, so the reveal is done by the time the name
+     * has gone, and never before it reaches the bar.
+     */
+    val onNameUnderBar: (Boolean) -> Unit = {},
+    /** Picking Home again in the name's menu: back up to the header. */
+    val onReselect: (() -> Unit)? = null,
+    /** The host's control on the cover's top-end corner, below the bar (Go's heart). */
+    val corner: (@Composable () -> Unit)? = null,
+)
+
+/** The mark's size; [nameTop] measures from it. */
+val PROFILE_MARK_SIZE = 76.dp
+
+/** The gap between the mark and the name under it. */
+private val MARK_NAME_GAP = 6.dp
+
+/** The profile header's photo band: a wide one, or a shorter one for the brand's gradient, which has nothing to show. */
+fun profileCoverHeight(hasMedia: Boolean, barInset: Dp): Dp = (if (hasMedia) 250.dp else 140.dp) + barInset
+
+/**
+ * The page's opening cover as a profile header. The photo (or the brand's
+ * gradient) runs edge to edge under the bars with no words on it; as the
+ * page scrolls it drifts at a little under half speed, softening as it goes,
+ * and pulled down it eases in. The words scroll with the page, solid, until
+ * they reach the bar, then fade (and soften, Android 12+) as they pass under
+ * it, gone as their foot goes under. With animations off the photo holds
+ * still and the words only fade.
+ */
+@Composable
+internal fun ProfileHeader(
+    config: HeroBlockConfig?,
+    context: HomeBlockContext,
+    identity: HeroIdentity,
+    onCta: (HeroCta) -> Unit,
+    placeLine: (@Composable (HeroLineStyle) -> Unit)?,
+) {
+    val brand = LocalBrandTheme.current
+    val density = LocalDensity.current
+    val reduceMotion = rememberReduceMotion()
+    val hasMedia = config?.hasMedia == true
+    val coverHeight = profileCoverHeight(hasMedia, identity.barInset)
+    val coverPx = with(density) { coverHeight.toPx() }
+    val barPx = with(density) { identity.barInset.toPx() }
+    val halfMarkPx = with(density) { (PROFILE_MARK_SIZE / 2).toPx() }
+    val nameTopPx = with(density) { (PROFILE_MARK_SIZE + MARK_NAME_GAP).toPx() }
+    var wordsHeight by remember { mutableIntStateOf(0) }
+    val scrolled = rememberUpdatedState(identity.scrolled)
+    val report = rememberUpdatedState(identity.onNameUnderBar)
+
+    // The words' top on screen: the cover's foot, less the mark's half, less the scroll.
+    fun wordsTop(): Float = coverPx - halfMarkPx - scrolled.value().toFloat()
+
+    LaunchedEffect(coverPx, barPx) {
+        snapshotFlow { wordsTop() + nameTopPx < barPx }
+            .distinctUntilChanged()
+            .collect { report.value(it) }
+    }
+
+    Column(Modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth().height(coverHeight).clipToBounds()) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        if (reduceMotion) return@graphicsLayer
+                        val past = scrolled.value().toFloat().coerceIn(0f, size.height)
+                        val progress = (past / size.height.coerceAtLeast(1f)).coerceIn(0f, 1f)
+                        // A layer behind the page: it drifts, softens and dims as it goes.
+                        translationY = past * 0.4f
+                        val zoom = 1f + identity.pull().coerceIn(0f, 1.5f) * 0.08f
+                        scaleX = zoom
+                        scaleY = zoom
+                        transformOrigin = TransformOrigin(0.5f, 1f)
+                        renderEffect = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && progress > 0.02f) {
+                            val radius = 10.dp.toPx() * progress
+                            BlurEffect(radius, radius, TileMode.Clamp)
+                        } else {
+                            null
+                        }
+                    },
+            ) {
+                when (config?.background?.kind) {
+                    HeroBackgroundKind.Image -> CoverImage(context.asset(config?.background?.image?.url), config?.background?.image?.thumbhash)
+                    HeroBackgroundKind.Video -> CoverImage(context.asset(config?.background?.video?.poster?.url), config?.background?.video?.poster?.thumbhash)
+                    else -> Box(Modifier.fillMaxSize().background(brandGradientBrush()))
+                }
+                // Dims a touch as it scrolls away, as iOS's brightness does.
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            alpha = if (reduceMotion) 0f else (scrolled.value().toFloat() / size.height.coerceAtLeast(1f)).coerceIn(0f, 1f) * 0.12f
+                        }
+                        .background(Color.Black),
+                )
+            }
+            identity.corner?.let { corner ->
+                Box(Modifier.align(Alignment.TopEnd).padding(top = identity.barInset, end = Spacing.sm)) { corner() }
+            }
+        }
+
+        val placeStyle = HeroLineStyle(
+            darkText = brand.colorScheme == website.sessions.core.design.BrandColorScheme.Light,
+            horizontalAlignment = Alignment.Start,
+            shadow = null,
+            ink = brand.surfacePrimaryText,
+        )
+        Column(
+            Modifier
+                .riseOver(PROFILE_MARK_SIZE / 2)
+                .padding(horizontal = Spacing.lg)
+                .widthIn(max = 560.dp)
+                .onSizeChanged { wordsHeight = it.height }
+                .graphicsLayer {
+                    val progress = ((barPx - wordsTop()) / wordsHeight.coerceAtLeast(1)).coerceIn(0f, 1f)
+                    // Eased: the part still below the bar stays readable while the top goes under.
+                    val fade = progress * progress
+                    alpha = 1f - fade
+                    renderEffect = if (!reduceMotion && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && fade > 0.02f) {
+                        val radius = 4.dp.toPx() * fade
+                        BlurEffect(radius, radius, TileMode.Decal)
+                    } else {
+                        null
+                    }
+                },
+            verticalArrangement = Arrangement.spacedBy(Spacing.md),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(MARK_NAME_GAP)) {
+                ProfileMark(context.page.businessName, identity.iconUrl, identity.iconThumbHash)
+                ProfileName(context.page.businessName, identity.onReselect)
+            }
+            profileTagline(config?.headline, context.page.businessName)?.let { tagline ->
+                Text(tagline, style = SessionsType.sectionTitle, color = brand.surfacePrimaryText)
+            }
+            // A page with places to switch between: the line names the place;
+            // an operator's subheadline still leads, above it.
+            val subheadline = config?.subheadline?.takeIf { it.isNotEmpty() }
+                ?: if (placeLine == null) context.page.heroLocationName else null
+            subheadline?.let { Text(it, style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued) }
+            placeLine?.invoke(placeStyle)
+            val ctas = config?.ctas.orEmpty().take(3)
+            if (ctas.isNotEmpty()) ProfileCtaRow(ctas, onCta)
+        }
+    }
+}
+
+/** The cover's photo, its ThumbHash colour under it while it loads. */
+@Composable
+private fun CoverImage(url: String?, thumbhash: String?) {
+    val tone = remember(thumbhash) { ThumbHash.averageColor(thumbhash) }
+    Box(Modifier.fillMaxSize().then(if (tone != null) Modifier.background(tone) else Modifier)) {
+        BlockImage(url, Modifier.fillMaxSize(), placeholder = tone == null)
+    }
+}
+
+/** The business's mark, ringed in the page's colour so it cuts out of the photo's foot. */
+@Composable
+internal fun ProfileMark(name: String, iconUrl: String?, thumbHash: String?) {
+    val brand = LocalBrandTheme.current
+    val shape = RoundedCornerShape(minOf(PROFILE_MARK_SIZE * 0.28f, brand.radii.round))
+    Box(
+        Modifier
+            .shadow(14.dp, shape, ambientColor = Color.Black.copy(alpha = 0.12f), spotColor = Color.Black.copy(alpha = 0.18f))
+            .clearAndSetSemantics { },
+    ) {
+        Avatar(
+            imageUrl = iconUrl,
+            initials = initials(name),
+            diameter = PROFILE_MARK_SIZE,
+            brandFill = true,
+            rounded = true,
+            thumbHash = thumbHash,
+        )
+        // The ring over the mark's edge, as iOS strokes it inside.
+        Box(Modifier.size(PROFILE_MARK_SIZE).border(BorderStroke(4.dp, brand.surfaceSecondaryBackground), shape))
+    }
+}
+
+/**
+ * The business's name at the page's largest size. Where the host has a
+ * business nav it is a button with a chevron that opens the business's pages,
+ * so they're a tap away from the top of its home (Go has no tabs for them).
+ */
+@Composable
+private fun ProfileName(name: String, onReselect: (() -> Unit)?) {
+    val brand = LocalBrandTheme.current
+    val nav = LocalBusinessNav.current
+    val style = SessionsType.coverTitle.copy(letterSpacing = (-0.02).em)
+    if (nav == null) {
+        Text(name, style = style, color = brand.surfacePrimaryText, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
+        return
+    }
+    val hint = stringResource(R.string.businessnav_hint)
+    BusinessNavMenuAnchor(nav, BusinessNavPage.Home, onReselect = onReselect) { expanded, toggle ->
+        Row(
+            Modifier
+                .clip(brand.radii.nested.smShape)
+                .clickable(onClickLabel = hint, role = Role.Button, onClick = toggle)
+                .semantics(mergeDescendants = true) {
+                    heading()
+                    contentDescription = name
+                    if (expanded) collapse { toggle(); true } else expand { toggle(); true }
+                },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(name, style = style, color = brand.surfacePrimaryText, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            Icon(
+                Icons.Filled.KeyboardArrowDown,
+                contentDescription = null,
+                tint = brand.surfacePrimaryTextSubdued,
+                modifier = Modifier.padding(start = Spacing.xs).size(26.dp).rotate(if (expanded) 180f else 0f),
+            )
+        }
+    }
+}
+
+/** The calls to action on the page: a solid accent chip, then outlined ones in the page's ink. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ProfileCtaRow(ctas: List<HeroCta>, onCta: (HeroCta) -> Unit) {
+    FlowRow(
+        Modifier.padding(top = Spacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+    ) {
+        ctas.forEach { cta -> ProfileCtaChip(cta.label, cta.variant != HeroCtaVariant.Secondary, onClick = { onCta(cta) }) }
+    }
+}
+
+@Composable
+private fun ProfileCtaChip(label: String, primary: Boolean, onClick: (() -> Unit)?, modifier: Modifier = Modifier) {
+    val brand = LocalBrandTheme.current
+    Box(
+        modifier
+            .clip(brand.radii.roundShape)
+            .background(if (primary) brand.accent else brand.surfacePrimaryBackground)
+            .then(if (primary) Modifier else Modifier.border(BorderStroke(1.dp, brand.surfacePrimaryBorder), brand.radii.roundShape))
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            .padding(horizontal = Spacing.lg, vertical = Spacing.sm + 2.dp),
+    ) {
+        Text(label, style = SessionsType.rowTitleStrong, color = if (primary) brand.accentOn else brand.surfacePrimaryText, maxLines = 1)
+    }
+}
+
+/**
+ * The profile header while the page loads, in the loaded one's geometry: the
+ * cover's band at its real height (the photo, its ThumbHash colour under it,
+ * else the brand's gradient), the mark riding over its foot, then the name,
+ * lines and buttons. Whatever [preview] knows draws for real (a saved page
+ * knows everything; a list row its name, mark and cover); the rest draws as
+ * skeleton bars, so nothing moves when the page lands.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ProfileHeaderSkeleton(preview: BusinessPagePreview?, barInset: Dp, origin: String) {
+    val brand = LocalBrandTheme.current
+    Column(Modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth().height(profileCoverHeight(preview?.cover != null, barInset)).clipToBounds()) {
+            val cover = preview?.cover
+            when {
+                cover != null -> CoverImage(HomeAssets.resolve(cover.url, origin), cover.thumbhash)
+                preview != null -> Box(Modifier.fillMaxSize().background(brandGradientBrush()))
+                else -> SkeletonView(Modifier.fillMaxSize(), shape = androidx.compose.ui.graphics.RectangleShape)
+            }
+        }
+        Column(
+            Modifier.riseOver(PROFILE_MARK_SIZE / 2).padding(horizontal = Spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(Spacing.md),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(MARK_NAME_GAP)) {
+                if (preview != null) {
+                    ProfileMark(preview.name, preview.iconUrl?.let { HomeAssets.resolve(it, origin) }, preview.iconThumbHash)
+                } else {
+                    val shape = RoundedCornerShape(minOf(PROFILE_MARK_SIZE * 0.28f, brand.radii.round))
+                    Box(Modifier.border(BorderStroke(4.dp, brand.surfaceSecondaryBackground), shape)) {
+                        SkeletonView(Modifier.size(PROFILE_MARK_SIZE), shape = shape)
+                    }
+                }
+                val name = preview?.name?.takeIf { it.isNotBlank() }
+                if (name != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(name, style = SessionsType.coverTitle.copy(letterSpacing = (-0.02).em), color = brand.surfacePrimaryText, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                        Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, tint = brand.surfacePrimaryTextSubdued, modifier = Modifier.padding(start = Spacing.xs).size(26.dp))
+                    }
+                } else {
+                    SkeletonText(characters = 14, style = SessionsType.coverTitle)
+                }
+            }
+            if (preview != null && preview.knowsText) {
+                preview.tagline?.let { Text(it, style = SessionsType.sectionTitle, color = brand.surfacePrimaryText) }
+                preview.subheadline?.let { Text(it, style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued) }
+                if (preview.ctas.isNotEmpty()) {
+                    // Dimmed until the page can act on them.
+                    FlowRow(
+                        Modifier.padding(top = Spacing.xs).graphicsLayer { alpha = 0.6f },
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+                    ) {
+                        preview.ctas.take(3).forEach { ProfileCtaChip(it.label, it.primary, onClick = null) }
+                    }
+                }
+            } else {
+                SkeletonText(characters = 34, style = SessionsType.rowSubtitle, lines = 2)
+            }
+        }
+    }
+}
+
+/**
+ * Draws [by] higher than its slot and gives the space back below, so the
+ * words ride up over the cover's foot (drawn after it, so on top).
+ */
+private fun Modifier.riseOver(by: Dp): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    val px = by.roundToPx()
+    layout(placeable.width, (placeable.height - px).coerceAtLeast(0)) { placeable.place(0, -px) }
+}

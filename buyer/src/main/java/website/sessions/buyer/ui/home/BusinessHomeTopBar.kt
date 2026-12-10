@@ -4,22 +4,18 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -35,18 +31,13 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import website.sessions.buyer.R
-import website.sessions.core.design.Avatar
+import website.sessions.buyer.ui.overPhotoButton
+import website.sessions.core.design.Spacing
 import website.sessions.core.design.LocalBrandTheme
 import website.sessions.core.design.SessionsMotion
-import website.sessions.core.design.SessionsType
-import website.sessions.core.design.SkeletonText
-import website.sessions.core.design.initials
 import website.sessions.core.design.rememberReduceMotion
 
 /** The brand top bar's measures, shared by the hosts that lay it over a cover. */
@@ -61,11 +52,16 @@ object BusinessHomeTopBarDefaults {
 /**
  * The business home's top bar: Material's own top app bar, carrying the
  * business's mark and name as its title — never "Home" — with back and the
- * host's [actions] (Go's favourite heart, About, account). Over the cover it
- * is transparent on a scrim of the brand's background colour, strongest at
- * the top and fading into the photo, so its icons and title keep their
- * contrast on any cover; once the cover has scrolled away ([solid]) it fills
+ * host's [actions]. Over the cover ([solid] false) it is clear, with only a
+ * soft wash of the brand's background behind the status bar, so the photo
+ * runs clean up to the top and the back button sits on its own dark round
+ * backing; once the page's profile header has scrolled under it, it fills
  * with the brand's surface, as a scrolled Material bar does.
+ *
+ * The title opens the business's nav where the host provides one
+ * ([LocalBusinessNav]). [titleShown] keeps it out of the bar while the
+ * profile header names the page, and brings it in (springy, from the bar's
+ * start edge) once the header's name has gone under the bar.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -78,6 +74,10 @@ fun BusinessHomeTopBar(
     /** The status bar's height when the page runs under it ([UnderStatusBar]). */
     statusBarInset: Dp = 0.dp,
     onBack: (() -> Unit)? = null,
+    /** Whether the bar carries the business's title (the profile header's name has scrolled under it). */
+    titleShown: Boolean = true,
+    /** Picking Home again in the title's menu: back up to the header. */
+    onReselect: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val brand = LocalBrandTheme.current
@@ -88,42 +88,40 @@ fun BusinessHomeTopBar(
         label = "home-bar-solid",
     )
     Box(modifier.fillMaxWidth()) {
-        // The scrim the transparent bar rests on over the cover, reaching a
-        // little below it so the photo eases in.
+        // Over the cover, just the status bar's strip, so the clock reads on any photo.
         Box(
             Modifier
-                .matchParentSize()
+                .fillMaxWidth()
+                .height(statusBarInset + Spacing.md)
                 .graphicsLayer { alpha = 1f - progress }
                 .background(
                     Brush.verticalGradient(
-                        0f to brand.surfaceSecondaryBackground.copy(alpha = 0.9f),
-                        0.7f to brand.surfaceSecondaryBackground.copy(alpha = 0.7f),
+                        0f to brand.surfaceSecondaryBackground.copy(alpha = 0.72f),
+                        0.6f to brand.surfaceSecondaryBackground.copy(alpha = 0.45f),
                         1f to Color.Transparent,
                     ),
                 ),
         )
         TopAppBar(
             title = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Avatar(imageUrl = iconUrl, initials = initials(name.orEmpty()), diameter = 32.dp, brandFill = true, rounded = true)
-                    Spacer(Modifier.width(12.dp))
-                    if (name == null) {
-                        SkeletonText(characters = 14, style = SessionsType.rowTitleStrong)
-                    } else {
-                        Text(
-                            name,
-                            style = SessionsType.rowTitleStrong,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.semantics { heading() },
-                        )
-                    }
-                }
+                BusinessNavTitle(
+                    current = BusinessNavPage.Home,
+                    fallbackName = name,
+                    fallbackIconUrl = iconUrl,
+                    enabled = titleShown,
+                    onReselect = onReselect,
+                    modifier = Modifier.businessBarTitleReveal(titleShown),
+                )
             },
             navigationIcon = {
                 if (onBack != null) {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back))
+                    val overCover = progress < 0.5f
+                    IconButton(onClick = onBack, modifier = if (overCover) Modifier.overPhotoButton() else Modifier) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.common_back),
+                            tint = if (overCover) Color.White else brand.surfacePrimaryText,
+                        )
                     }
                 }
             },

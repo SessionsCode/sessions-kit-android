@@ -23,6 +23,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.res.stringResource
 import website.sessions.buyer.R
@@ -75,9 +76,35 @@ fun ScreenScaffold(
      * scroll, and [title] is unused. Such a page drops its own body header.
      */
     resource: ResourceHeader? = null,
+    /**
+     * The business page this screen is in the business's own nav
+     * ([website.sessions.buyer.ui.home.BusinessNavPage]). Where the host
+     * provides that nav, the bar carries the business's mark and name, which
+     * opens it, and the page's heading ([navHeading], else [title]) sits large
+     * under the bar, collapsing as the page scrolls — then the title's second
+     * line names the page instead.
+     */
+    navPage: website.sessions.buyer.ui.home.BusinessNavPage? = null,
+    /** The page's heading in nav mode, where [title] names something else (Go's account names the business). */
+    navHeading: String? = null,
+    /** A page whose content leads with a pinned field (Schedule's search): no large heading, the title names the page from the start. */
+    namesPageInBar: Boolean = false,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val brand = LocalBrandTheme.current
+    val nav = website.sessions.buyer.ui.home.LocalBusinessNav.current
+    if (navPage != null && nav != null && resource == null && LocalScreenChrome.current == ScreenChrome.Bar && !overPhoto) {
+        BusinessNavScaffold(
+            page = navPage,
+            heading = navHeading ?: title,
+            modifier = modifier,
+            onBack = onBack,
+            actions = actions,
+            namesPageInBar = namesPageInBar,
+            content = content,
+        )
+        return
+    }
     if (resource != null) {
         ResourceScaffold(
             header = resource,
@@ -193,6 +220,77 @@ fun PinnedActionBar(modifier: Modifier = Modifier, content: @Composable BoxScope
             .background(brand.surfaceSecondaryBackground)
             .padding(horizontal = Spacing.lg)
             .padding(top = Spacing.sm, bottom = Spacing.md),
+        content = content,
+    )
+}
+
+/**
+ * A page of the business's own nav: Material's two-row collapsing top app
+ * bar. Its top row holds back, the business's title (mark, name and chevron,
+ * which opens the nav) and at most one action; under it the page's heading
+ * sits large and collapses as the page scrolls (`exitUntilCollapsed`). Once
+ * it has gone, the title's second line names the page, risen in under the
+ * name. iOS's `businessNavTitle`.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BusinessNavScaffold(
+    page: website.sessions.buyer.ui.home.BusinessNavPage,
+    heading: String?,
+    modifier: Modifier,
+    onBack: (() -> Unit)?,
+    actions: @Composable () -> Unit,
+    namesPageInBar: Boolean,
+    content: @Composable (PaddingValues) -> Unit,
+) {
+    val brand = LocalBrandTheme.current
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val state = scrollBehavior.state
+    // The heading has gone under the bar: the title takes the page's name.
+    val headingGone by androidx.compose.runtime.remember(state) {
+        androidx.compose.runtime.derivedStateOf { state.heightOffsetLimit < 0f && state.collapsedFraction > 0.85f }
+    }
+    val subtitle = heading?.takeIf { namesPageInBar || headingGone }
+    Scaffold(
+        modifier = modifier
+            .fillMaxSize()
+            .then(if (namesPageInBar) Modifier else Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)),
+        containerColor = brand.surfaceSecondaryBackground,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        topBar = {
+            androidx.compose.foundation.layout.Column(Modifier.background(brand.surfaceSecondaryBackground)) {
+                TopAppBar(
+                    title = {
+                        website.sessions.buyer.ui.home.BusinessNavTitle(
+                            current = page,
+                            subtitle = subtitle,
+                        )
+                    },
+                    windowInsets = WindowInsets(0, 0, 0, 0),
+                    navigationIcon = {
+                        if (onBack != null) {
+                            IconButton(onClick = onBack) {
+                                website.sessions.core.design.SessionsBackIcon(stringResource(R.string.common_back))
+                            }
+                        }
+                    },
+                    actions = { actions() },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = brand.surfaceSecondaryBackground,
+                        titleContentColor = brand.surfacePrimaryText,
+                        navigationIconContentColor = brand.surfacePrimaryText,
+                        actionIconContentColor = brand.accentText,
+                    ),
+                )
+                if (!namesPageInBar && heading != null) {
+                    website.sessions.buyer.ui.home.CollapsingHeading(
+                        heading = heading,
+                        offset = { state.heightOffset },
+                        onMeasured = { height -> if (state.heightOffsetLimit != -height) state.heightOffsetLimit = -height },
+                    )
+                }
+            }
+        },
         content = content,
     )
 }

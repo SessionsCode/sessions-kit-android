@@ -240,7 +240,14 @@ fun AccountScreen(
     val purchases = rememberPurchaseSheets(vm)
     val checkout = purchases.checkout
 
-    ScreenScaffold(title = title, subtitle = subtitle, onBack = onBack, actions = developerSettings) { padding ->
+    ScreenScaffold(
+        title = title,
+        subtitle = subtitle,
+        onBack = onBack,
+        actions = developerSettings,
+        navPage = website.sessions.buyer.ui.home.BusinessNavPage.Account,
+        navHeading = stringResource(R.string.businessnav_account),
+    ) { padding ->
         LoadStateContent(
             status = status,
             onRetry = { vm.load(handle) },
@@ -479,7 +486,14 @@ private fun SignedOutPrompt(
     onBack: (() -> Unit)?,
     actions: @Composable () -> Unit,
 ) {
-    ScreenScaffold(title = title, subtitle = subtitle, onBack = onBack, actions = actions) { padding ->
+    ScreenScaffold(
+        title = title,
+        subtitle = subtitle,
+        onBack = onBack,
+        actions = actions,
+        navPage = website.sessions.buyer.ui.home.BusinessNavPage.Account,
+        navHeading = stringResource(R.string.businessnav_account),
+    ) { padding ->
         // The card leads the page under the title, as on iPhone, and scrolls
         // so large text never clips it.
         Box(

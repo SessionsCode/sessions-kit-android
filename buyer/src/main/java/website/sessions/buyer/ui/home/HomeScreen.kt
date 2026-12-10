@@ -66,6 +66,11 @@ import website.sessions.buyer.ui.home.blocks.HomeBlockContext
 import website.sessions.buyer.ui.home.blocks.HomeBlocksContent
 import website.sessions.buyer.ui.home.blocks.HomeBlocksError
 import website.sessions.buyer.ui.home.blocks.HomeBlocksSkeleton
+import website.sessions.buyer.ui.home.blocks.HeroIdentity
+import website.sessions.buyer.ui.home.blocks.ProfileSkeleton
+import website.sessions.buyer.data.BusinessPagePreview
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import website.sessions.buyer.ui.home.blocks.ACCOUNT_CARD_OVERLAP
 import website.sessions.buyer.ui.home.blocks.HomeUpNext
 import website.sessions.buyer.ui.home.blocks.HomeUpNextViewModel
@@ -181,12 +186,27 @@ fun HomeScreen(navController: NavController) {
 
     val placeSwitcher = rememberHomeLocationSwitcher(pageStatus.valueOrNull, selectedLocationId)
     val brand = LocalBrandTheme.current
-    // The bar floats over the cover: the business's mark and name in a brand
-    // pill (never "Home"), turning solid once the cover scrolls away. The page
-    // runs up under the status bar, so the cover is edge to edge.
+    // The header as it last drew here, else the business's kept name and mark
+    // (or the white-label build's baked one): the skeleton's profile header.
+    val loadingPreview = remember(handle, chrome?.name) {
+        container.pagePreviews.load(handle)
+            ?: chrome?.let { BusinessPagePreview(it.name, it.iconUrl) }
+            ?: container.identities.load(handle)?.let { BusinessPagePreview(it.name, it.iconUrl, it.iconThumbHash) }
+    }
+    // Whether the profile header's name has gone under the bar, which then carries it.
+    var nameUnderBar by remember { mutableStateOf(false) }
+    fun scrollToTop() {
+        scope.launch { listState.animateScrollToItem(0) }
+    }
+    // The page opens on its profile header: the cover photo alone, running up
+    // under the status bar and the clear bar, the mark, name and calls to
+    // action under it. The bar's title (the business's mark and name, never
+    // "Home") comes in once the name has scrolled under it; both open the
+    // business's nav (its tabs). The bar has no other actions.
     UnderStatusBar(Modifier.fillMaxSize()) { statusBarInset ->
-        val coverScrolledAway by rememberCoverScrolledAway(listState, statusBarInset)
         val coverInset = BusinessHomeTopBarDefaults.CoverInset + statusBarInset
+        val titleShown = pageStatus is LoadStatus.Failed ||
+            (pageStatus is LoadStatus.Loaded && (listState.firstVisibleItemIndex > 0 || nameUnderBar))
         Box(Modifier.fillMaxSize().background(brand.surfaceSecondaryBackground)) {
             // Pull to refresh re-reads the page and the account card in place.
             val pullState = rememberPullToRefreshState()
@@ -220,6 +240,7 @@ fun HomeScreen(navController: NavController) {
                     when (status) {
                         is LoadStatus.Idle, is LoadStatus.Loading -> HomeBlocksSkeleton(
                             coverTopInset = coverInset,
+                            profile = ProfileSkeleton(loadingPreview, container.origin),
                             accountCard = if (user != null) {
                                 { HomeAccountCardLoading(chrome?.name.orEmpty(), chrome?.iconUrl) }
                             } else {
@@ -243,6 +264,11 @@ fun HomeScreen(navController: NavController) {
                             }
                             val context = remember(page, chrome?.timezone, heldSessionIds) {
                                 HomeBlockContext(page, container.origin, businessZone(chrome?.timezone), heldSessionIds)
+                            }
+                            // The header as it drew, for the next open's skeleton.
+                            LaunchedEffect(page, chrome?.iconUrl) {
+                                val preview = BusinessPagePreview.page(page, chrome?.iconUrl)
+                                withContext(Dispatchers.IO) { container.pagePreviews.save(preview, handle) }
                             }
                             val showtimesIds = remember(showtimes) { showtimes.map { it.id.raw }.toSet() }
 
@@ -293,6 +319,7 @@ fun HomeScreen(navController: NavController) {
                                             darkText = style.darkText,
                                             horizontalAlignment = style.horizontalAlignment,
                                             shadow = style.shadow,
+                                            ink = style.ink,
                                             onSelect = { vm.selectLocation(handle, it) },
                                         )
                                     }
@@ -344,6 +371,16 @@ fun HomeScreen(navController: NavController) {
                                     null
                                 },
                                 heroAccessoryOverlap = ACCOUNT_CARD_OVERLAP,
+                                heroIdentity = HeroIdentity(
+                                    iconUrl = chrome?.iconUrl,
+                                    barInset = coverInset,
+                                    scrolled = {
+                                        if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset else Int.MAX_VALUE / 4
+                                    },
+                                    pull = { pullState.distanceFraction },
+                                    onNameUnderBar = { nameUnderBar = it },
+                                    onReselect = ::scrollToTop,
+                                ),
                                 scheduleContent = {
                                     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xl)) {
                                         // The web's schedule block lists a league business's
@@ -399,8 +436,10 @@ fun HomeScreen(navController: NavController) {
             BusinessHomeTopBar(
                 name = chrome?.name ?: pageStatus.valueOrNull?.businessName,
                 iconUrl = chrome?.iconUrl,
-                // Over a skeleton or an error there is no cover to float on.
-                solid = pageStatus !is LoadStatus.Loaded || coverScrolledAway,
+                // Clear over the cover (and its skeleton); solid once the header is under it.
+                solid = titleShown,
+                titleShown = titleShown,
+                onReselect = ::scrollToTop,
                 modifier = Modifier.align(Alignment.TopCenter),
                 statusBarInset = statusBarInset,
             )

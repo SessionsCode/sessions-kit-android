@@ -249,6 +249,9 @@ fun ScheduleScreen(
     ScreenScaffold(
         onBack = onBack,
         title = stringResource(R.string.tab_schedule),
+        // Its search field leads the page: the title names it from the start.
+        navPage = website.sessions.buyer.ui.home.BusinessNavPage.Schedule,
+        namesPageInBar = true,
         actions = {
             PlaceSwitcher(switcher, onSelect = { viewModel.selectLocation(handle, it) })
             ScheduleFilterAction(active = filtersActive, onClick = { showFilters = true })

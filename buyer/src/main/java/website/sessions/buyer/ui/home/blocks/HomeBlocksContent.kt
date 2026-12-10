@@ -110,6 +110,13 @@ fun HomeBlocksContent(
      * (the account card's lip); 0 keeps the usual gap.
      */
     heroAccessoryOverlap: Dp = 0.dp,
+    /**
+     * The business's mark and the page's scroll: the leading cover becomes a
+     * profile header (the photo alone, the mark over its foot, the name and
+     * lines on the page), and the hero accessory sits under it in the page's
+     * gutter rather than riding up over the cover.
+     */
+    heroIdentity: HeroIdentity? = null,
 ) {
     val hasHeroAccessory = heroAccessory != null
     val entries = remember(context.page, showtimesBlockIds, onWriteReview != null, hasHeroAccessory, synthesizeCover) {
@@ -135,11 +142,16 @@ fun HomeBlocksContent(
                     val followsCover = entries.getOrNull(index - 1).let {
                         it == HomeBlockEntry.Cover || (it is HomeBlockEntry.Block && it.block.kind == HomeBlockKind.Hero)
                     }
-                    val rides = followsCover && heroAccessoryOverlap > 0.dp
+                    val rides = followsCover && heroAccessoryOverlap > 0.dp && heroIdentity == null
                     val seat = if (rides) Modifier.ridesOverCover(heroAccessoryOverlap) else Modifier
                     Box(seat.padding(horizontal = Spacing.lg)) { heroAccessory?.invoke() }
                 }
-                HomeBlockEntry.Cover -> BrandCover(context, heroPlaceLine, topInset = coverTopInset)
+                HomeBlockEntry.Cover -> BrandCover(
+                    context,
+                    heroPlaceLine,
+                    topInset = coverTopInset,
+                    identity = heroIdentity.takeIf { entry.key == leadingKey },
+                )
                 is HomeBlockEntry.Block -> HomeBlock(
                     // Only the cover the page opens on runs up under a floating bar.
                     topInset = if (entry.key == leadingKey) coverTopInset else 0.dp,
@@ -157,6 +169,7 @@ fun HomeBlocksContent(
                     showtimesContent = showtimesContent,
                     heroPlaceLine = heroPlaceLine,
                     locationFinder = locationFinder,
+                    identity = heroIdentity.takeIf { entry.key == leadingKey },
                 )
             }
         }
@@ -220,9 +233,10 @@ private fun HomeBlock(
     footer: (@Composable () -> Unit)? = null,
     locationFinder: (@Composable (HomePageBlock) -> Unit)? = null,
     topInset: Dp = 0.dp,
+    identity: HeroIdentity? = null,
 ) {
     when (block.kind) {
-        HomeBlockKind.Hero -> HeroBlock(block.hero, context, actions.onCta, heroPlaceLine, topInset = topInset)
+        HomeBlockKind.Hero -> HeroBlock(block.hero, context, actions.onCta, heroPlaceLine, topInset = topInset, identity = identity)
         HomeBlockKind.Schedule -> scheduleContent()
         HomeBlockKind.Booking -> ScheduleCtaCard(actions.onOpenSchedule)
         HomeBlockKind.Reviews -> ReviewsBlock(
@@ -304,8 +318,28 @@ fun HomeBlocksSkeleton(
      * state (the host passes it, with the business's name); null when signed out.
      */
     accountCard: (@Composable () -> Unit)? = null,
+    /**
+     * The page opens on a profile header ([HeroIdentity]): the skeleton draws
+     * it in its final geometry from what's known of it ([ProfileHeaderSkeleton];
+     * null knows nothing yet), with [origin] to resolve its images.
+     */
+    profile: ProfileSkeleton? = null,
 ) {
     val brand = LocalBrandTheme.current
+    if (profile != null) {
+        Column(modifier.fillMaxSize().clearAndSetSemantics {}, verticalArrangement = Arrangement.spacedBy(BLOCK_GAP)) {
+            ProfileHeaderSkeleton(profile.preview, coverTopInset, profile.origin)
+            if (accountCard != null) {
+                Box(Modifier.padding(horizontal = Spacing.lg)) { accountCard() }
+            }
+            Column(Modifier.padding(horizontal = Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                SkeletonText(characters = 8, style = SessionsType.sectionTitle)
+                SkeletonText(characters = 14, style = SessionsType.rowSubtitle)
+                repeat(3) { SkeletonView(Modifier.fillMaxWidth().height(72.dp), shape = brand.radii.cardShape) }
+            }
+        }
+        return
+    }
     Column(modifier.fillMaxSize().clearAndSetSemantics {}, verticalArrangement = Arrangement.spacedBy(BLOCK_GAP)) {
         // The hero as it draws with no media: the brand's own gradient at the
         // gradient hero's height, its title, line and button drawn in white
@@ -336,6 +370,9 @@ fun HomeBlocksSkeleton(
         FeatureTilesSkeleton()
     }
 }
+
+/** What the profile header's skeleton knows: the page's preview (null: nothing yet) and the site's origin. */
+class ProfileSkeleton(val preview: website.sessions.buyer.data.BusinessPagePreview?, val origin: String)
 
 /** How far the account card rides up over the cover: the hosts' `heroAccessoryOverlap`. */
 val ACCOUNT_CARD_OVERLAP = Spacing.lg

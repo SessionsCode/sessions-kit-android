@@ -68,7 +68,12 @@ fun ProductsScreen(
     val currency = businessCurrency()
     val zone = businessZone(chrome?.timezone)
 
-    ScreenScaffold(title = stringResource(R.string.tab_products), onBack = onBack) { padding ->
+    ScreenScaffold(
+        title = stringResource(R.string.tab_products),
+        onBack = onBack,
+        // Under Home in the business's nav, where the menu calls it Shop.
+        navPage = website.sessions.buyer.ui.home.BusinessNavPage.Shop,
+    ) { padding ->
         LoadStateContent(
             status = status,
             onRetry = { vm.load(handle) },

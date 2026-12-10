@@ -48,6 +48,8 @@ data class BusinessData(
  */
 class SessionsRepository(
     private val client: GraphQlClient,
+    /** Told of every business chrome loaded from the network (the identity store keeps it). */
+    private val onChrome: (BusinessChrome) -> Unit = {},
     /** The buyer's kept marketing touches, sent with each checkout ([AttributionStore.input]). */
     private val attribution: () -> AttributionInput? = { null },
 ) {
@@ -80,6 +82,7 @@ class SessionsRepository(
     suspend fun businessChrome(handle: String): BusinessChrome =
         client.execute<HandleVars, ChromeData>(Doc.CHROME_NAME, Doc.CHROME, HandleVars(handle), cacheResponse = true)
             .toChrome()
+            .also { chrome -> runCatching { onChrome(chrome) } }
 
     /**
      * The chrome [businessChrome] last loaded for [handle], from the response

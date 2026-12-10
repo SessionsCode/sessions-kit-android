@@ -65,6 +65,8 @@ data class HeroLineStyle(
     val darkText: Boolean,
     val horizontalAlignment: Alignment.Horizontal,
     val shadow: Shadow?,
+    /** The line's ink on the page itself (a profile header); null draws it on the photo, per [darkText]. */
+    val ink: Color? = null,
 )
 
 /**
@@ -91,7 +93,16 @@ internal fun HeroBlock(
     topInset: Dp = 0.dp,
     /** The synthesized brand cover's shorter band ([BrandCover]). */
     compact: Boolean = false,
+    /**
+     * The business's mark and the page's scroll, on the page's opening cover
+     * only: the hero draws as a profile header ([ProfileHeader]) instead.
+     */
+    identity: HeroIdentity? = null,
 ) {
+    if (identity != null) {
+        ProfileHeader(config, context, identity, onCta, placeLine)
+        return
+    }
     val textIsDark = config?.resolvedTextIsDark ?: false
     val foreground = if (textIsDark) Color.Black else Color.White
     val kind = config?.background?.kind
@@ -261,6 +272,7 @@ internal fun BrandCover(
     context: HomeBlockContext,
     placeLine: (@Composable (HeroLineStyle) -> Unit)? = null,
     topInset: Dp = 0.dp,
+    identity: HeroIdentity? = null,
 ) {
     HeroBlock(
         config = HeroBlockConfig(),
@@ -269,6 +281,7 @@ internal fun BrandCover(
         placeLine = placeLine,
         topInset = topInset,
         compact = true,
+        identity = identity,
     )
 }
 

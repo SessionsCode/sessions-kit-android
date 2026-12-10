@@ -245,6 +245,8 @@ fun SummaryToggleRow(
     enabled: Boolean = true,
     /** What a tap does, for TalkBack ("Double-tap to show the order summary"). */
     onClickLabel: String? = null,
+    /** A quieter line under [label], as the web's bar has: "3 spots". */
+    detail: String? = null,
 ) {
     val brand = LocalBrandTheme.current
     val reduceMotion = rememberReduceMotion()
@@ -259,7 +261,8 @@ fun SummaryToggleRow(
     Row(
         modifier
             .fillMaxWidth()
-            .clip(brand.radii.roundShape)
+            // A pill would cut into a two-line label's first letters; the press only needs soft corners.
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(brand.radii.sm))
             .clickable(enabled = enabled, onClickLabel = if (open) hide else onClickLabel, role = Role.Button, onClick = onToggle)
             .semantics(mergeDescendants = true) {
                 if (enabled) {
@@ -270,14 +273,16 @@ fun SummaryToggleRow(
             .heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            label,
-            style = SessionsType.rowTitle,
-            color = brand.surfacePrimaryText,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                label,
+                style = SessionsType.rowTitle,
+                color = brand.surfacePrimaryText,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (detail != null) Text(detail, style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued)
+        }
         Spacer(Modifier.width(Spacing.sm))
         if (enabled) {
             Icon(

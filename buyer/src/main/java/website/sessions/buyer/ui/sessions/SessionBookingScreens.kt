@@ -2825,8 +2825,9 @@ private fun BookingContinueBar(
                 // The chevron sits before the amount, so the amount stays flush with the bar's edge.
                 SummaryToggleRow(
                     label = when {
-                        // "2 spots" on a class, whether money or a pass pays: the label never changes as the buyer picks.
-                        detail.ticketTypes.isEmpty() -> pluralStringResource(R.plurals.place_hold_spots, s.places, s.places)
+                        // The class by name, as the web's bar says it, with "3 spots" under it when
+                        // there is more than one.
+                        detail.ticketTypes.isEmpty() -> detail.title
                         // A show's basket names its bands: "2× Adult, 1× Senior".
                         detail.saysTickets -> ticketBandSummary(s) ?: ticketsLabel(0)
                         // "2 spots" on a class.
@@ -2839,6 +2840,7 @@ private fun BookingContinueBar(
                     onToggle = onSummary,
                     enabled = opens,
                     onClickLabel = stringResource(R.string.session_booking_order_summary),
+                    detail = if (detail.ticketTypes.isEmpty() && s.places > 1) pluralStringResource(R.plurals.place_hold_spots, s.places, s.places) else null,
                 )
             }
             // Signed out, Continue signs the viewer in first, reloads
@@ -4481,7 +4483,9 @@ private fun SessionCheckoutContent(
                     // stays flush with the hold's time under it.
                     val credit = creditTotal(s)
                     SummaryToggleRow(
-                        label = if (credit != null) heldPlacesLabel(s.detail, maxOf(1, s.places)) else stringResource(R.string.session_booking_total),
+                        // The class by name, as the web's bar says it, with "3 spots" under it.
+                        label = s.detail.title,
+                        detail = if (s.places > 1) heldPlacesLabel(s.detail, s.places) else null,
                         value = credit ?: money(s.amountDue),
                         open = summaryOpen,
                         onToggle = { summaryOpen = !summaryOpen },
@@ -5938,13 +5942,18 @@ private fun OrderSummaryBlock(s: SessionBookingViewModel.State, formatters: Date
     val lines = summaryLines(s)
     val classTitle = if (s.partySize > 1) "${s.detail.title} × ${s.partySize}" else s.detail.title
     val classDetail = listOfNotNull(relativeWhen(s.detail, formatters), seatsLabel(s.detail, s.heldSeatLabels)).joinToString(" · ")
+    // Once the server has quoted, the class reads at its subtotal, as the web prints it: before tax,
+    // so at a business whose prices include tax the class, then the tax inside it, add up to what
+    // is charged.
     val classAmount = when {
         pass != null -> coveredLabel
         covered != null -> covered
-        else -> money(s.subtotal)
+        else -> money(quote?.subtotal ?: s.subtotal)
     }
-    // The price changes: what came off, each tax, the tip and the donation.
-    val adjustments = buildList<Pair<String, Int>> {
+    // The price changes: what came off, each tax, the tip and the donation, under the subtotal
+    // they change. The web's rule: a subtotal only above something that changes the price.
+    val subtotalLabel = stringResource(R.string.checkout_subtotal)
+    val changes = buildList<Pair<String, Int>> {
         val discountLabel = stringResource(R.string.session_booking_discount)
         val taxLabel = stringResource(R.string.session_booking_tax)
         val passQuote = s.buyingPassQuote
@@ -5960,6 +5969,8 @@ private fun OrderSummaryBlock(s: SessionBookingViewModel.State, formatters: Date
             if (quote.donationTotal > 0) add(stringResource(R.string.session_booking_donation_line) to quote.donationTotal)
         }
     }
+    val subtotal = if (pass != null) s.buyingPassQuote?.subtotal else quote?.subtotal
+    val adjustments = if (changes.isEmpty() || subtotal == null) changes else listOf(subtotalLabel to subtotal) + changes
     val due = when {
         pass != null -> s.amountDue
         s.creditId != null -> s.creditAmountDue
@@ -5986,15 +5997,23 @@ private fun OrderSummaryBlock(s: SessionBookingViewModel.State, formatters: Date
         {
             if (s.detail.ticketTypes.isNotEmpty()) {
                 // Ticket bands keep a line each.
-                lines.forEach { (label, amount) -> SummaryItemLine(label, if (pass != null || covered != null) coveredLabel else money(amount), amountSubdued = pass != null || covered != null) }
+                // Once quoted at a business whose prices include tax, each band's share of the
+                // server's subtotal, so the bands add up to the Subtotal under them.
+                val listed = lines.map { it.second }
+                val amounts = if (quote != null && quote.taxTotal > 0 && listed.sum() == quote.subtotal + quote.taxTotal) apportionCents(listed, quote.subtotal) else listed
+                lines.forEachIndexed { index, (label, _) -> SummaryItemLine(label, if (pass != null || covered != null) coveredLabel else money(amounts[index]), amountSubdued = pass != null || covered != null) }
             } else {
+                // A production leads with its poster; a class with who runs it and the business's
+                // mark (or the mark alone), as iPhone and the web do — never an empty poster frame.
+                val showsPoster = s.detail.posterUrl != null && Vocabulary.activityIsPerformance(s.detail.activityType)
                 SummaryItemLine(
                     title = classTitle,
                     amount = classAmount,
                     detail = classDetail,
                     imageUrl = s.detail.posterUrl?.let { absoluteAssetUrl(origin, it) },
-                    poster = true,
+                    poster = showsPoster,
                     amountSubdued = pass != null,
+                    leading = if (showsPoster) null else ({ SummaryLead(s.detail) }),
                 )
             }
             // The pass being bought is bought here too: named once, at its price.
@@ -6002,7 +6021,7 @@ private fun OrderSummaryBlock(s: SessionBookingViewModel.State, formatters: Date
         },
         adjustmentSection,
         appliedSection,
-        { SummaryTotalLine(stringResource(R.string.session_booking_total), credits ?: money(due)) },
+        { SummaryTotalLine(stringResource(R.string.checkout_amount_due), credits ?: money(due)) },
     )
 }
 
@@ -6110,4 +6129,22 @@ private fun BookedMapCard(s: SessionBookingViewModel.State) {
         places = places,
         contentDescription = places.orEmpty(),
     )
+}
+
+/**
+ * [amounts] scaled to sum to exactly [total], each rounded down and the cents left over handed to the
+ * largest fractions. The web's `apportionCents`, so every client shows the same lines.
+ */
+internal fun apportionCents(amounts: List<Int>, total: Int): List<Int> {
+    val sum = amounts.sum()
+    if (sum <= 0 || sum == total) return amounts
+    val exact = amounts.map { it.toDouble() * total / sum }
+    val shares = exact.map { kotlin.math.floor(it).toInt() }.toMutableList()
+    var left = total - shares.sum()
+    for (index in exact.indices.sortedWith(compareByDescending<Int> { exact[it] - kotlin.math.floor(exact[it]) }.thenBy { it })) {
+        if (left <= 0) break
+        shares[index] += 1
+        left -= 1
+    }
+    return shares
 }

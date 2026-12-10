@@ -150,7 +150,9 @@ private fun Modifier.satin(accent: Color): Modifier = drawWithContent {
 /** The business's mark, bare: its icon, else its initials in the card's ink. */
 @Composable
 private fun CardMark(issuer: ProductCardIssuer?, size: Dp, ink: Color, kind: ProductCardKind) {
-    val shape = RoundedCornerShape(size * 0.24f)
+    // 24% of the mark (the web's and the email tile's), clamped by `round` so a brand that squares
+    // its corners squares the mark too.
+    val shape = RoundedCornerShape(minOf(size * 0.24f, LocalBrandTheme.current.radii.round))
     Box(Modifier.size(size), contentAlignment = Alignment.Center) {
         val url = issuer?.iconUrl
         when {
@@ -260,11 +262,18 @@ object ProductCardMeterLayout {
  */
 @Composable
 private fun SegmentedCardMeter(fills: List<Float>, ink: Color, modifier: Modifier) {
+    val radii = LocalBrandTheme.current.radii
     Canvas(modifier) {
         val count = fills.size.coerceAtLeast(1)
         val gap = if (count > 1) maxOf(0.75.dp.toPx(), size.height * 0.05f) else 0f
         val segment = (size.height - gap * (count - 1)) / count
-        val radius = if (count > 1) minOf(1.5.dp.toPx(), size.width * 0.3f) else size.width / 2
+        // 1.5dp on the default scale, scaled with the brand's xs step; one segment is a capsule
+        // clamped by `round`. Both square off with a brand that squares its corners, as the web's do.
+        val radius = if (count > 1) {
+            minOf((1.5.dp * (radii.xs / BrandRadii.Standard.xs)).toPx(), size.width * 0.3f)
+        } else {
+            minOf(size.width / 2, radii.round.toPx())
+        }
         fills.forEachIndexed { index, fill ->
             // The foot is the first segment: stack upward from the bottom.
             val top = size.height - (index + 1) * segment - index * gap

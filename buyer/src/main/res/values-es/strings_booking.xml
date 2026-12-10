@@ -145,7 +145,7 @@
     <string name="place_hold_go_back">Cambiar tu pedido</string>
     <string name="place_hold_adjusted">Ajustamos tu pedido para que coincida.</string>
     <string name="place_hold_remove_to_continue">Quita %1$s para continuar.</string>
-    <string name="place_hold_none_left">Nada disponible por ahora</string>
+    <string name="place_hold_none_left">Nada disponible en este momento</string>
     <string name="place_hold_none_left_body">Otros compradores están pagando en este momento. A menudo se liberan lugares: vuelve en unos minutos.</string>
     <string name="place_hold_sold_out_body">No queda nada para esta fecha.</string>
     <string name="place_hold_not_charged">No se te ha cobrado.</string>

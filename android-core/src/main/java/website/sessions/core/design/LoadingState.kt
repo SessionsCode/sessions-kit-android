@@ -22,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -139,12 +140,7 @@ fun EmptyState(
     if (compact) {
         SessionsCard(modifier.fillMaxWidth()) {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.Top) {
-                Icon(
-                    icon,
-                    contentDescription = null,
-                    tint = brand.surfacePrimaryTextSubdued,
-                    modifier = Modifier.size(SessionsType.rowTitle.fontSize.toDp()),
-                )
+                SessionsIconTile(icon, size = SessionsIconTileSize.Compact)
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                     Text(title, style = SessionsType.rowTitle, color = brand.surfacePrimaryText)
                     if (message != null) {
@@ -161,15 +157,7 @@ fun EmptyState(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(Spacing.sm),
             ) {
-                Box(
-                    Modifier
-                        .size(heroIconSize() * 2.1f)
-                        .clip(brand.radii.roundShape)
-                        .background(brand.surfacePrimaryText.copy(alpha = 0.06f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(icon, contentDescription = null, tint = brand.surfacePrimaryTextSubdued, modifier = Modifier.size(heroIconSize()))
-                }
+                SessionsIconTile(icon)
                 Text(
                     title,
                     style = SessionsType.sectionTitle,
@@ -195,8 +183,50 @@ fun EmptyState(
     }
 }
 
+/** The sizes of [SessionsIconTile], from the web's `IconTile` (16px to the rem). */
+enum class SessionsIconTileSize(internal val sp: Int) {
+    /** The web's full empty state (`large`, 7rem). */
+    Screen(112),
+
+    /** The web's row empty state (`small`, 2.5rem). */
+    Compact(40),
+}
+
 /**
- * The hero symbol size for empty, error and confirmation states: a type token
+ * An empty state's icon on its tile, the twin of the web's `IconTile` inside
+ * `EmptyState`: a round wash of the surface's ink at 6%, the icon at 45% of
+ * the tile in the subdued text colour. Sized in sp converted to dp, so it
+ * scales with the person's font size as the web's rem sizes do, up to 1.35×,
+ * so the title and actions under it stay on screen. An app with
+ * its own page colours (ScoreKeep) passes its [ink] and subdued [tint]. The corner
+ * follows the brand's round radius, so a brand that squares its corners
+ * squares the tile too. A resource with no picture of its own wears the
+ * accent tone instead: [ResourceIconTile].
+ */
+@Composable
+fun SessionsIconTile(
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+    size: SessionsIconTileSize = SessionsIconTileSize.Screen,
+    ink: Color = LocalBrandTheme.current.surfacePrimaryText,
+    tint: Color = LocalBrandTheme.current.surfacePrimaryTextSubdued,
+) {
+    val brand = LocalBrandTheme.current
+    val side = minOf(size.sp.sp.toDp(), (size.sp * 1.35f).dp)
+    Box(
+        modifier
+            .size(side)
+            .clip(brand.radii.roundShape)
+            .background(ink.copy(alpha = 0.06f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(side * 0.45f))
+    }
+}
+
+/**
+ * The hero symbol size for error and confirmation states (an empty state's
+ * symbol sits on [SessionsIconTile]): a type token
  * (30sp) converted to dp, so it scales with the person's font size like the
  * Swift Dynamic-Type-scaled symbol instead of sitting at a fixed size.
  */

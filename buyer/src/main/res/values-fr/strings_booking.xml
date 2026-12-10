@@ -139,7 +139,7 @@
     <string name="place_hold_go_back">Modifier votre commande</string>
     <string name="place_hold_adjusted">Nous avons ajusté votre commande en conséquence.</string>
     <string name="place_hold_remove_to_continue">Retirez %1$s pour continuer.</string>
-    <string name="place_hold_none_left">Plus rien pour le moment</string>
+    <string name="place_hold_none_left">Plus rien en ce moment</string>
     <string name="place_hold_none_left_body">D’autres acheteurs sont en train de payer. Il arrive que des places se libèrent : revenez dans quelques minutes.</string>
     <string name="place_hold_sold_out_body">Il ne reste plus rien pour cette date.</string>
     <string name="place_hold_not_charged">Aucun montant n’a été prélevé.</string>

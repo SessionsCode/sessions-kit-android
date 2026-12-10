@@ -23,6 +23,21 @@ data class BookedPartyMap(
     val viewerSpotIds: Set<String>,
 )
 
+/**
+ * The booked room each session last drew, for the app's run: a page opened again, or straight after
+ * its booking sheet closes (which leaves the room it just drew here), draws the room at once rather
+ * than a skeleton, then confirms it with a fresh read. iPhone's `BookedRoomCache`.
+ */
+object BookedPartyMapCache {
+    private val rooms = java.util.concurrent.ConcurrentHashMap<String, BookedPartyMap>()
+
+    operator fun get(sessionId: String): BookedPartyMap? = rooms[sessionId]
+
+    operator fun set(sessionId: String, map: BookedPartyMap) {
+        rooms[sessionId] = map
+    }
+}
+
 internal object BookedPartyMapDocuments {
     const val NAME = "BookedPartyMap"
     val DOCUMENT = """

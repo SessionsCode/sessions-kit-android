@@ -72,6 +72,8 @@ internal object BookingManagementDocuments {
                 activity {
                   id
                   name
+                  # A performance's places are tickets; a class's are checked in.
+                  type
                   reminders { askToConfirm }
                   business {
                     id
@@ -488,6 +490,8 @@ data class ManagedBooking(
     val endAt: Instant?,
     val spotChangesUntil: Instant?,
     val asksToConfirm: Boolean,
+    /** A performance: its places are tickets; a class's seated spot is still checked in with one code. */
+    val isPerformance: Boolean = false,
     val businessHandle: String?,
     val businessName: String?,
     /// The business's currency, which every amount on the booking is in.
@@ -562,24 +566,32 @@ data class ManagedBooking(
     val onSpotMap get() = spotId != null || tickets.any { it.rowLabel != null || it.seatLabel != null }
 
     /** A seated show sells seats; everything else spots. */
-    val spotIsSeat get() = tickets.any { it.rowLabel != null }
+    val spotIsSeat get() = isPerformance && tickets.any { it.rowLabel != null }
 
-    /** A ticket order scans each ticket on its own, so shows its tickets instead of one code. */
-    val showsTickets get() = tickets.size > 1 || tickets.any { it.typeName != null || it.rowLabel != null }
+    /**
+     * A ticket order scans each ticket on its own, so shows its tickets instead of one code. A seat's
+     * row makes a performance's place a ticket; a class's spot in a row is still one place checked in
+     * with its code, as the web's.
+     */
+    val showsTickets get() = tickets.size > 1 || tickets.any { it.typeName != null || (isPerformance && it.rowLabel != null) }
 
     val showsDoorCode get() = status == "confirmed" && !isOver && businessHandle != null
 
     val showsAttendance get() = status == "confirmed" && !checkedIn && !isSharedWithViewer && isUpcoming && asksToConfirm
 
-    /** `https://business.<root>/@<handle>/check-in/<booking>[/<ticket>]` — what the door scanner reads. */
-    fun checkInUrl(webHost: String, ticket: ManagedTicket? = null): String? {
+    /**
+     * `https://business.<root>/@<handle>/check-in/<booking>[/<ticket>]` — what the door scanner reads.
+     * [bookingId] reads another booking at the same business the same way: a guest's, booked by the
+     * viewer on a booking of its own.
+     */
+    fun checkInUrl(webHost: String, ticket: ManagedTicket? = null, bookingId: Id = id): String? {
         val handle = businessHandle ?: return null
         val labels = webHost.split('.').let { if (it.size > 2) it.drop(1) else it }
         val host = (listOf("business") + labels).joinToString(".")
         val path = if (isSharedWithViewer && ticket != null) {
             "ticket/${rawId(ticket.id)}"
         } else {
-            rawId(id) + (ticket?.let { "/${rawId(it.id)}" } ?: "")
+            rawId(bookingId) + (ticket?.let { "/${rawId(it.id)}" } ?: "")
         }
         return "https://$host/@$handle/check-in/$path"
     }
@@ -809,7 +821,7 @@ sealed interface AlertSave {
         val viewerReview: Review? = null,
     )
     @Serializable data class Review(val id: Id, val rating: Int, val body: String? = null, val language: String? = null)
-    @Serializable data class Activity(val id: Id, val name: String, val reminders: List<Reminder> = emptyList(), val business: Business)
+    @Serializable data class Activity(val id: Id, val name: String, val type: String? = null, val reminders: List<Reminder> = emptyList(), val business: Business)
     @Serializable data class Reminder(val askToConfirm: Boolean)
     @Serializable data class Business(
         val id: Id,
@@ -1035,6 +1047,7 @@ class BookingManagementRepository(private val client: GraphQlClient) {
             endAt = b.session?.endAt,
             spotChangesUntil = b.session?.spotChangesUntil,
             asksToConfirm = b.session?.activity?.reminders?.any { it.askToConfirm } ?: false,
+            isPerformance = website.sessions.core.vocabulary.Vocabulary.activityIsPerformance(b.session?.activity?.type),
             businessHandle = b.session?.activity?.business?.handle,
             businessName = b.session?.activity?.business?.name,
             businessIconUrl = b.session?.activity?.business?.brand?.icon?.url,

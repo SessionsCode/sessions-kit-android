@@ -2,6 +2,7 @@
 <resources>
     <string name="booking_confirmation_title">Tienes tu lugar</string>
     <string name="booking_confirmation_title_guest">%1$s tiene su lugar</string>
+    <string name="booking_your_guest">Tu invitado</string>
     <plurals name="booking_confirmation_remaining">
         <item quantity="one">Queda %1$d</item>
         <item quantity="many">Quedan %1$d</item>
@@ -79,4 +80,26 @@
         <item quantity="other">%1$d minutos</item>
     </plurals>
     <string name="session_calendar_app">App de calendario</string>
+    <string name="booking_added_guests">Añadido: %1$s</string>
+    <plurals name="booking_added_guests_unnamed">
+        <item quantity="one">%1$d invitado</item>
+        <item quantity="many">%1$d invitados</item>
+        <item quantity="other">%1$d invitados</item>
+    </plurals>
+    <plurals name="booking_added_guests_others">
+        <item quantity="one">%1$d más</item>
+        <item quantity="many">%1$d más</item>
+        <item quantity="other">%1$d más</item>
+    </plurals>
+    <string name="check_in_heading_many">Códigos de registro</string>
+    <string name="check_in_menu_many">Mostrar códigos de entrada</string>
+    <string name="check_in_you">Tú</string>
+    <plurals name="check_in_codes_count">
+        <item quantity="one">%1$d código</item>
+        <item quantity="many">%1$d códigos</item>
+        <item quantity="other">%1$d códigos</item>
+    </plurals>
+    <string name="booking_guest_view">Ver reserva</string>
+    <string name="check_in_qr_label_guest">Código de entrada de %1$s</string>
+    <string name="check_in_whose_code">De quién es el código</string>
 </resources>

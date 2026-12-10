@@ -36,7 +36,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import website.sessions.buyer.R
@@ -143,7 +142,8 @@ fun BookedPaymentChip(
                         if (code != null && index == shown.lastIndex) {
                             Text(
                                 if (lines.isEmpty()) code else "$eyebrow $code",
-                                style = SessionsType.rowSubtitle.copy(fontFamily = FontFamily.Monospace),
+                                // A reference, not the news: the card's own type, a step quieter than what paid.
+                                style = SessionsType.caption,
                                 color = brand.surfacePrimaryTextSubdued,
                             )
                         }

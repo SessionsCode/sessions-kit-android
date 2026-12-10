@@ -9,6 +9,8 @@ import website.sessions.core.design.SpotMapStageShape
 import website.sessions.core.design.SpotMapAccessKind
 import website.sessions.core.design.SpotMapAccessSwatch
 import website.sessions.core.design.SpotMapCanvas
+import website.sessions.core.design.SpotMapFit
+import kotlin.math.abs
 import website.sessions.core.design.SpotMapTurn
 import website.sessions.core.design.SpotMapZoomScroll
 import website.sessions.core.design.turned
@@ -136,6 +138,7 @@ import androidx.compose.material.icons.filled.ConfirmationNumber
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Chair
 import androidx.compose.material.icons.outlined.ConfirmationNumber
 import androidx.compose.material.icons.outlined.Place
@@ -267,7 +270,6 @@ import website.sessions.buyer.data.CheckoutResult
 import website.sessions.buyer.data.BookedPayment
 import website.sessions.buyer.data.BookingConfirmation
 import website.sessions.buyer.data.WhatHappensNext
-import website.sessions.buyer.ui.session.BookedHeadline
 import website.sessions.buyer.ui.session.AboutSessionRow
 import website.sessions.buyer.ui.session.AddToCalendarButton
 import website.sessions.buyer.ui.session.AddToCalendarMenuItem
@@ -279,6 +281,7 @@ import website.sessions.core.design.SpotOccupant
 import website.sessions.core.design.rememberPartyPlacesWords
 import website.sessions.buyer.data.toMapSpot
 import website.sessions.buyer.ui.session.WhatHappensNextTimeline
+import website.sessions.buyer.ui.session.TimelineRow
 import website.sessions.buyer.ui.session.BookedPaymentChip
 import website.sessions.buyer.ui.session.landedChipLines
 import website.sessions.buyer.ui.session.bookedPartyLine
@@ -2048,7 +2051,7 @@ class SessionBookingViewModel(
                         rejoinIfAdmissionLapsed()
                         loadSeats(seatedSections(s))
                     }
-                    is AppointmentCheckoutResult.Completed -> finish(s, result.confirmationCode)
+                    is AppointmentCheckoutResult.Completed -> finish(s, result.confirmationCode, result.receiptUrl)
                     // The order holds the places now, for a full payment window; a checkout that
                     // failed before it existed keeps counting down.
                     is AppointmentCheckoutResult.NeedsPayment -> when (val outcome = placeHold.settle().let { pay(result.clientSecret, result.stripeAccountId) }) {
@@ -2147,9 +2150,9 @@ class SessionBookingViewModel(
 
     private suspend fun fulfil(purchaseId: Id, s: State, confirmationCode: String? = null) {
         try {
-            val completedCode = repository.complete(purchaseId)
+            val completed = repository.complete(purchaseId)
             paidPurchaseId = null
-            finish(s, completedCode ?: confirmationCode)
+            finish(s, completed.confirmationCode ?: confirmationCode, completed.receiptUrl)
         } catch (e: Exception) {
             e.rethrowIfCancellation()
             paidPurchaseId = purchaseId
@@ -2157,7 +2160,7 @@ class SessionBookingViewModel(
         }
     }
 
-    private fun finish(s: State, confirmationCode: String? = null) = _state.update {
+    private fun finish(s: State, confirmationCode: String? = null, receiptUrl: String? = null) = _state.update {
         // What paid, read before the booking spends it: the credit and what is left on it after.
         val payment = BookedPayment.of(s.creditOptions.firstOrNull { c -> c.id == s.spendingCreditId }, s.places, s.amountDue)
         it?.copy(
@@ -2165,7 +2168,7 @@ class SessionBookingViewModel(
             booked = true,
             bookedAdmissions = s.places,
             bookedSeatLabels = s.heldSeatLabels,
-            confirmation = BookingConfirmation(payment, confirmationCode?.takeIf { code -> code.isNotBlank() }, spots = s.heldSeatLabels),
+            confirmation = BookingConfirmation(payment, confirmationCode?.takeIf { code -> code.isNotBlank() }, spots = s.heldSeatLabels, receiptUrl = receiptUrl),
         )
     }
 
@@ -3877,45 +3880,42 @@ private fun SeatMap(s: SessionBookingViewModel.State, onTap: (Seat) -> Unit) {
     if (seats.isEmpty()) return
     val stage = s.detail.stage
     val markings = s.detail.markings
-    var minX = seats.minOf { it.x }
-    var maxX = seats.maxOf { it.x }
-    var minY = seats.minOf { it.y }
-    var maxY = seats.maxOf { it.y }
+    // Seats drawn a little fuller than the layout's spacing radius, as the web's dots nearly
+    // touch: the numbers inside get room without the house outgrowing a phone's width.
+    val seatRadius = s.seatRadius * 1.15
+    // Each seat counts with the box its drawing covers, not its block's cell: a reformer is a
+    // third as wide as its cell, and fitting the cells left empty floor past both ends of every
+    // row, so the room drew small in a wide card (`SpotMapFit`).
+    val fallbackCell = s.seatRadius * 2 / SPOT_ICON_FILL
+    fun drawnHalf(seat: Seat) = SpotMapFit.drawnHalfExtent(
+        seat.icon, seat.wheelchair, seat.cellWidth ?: fallbackCell, seat.cellDepth ?: fallbackCell, seat.rotation,
+    )
+    var minX = seats.minOf { it.x - drawnHalf(it).first }
+    var maxX = seats.maxOf { it.x + drawnHalf(it).first }
+    var minY = seats.minOf { it.y - drawnHalf(it).second }
+    var maxY = seats.maxOf { it.y + drawnHalf(it).second }
+    // The spots' own middle, which the card centres on.
+    val spotsCenter = (minX + maxX) / 2
     stage?.let {
         minX = minOf(minX, it.x - it.width / 2); maxX = maxOf(maxX, it.x + it.width / 2)
         minY = minOf(minY, it.y - it.depth / 2); maxY = maxOf(maxY, it.y + it.depth / 2)
     }
-    // The street outside sits past the seats' own padding, so it is taken in after it.
-    var markMinX = Double.POSITIVE_INFINITY; var markMaxX = Double.NEGATIVE_INFINITY
-    var markMinY = Double.POSITIVE_INFINITY; var markMaxY = Double.NEGATIVE_INFINITY
+    // A hair of room round the drawings, a share of the narrowest one.
+    val pad = seats.minOf { seat -> drawnHalf(seat).let { minOf(it.first, it.second) * 2 } } * 0.15
+    minX -= pad; maxX += pad; minY -= pad; maxY += pad
+    // The street outside sits past the seats' own padding, so it is taken in after it, with a
+    // hair of room past the label's own band so its capitals don't touch the card's edge.
     markings.forEach {
-        markMinX = minOf(markMinX, it.x - it.extentX / 2.0); markMaxX = maxOf(markMaxX, it.x + it.extentX / 2.0)
-        markMinY = minOf(markMinY, it.y - it.extentY / 2.0); markMaxY = maxOf(markMaxY, it.y + it.extentY / 2.0)
+        val edge = seatRadius * 0.3
+        minX = minOf(minX, it.x - it.extentX / 2.0 - edge); maxX = maxOf(maxX, it.x + it.extentX / 2.0 + edge)
+        minY = minOf(minY, it.y - it.extentY / 2.0 - edge); maxY = maxOf(maxY, it.y + it.extentY / 2.0 + edge)
     }
-    // Seats drawn a little fuller than the layout's spacing radius, as the web's dots nearly
-    // touch: the numbers inside get room without the house outgrowing a phone's width.
-    val seatRadius = s.seatRadius * 1.15
     // Only a lettered row says its name at its ends, as on the web: a studio's blocks all
     // number their row "1", which names nothing.
     val rowEnds = remember(seats) {
         seats.groupBy { it.sectionId to it.rowLabel }.values
             .filter { row -> row.size > 1 && row.first().rowLabel.any(Char::isLetter) }
             .map { row -> Triple(row.first().rowLabel, row.minBy { it.x }, row.maxBy { it.x }) }
-    }
-    // Room beyond each row's ends for its letter.
-    val letterGap = if (rowEnds.isEmpty()) 0.0 else seatRadius * 1.9
-    // Past a row's letter sideways; past a whole seat above and below, or the edge rows clip.
-    // A drawn spot fills its block's cell, which can be wider than the seat radius: a bike turned
-    // across the row reaches half a cell past its centre either way.
-    val drawnReach = seats.maxOf { max(it.cellWidth ?: 0.0, it.cellDepth ?: 0.0) } * 0.55
-    val padX = max(seatRadius * 0.9, drawnReach)
-    val padY = max(seatRadius * 1.3, drawnReach)
-    minX -= padX + letterGap; maxX += padX + letterGap; minY -= padY; maxY += padY
-    if (markings.isNotEmpty()) {
-        // A hair of room past the label's own band, so its capitals don't touch the card's edge.
-        val edge = seatRadius * 0.3
-        minX = minOf(minX, markMinX - edge); maxX = maxOf(maxX, markMaxX + edge)
-        minY = minOf(minY, markMinY - edge); maxY = maxOf(maxY, markMaxY + edge)
     }
     val seatMapName = stringResource(if (s.detail.saysTickets) R.string.session_booking_seat_map else R.string.session_booking_spot_map)
     // The street outside and an edge stage are drawn, not laid out, so they are read with the map.
@@ -3929,10 +3929,48 @@ private fun SeatMap(s: SessionBookingViewModel.State, onTap: (Seat) -> Unit) {
         val available = with(density) { maxWidth.toPx() }.toDouble()
         // Big enough for the seat's number to read.
         val minimumSeat = with(density) { 16.dp.toPx() }.toDouble()
-        // A long room goes on its side when that draws it markedly larger, as the web's picker
-        // turns it (`spot-map/orientation.ts`). The picker has no height of its own, so the box
-        // it decides in is a phone-shaped 4:3 of its width.
-        val turned = SpotMapTurn.decideTurn((maxX - minX).toFloat(), (maxY - minY).toFloat(), available.toFloat(), (available * 0.75).toFloat())
+        val letterStyle = SessionsType.caption.copy(fontWeight = FontWeight.Medium, color = colors.rowLetter)
+        val stageLabelStyle = SessionsType.caption.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, color = colors.stageLabel)
+        val letterPx = with(density) { letterStyle.fontSize.toPx() }.toDouble()
+        // The outline a stage with no mark grows round its name, in pixels.
+        val stageNamePx = stage?.takeIf { it.labelDisplay != "none" && stageMark(it.icon, it.labelDisplay) == null }
+            ?.let { stageLabel }
+            ?.let { measurer.measure(it.uppercase(), stageLabelStyle, maxLines = 1).size.width + 2 * with(density) { Spacing.md.toPx() } }
+        // The fit takes in the row letters just past their rows and the stage's name, both sized
+        // in pixels, at the scale it lands on: passes until that holds still. The rows sit in
+        // the middle of the card. A long room goes on its side when that draws it markedly
+        // larger, as the web's picker turns it (`spot-map/orientation.ts`). The picker has no
+        // height of its own, so the box it decides in is a phone-shaped 4:3 of its width.
+        data class Fit(val minX: Double, val maxX: Double, val minY: Double, val maxY: Double, val turned: Boolean, val fit: Double)
+        fun fit(guess: Double?): Fit {
+            var lo = minX
+            var hi = maxX
+            if (rowEnds.isNotEmpty()) {
+                val room = SpotMapFit.rowLetterRoom(guess?.let { letterPx / it } ?: (seatRadius * 0.95))
+                rowEnds.forEach { (_, first, last) ->
+                    lo = minOf(lo, first.x - drawnHalf(first).first - room)
+                    hi = maxOf(hi, last.x + drawnHalf(last).first + room)
+                }
+            }
+            if (stage != null && stageNamePx != null && guess != null) {
+                val half = stageNamePx / guess / 2
+                lo = minOf(lo, stage.x - half); hi = maxOf(hi, stage.x + half)
+            }
+            val (cLo, cHi) = SpotMapFit.centred(lo, hi, spotsCenter)
+            val turned = SpotMapTurn.decideTurn((cHi - cLo).toFloat(), (maxY - minY).toFloat(), available.toFloat(), (available * 0.75).toFloat())
+            val across = if (turned) maxY - minY else cHi - cLo
+            return Fit(cLo, cHi, minY, maxY, turned, available / max(across, 1.0))
+        }
+        var settled = fit(null)
+        for (pass in 0 until 16) {
+            val next = fit(settled.fit)
+            val still = abs(next.fit - settled.fit) <= settled.fit * 0.0005
+            settled = next
+            if (still) break
+        }
+        val minX = settled.minX
+        val maxX = settled.maxX
+        val turned = settled.turned
         val extentX = if (turned) maxY - minY else maxX - minX
         val extentY = if (turned) maxX - minX else maxY - minY
         val fitted = max(available / extentX, minimumSeat / (seatRadius * 2))
@@ -3946,8 +3984,6 @@ private fun SeatMap(s: SessionBookingViewModel.State, onTap: (Seat) -> Unit) {
             else Offset(((x - minX) * scale).toFloat(), ((y - minY) * scale).toFloat())
         val radius = (seatRadius * scale).toFloat()
         val hitSlop = with(density) { 14.dp.toPx() }
-        val letterStyle = SessionsType.caption.copy(fontWeight = FontWeight.Medium, color = colors.rowLetter)
-        val stageLabelStyle = SessionsType.caption.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, color = colors.stageLabel)
 
         SpotMapZoomScroll(
             fittedHeight = with(density) { (extentY * fitted).toFloat().toDp() },
@@ -3983,31 +4019,46 @@ private fun SeatMap(s: SessionBookingViewModel.State, onTap: (Seat) -> Unit) {
                 }
                 stage?.takeUnless { it.labelDisplay == "none" }?.let {
                     val center = point(it.x, it.y)
-                    val w = (stageWidth * scale).toFloat()
-                    val h = maxOf((stageDepth * scale).toFloat(), 10f)
+                    // The mark stands in for the name, which the legend carries in full.
+                    val mark = stageMark(it.icon, it.labelDisplay)
+                    val text = stageLabel?.takeIf { mark == null }?.let { label ->
+                        measurer.measure(label.uppercase(), stageLabelStyle, maxLines = 1)
+                    }
+                    var w = (stageWidth * scale).toFloat()
+                    var h = maxOf((stageDepth * scale).toFloat(), 10f)
+                    // The outline holds its name, on the stage itself: a short stage grows round the
+                    // word rather than the word running out past its ends (or off across the map).
+                    if (text != null) {
+                        val along = text.size.width + 2 * Spacing.md.toPx()
+                        val across = text.size.height + 2 * Spacing.xs.toPx()
+                        if (turned && h > w) {
+                            h = maxOf(h, along)
+                            w = maxOf(w, across)
+                        } else {
+                            w = maxOf(w, along)
+                            h = maxOf(h, across)
+                        }
+                    }
                     val topLeft = Offset(center.x - w / 2, center.y - h / 2)
                     drawRoundRect(colors.stageFill, topLeft, Size(w, h), CornerRadius(4.dp.toPx()))
                     drawRoundRect(colors.stageLine, topLeft, Size(w, h), CornerRadius(4.dp.toPx()), style = Stroke(width = 1.dp.toPx()))
-                    // The mark stands in for the name, which the legend carries in full.
-                    val mark = stageMark(it.icon, it.labelDisplay)
                     if (mark != null && stageLabel != null) {
                         drawStageMark(mark, stageLabel, it.labelDisplay, Rect(topLeft, Size(w, h)), scale.toFloat(), brand, measurer)
-                    } else if (turned && stageLabel != null) {
+                    } else if (text != null) {
                         // Turned, the front runs down the left: its name reads bottom to top along it.
-                        val text = measurer.measure(
-                            stageLabel.uppercase(),
-                            stageLabelStyle,
-                            maxLines = 1,
-                        )
-                        rotate(degrees = if (h > w) -90f else 0f, pivot = center) {
+                        rotate(degrees = if (turned && h > w) -90f else 0f, pivot = center) {
                             drawText(text, topLeft = center - Offset(text.size.width / 2f, text.size.height / 2f))
                         }
                     }
                 }
                 rowEnds.forEach { (label, first, last) ->
                     val text = measurer.measure(label, letterStyle)
-                    // Past each end along the row, which runs down the map when it is turned.
-                    listOf(point(first.x - letterGap, first.y), point(last.x + letterGap, last.y)).forEach { at ->
+                    // Just past each end spot's drawn edge along the row (which runs down the map
+                    // when it is turned), so the letter reads as its row's name.
+                    val letter = letterPx / scale
+                    val before = SpotMapFit.rowLetterOffset(drawnHalf(first).first, letter)
+                    val after = SpotMapFit.rowLetterOffset(drawnHalf(last).first, letter)
+                    listOf(point(first.x - before, first.y), point(last.x + after, last.y)).forEach { at ->
                         drawText(text, topLeft = at - Offset(text.size.width / 2f, text.size.height / 2f))
                     }
                 }
@@ -4066,18 +4117,6 @@ private fun SeatMap(s: SessionBookingViewModel.State, onTap: (Seat) -> Unit) {
                                 onClick { onTap(seat); true }
                             }
                         },
-                )
-            }
-            if (!turned && stage != null && stageLabel != null && stage.labelDisplay != "none" && stageMark(stage.icon, stage.labelDisplay) == null) {
-                val center = point(stage.x, stage.y)
-                Text(
-                    stageLabel.uppercase(),
-                    style = SessionsType.caption.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp),
-                    color = colors.stageLabel,
-                    modifier = Modifier
-                        .width(with(density) { widthPx.toFloat().toDp() })
-                        .padding(top = with(density) { maxOf(0f, center.y - 8 * density.density).toDp() }),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 )
             }
         }
@@ -4270,43 +4309,58 @@ private fun BookingLanded(
                 if (s.seats.isNotEmpty() && s.bookedSeatLabels.isNotEmpty()) BookedMapCard(s)
                 val guest = s.guestName.trim().takeIf { s.attendee == Attendee.Guest && it.isNotEmpty() }
                 val landedContext = LocalContext.current
-                // The headline with the booked card's ⋯, which holds Add to calendar, as on the
-                // session page.
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                    BookedHeadline(
-                        title = guest?.let { stringResource(R.string.booking_confirmation_title_guest, it) }
-                            ?: stringResource(R.string.booking_confirmation_title),
-                        // What paid is the payment card under the headline.
-                        paymentLine = null,
-                        partyLine = bookedPartyLine(s.bookedAdmissions, s.bookedSeatLabels, tickets = false),
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (detail.calendarUrl != null || detail.googleCalendarUrl != null) {
-                        var menuOpen by remember { mutableStateOf(false) }
-                        Box {
-                            IconButton(onClick = { menuOpen = true }) {
-                                Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.common_more_actions), tint = brand.surfacePrimaryTextSubdued)
-                            }
-                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, containerColor = brand.surfacePrimaryBackground) {
-                                AddToCalendarMenuItem(detail.calendarUrl, detail.googleCalendarUrl, onOpen = openUrl) { menuOpen = false }
+                val steps = WhatHappensNext.steps(
+                    justBooked = true,
+                    freeCancellationUntil = detail.freeCancellationUntil,
+                    startAt = detail.startAt,
+                    place = detail.locationName,
+                    ticketed = false,
+                )
+                // The rail runs unbroken from the head into what happens next.
+                Column {
+                // One timeline, as iPhone's and the web's booked sheet: "You're in!" as the filled
+                // first step — who and where under it, what paid and the code on its card, Add to
+                // calendar under its ⋮ — then what happens next, joined by the rail.
+                TimelineRow(
+                    icon = Icons.Outlined.Check,
+                    title = guest?.let { stringResource(R.string.booking_confirmation_title_guest, it) }
+                        ?: stringResource(R.string.booking_confirmation_title),
+                    titleStyle = SessionsType.sectionTitle,
+                    // A place booked for someone else says whose guest it is, as the session
+                    // page's guest step does: "Your guest · Spot 6".
+                    detail = listOfNotNull(
+                        guest?.let { stringResource(R.string.booking_your_guest) },
+                        bookedPartyLine(s.bookedAdmissions, s.bookedSeatLabels, tickets = false),
+                    ).joinToString(" · ").ifEmpty { null },
+                    past = true,
+                    strong = true,
+                    last = steps.isEmpty(),
+                    trailing = if (detail.calendarUrl != null || detail.googleCalendarUrl != null) {
+                        {
+                            var menuOpen by remember { mutableStateOf(false) }
+                            Box {
+                                IconButton(onClick = { menuOpen = true }) {
+                                    Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.common_more_actions), tint = brand.surfacePrimaryTextSubdued)
+                                }
+                                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, containerColor = brand.surfacePrimaryBackground) {
+                                    AddToCalendarMenuItem(detail.calendarUrl, detail.googleCalendarUrl, onOpen = openUrl) { menuOpen = false }
+                                }
                             }
                         }
-                    }
-                }
-                // What paid and the code, on one card with its own ⋮, as the session page's.
-                BookedPaymentChip(
-                    lines = landedChipLines(s.confirmation?.payment, businessCurrency()),
-                    code = s.confirmation?.confirmationCode,
-                    receiptUrl = null,
+                    } else {
+                        null
+                    },
+                    // What paid and the code, on one card with its own ⋮, as the session page's.
+                    extra = {
+                        BookedPaymentChip(
+                            lines = landedChipLines(s.confirmation?.payment, businessCurrency()),
+                            code = s.confirmation?.confirmationCode,
+                            receiptUrl = s.confirmation?.receiptUrl,
+                        )
+                    },
                 )
                 WhatHappensNextTimeline(
-                    WhatHappensNext.steps(
-                        justBooked = true,
-                        freeCancellationUntil = detail.freeCancellationUntil,
-                        startAt = detail.startAt,
-                        place = detail.locationName,
-                        ticketed = false,
-                    ),
+                    steps,
                     formatters.zone,
                     checkInPlace = detail.locationName?.let { name ->
                         CheckInPlace(
@@ -4326,6 +4380,7 @@ private fun BookingLanded(
                         )
                     },
                 )
+                }
             }
             // Closes the sheet onto the session it was booked from.
             if (sheet) {
@@ -6107,10 +6162,21 @@ private fun BookedMapCard(s: SessionBookingViewModel.State) {
             people.getOrNull(index)?.takeIf { it.name.isNotBlank() }?.let { seat.bareId to it }
         }.toMap()
     }
-    val places = PartyPlaces.label(s.bookedSeatLabels, seat = s.detail.saysTickets, rememberPartyPlacesWords())
-    website.sessions.core.design.BookedMapCard(
-        spots = s.seats.map { it.toMapSpot(fallback) },
-        stage = s.detail.stage?.let {
+    // Booked for a guest beside a place of the viewer's own: the viewer's spot is lit with their
+    // face too, so the map reads as the party it is — the session page's booked map, which lights
+    // every spot the viewer's account holds.
+    // By the spot's id: two sections can each have a spot "4".
+    val ownSeat = s.detail.bookedSeatId
+        ?.takeIf { s.attendee == Attendee.Guest }
+        ?.let { id -> s.seatFor(SpotIds.bare(id.raw)) }
+        ?.takeIf { seat -> theirs.none { it.bareId == seat.bareId } }
+    val youWord = stringResource(R.string.session_booking_party_you)
+    val me = ownSeat?.let {
+        SpotOccupant("me", s.detail.viewerName?.takeIf { name -> name.isNotBlank() } ?: youWord, s.detail.viewerAvatarUrl?.let { url -> absoluteAssetUrl(origin, url) })
+    }
+    val places = PartyPlaces.label(listOfNotNull(ownSeat?.label) + s.bookedSeatLabels, seat = s.detail.saysTickets, rememberPartyPlacesWords())
+    var showsWholeMap by remember { mutableStateOf(false) }
+    val stage = s.detail.stage?.let {
             SpotMapStageShape(
                 x = it.x.toFloat(),
                 y = it.y.toFloat(),
@@ -6121,14 +6187,51 @@ private fun BookedMapCard(s: SessionBookingViewModel.State) {
                 labelDisplay = it.labelDisplay,
                 rotation = it.rotation.toFloat(),
             )
-        },
+        }
+    val spots = s.seats.map { it.toMapSpot(fallback) }
+    val highlight = (listOfNotNull(ownSeat) + theirs).map { it.bareId }.toSet()
+    // The room this booking was made on, for the session page the sheet closes onto: it draws at
+    // once, its read confirming it.
+    LaunchedEffect(s.detail.id, highlight) {
+        website.sessions.buyer.data.BookedPartyMapCache[s.detail.id.raw] =
+            website.sessions.buyer.data.BookedPartyMap(spots, stage, s.detail.markings, highlight)
+    }
+    val seated = occupants + listOfNotNull(ownSeat?.let { seat -> me?.let { seat.bareId to it } })
+    val faces = listOfNotNull(me) + listOf(viewer) + people.drop(1).filter { it.name.isNotBlank() }
+    // A close-up of the party's corner of the room, as the session page's booked map draws it; a
+    // tap opens the whole room.
+    website.sessions.core.design.BookedMapCard(
+        spots = spots,
+        stage = stage,
         markings = s.detail.markings,
-        highlight = theirs.map { it.bareId }.toSet(),
-        occupants = occupants,
-        people = listOf(viewer) + people.drop(1).filter { it.name.isNotBlank() },
+        highlight = highlight,
+        occupants = seated,
+        people = faces,
         places = places,
         contentDescription = places.orEmpty(),
+        closeUp = true,
+        onOpen = { showsWholeMap = true },
+        openLabel = places?.let { stringResource(R.string.session_booked_map_open_places, it) }
+            ?: stringResource(R.string.session_booked_map_open),
     )
+    if (showsWholeMap) {
+        website.sessions.buyer.ui.session.WholeMapSheet(
+            onDismiss = { showsWholeMap = false },
+            title = places ?: stringResource(R.string.session_booked_map_heading),
+        ) {
+            website.sessions.core.design.BookedMapCard(
+                spots = spots,
+                stage = stage,
+                markings = s.detail.markings,
+                highlight = highlight,
+                occupants = seated,
+                people = faces,
+                places = places,
+                contentDescription = places.orEmpty(),
+                height = website.sessions.buyer.ui.session.WHOLE_MAP_HEIGHT,
+            )
+        }
+    }
 }
 
 /**

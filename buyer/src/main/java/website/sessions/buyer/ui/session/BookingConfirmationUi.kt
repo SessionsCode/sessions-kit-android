@@ -32,6 +32,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.foundation.layout.wrapContentHeight
 import website.sessions.core.design.Avatar
 import website.sessions.core.design.initials
 import java.time.Duration
@@ -73,6 +75,15 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import website.sessions.buyer.R
+import website.sessions.buyer.data.BookedGuest
+import website.sessions.buyer.data.AddedGuests
+import website.sessions.buyer.data.AddedGuestsWords
+import website.sessions.buyer.ui.booking.GuestBookingSheet
+import androidx.compose.material.icons.outlined.PersonAdd
+import androidx.compose.ui.platform.LocalConfiguration
+import website.sessions.buyer.data.absoluteAssetUrl
+import website.sessions.buyer.ui.util.businessCurrency
+import androidx.compose.material.icons.outlined.HowToReg
 import website.sessions.buyer.data.BookedPayment
 import website.sessions.buyer.data.NextStep
 import website.sessions.core.design.LocalBrandTheme
@@ -282,6 +293,131 @@ fun bookedPartyLine(admissions: Int, seatLabels: List<String>, tickets: Boolean)
 }
 
 /**
+ * The words for the viewer's guests in the screen's language: "Added: %1$s", "2 guests", "2 others",
+ * "Guest 1", "You", "3 codes", with lists joined by ICU's `ListFormatter` ("a, b and c").
+ */
+@Composable
+fun addedGuestsWords(): AddedGuestsWords {
+    val resources = LocalContext.current.resources
+    val locale = LocalConfiguration.current.locales[0]
+    return remember(resources, locale) {
+        val formatter = android.icu.text.ListFormatter.getInstance(locale)
+        AddedGuestsWords(
+            added = { resources.getString(R.string.booking_added_guests, it) },
+            guests = { resources.getQuantityString(R.plurals.booking_added_guests_unnamed, it, it) },
+            others = { resources.getQuantityString(R.plurals.booking_added_guests_others, it, it) },
+            join = { formatter.format(it) },
+            guestNumber = { resources.getString(R.string.session_booking_party_guest, it) },
+            you = resources.getString(R.string.check_in_you),
+            codes = { resources.getQuantityString(R.plurals.check_in_codes_count, it, it) },
+        )
+    }
+}
+
+/**
+ * The places the viewer booked for others on a session, as ONE done step of the booked timeline: a
+ * person-add medallion, "Added: Goo Bar and 2 guests", their spots under it, then a compact row per
+ * guest booking (face, name or "Guest 1", spot, chevron) opening that booking's own sheet
+ * ([GuestBookingSheet]), each with its payment card (code and receipt) under it. iPhone's
+ * `BookedGuestsStep`, the web's `AddedGuestsStep`.
+ */
+@Composable
+internal fun BookedGuestsStep(
+    guests: List<BookedGuest>,
+    continues: Boolean,
+    saysSeats: Boolean = false,
+    /** A guest's booking changed from its sheet: the session reloads. */
+    onChanged: () -> Unit = {},
+) {
+    if (guests.isEmpty()) return
+    val words = addedGuestsWords()
+    val names = guests.map { it.name }
+    val rowNames = remember(names, words) { AddedGuests.rowNames(names, words) }
+    val heading = remember(names, words) { AddedGuests.heading(names, words) } ?: return
+    // A show's places are seats, a class's spots, as the page says them.
+    val spots = guests.mapNotNull { it.spotLabel }
+        .sortedWith(compareBy({ it.toIntOrNull() ?: Int.MAX_VALUE }, { it }))
+        .takeIf { it.isNotEmpty() }
+        ?.let { labels ->
+            when {
+                saysSeats && labels.size == 1 -> stringResource(R.string.session_booking_seat, labels[0])
+                saysSeats -> stringResource(R.string.session_booking_seats, labels.joinToString(", "))
+                labels.size == 1 -> stringResource(R.string.session_booking_spot, labels[0])
+                else -> stringResource(R.string.session_booking_spots, labels.joinToString(", "))
+            }
+        }
+    var opened by remember { mutableStateOf<Int?>(null) }
+    TimelineRow(
+        icon = Icons.Outlined.PersonAdd,
+        title = heading,
+        time = spots,
+        past = true,
+        strong = true,
+        last = !continues,
+        extra = {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                guests.forEachIndexed { index, guest ->
+                    BookedGuestRow(guest, rowNames[index], saysSeats) { opened = index }
+                }
+            }
+        },
+    )
+    opened?.let { index ->
+        guests.getOrNull(index)?.let { guest ->
+            GuestBookingSheet(guest, title = rowNames[index], onChanged = onChanged, onDismiss = { opened = null })
+        }
+    }
+}
+
+/** One guest booking under the "Added" step: their face, name and spot, then its payment card. */
+@Composable
+private fun BookedGuestRow(guest: BookedGuest, name: String, saysSeats: Boolean, onOpen: () -> Unit) {
+    val brand = LocalBrandTheme.current
+    val origin = website.sessions.buyer.app.Deps.current.origin
+    val currency = businessCurrency()
+    val money = { cents: Int -> Money.format(cents, currency) }
+    val spot = guest.spotLabel?.let { stringResource(if (saysSeats) R.string.session_booking_seat else R.string.session_booking_spot, it) }
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 44.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .clickable(onClickLabel = stringResource(R.string.booking_guest_view), role = Role.Button, onClick = onOpen),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        ) {
+            Avatar(
+                imageUrl = guest.avatarUrl?.let { absoluteAssetUrl(origin, it) },
+                initials = initials(name),
+                diameter = 28.dp,
+            )
+            Text(
+                name,
+                style = SessionsType.rowTitle,
+                color = brand.surfacePrimaryText,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            spot?.let { Text(it, style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued, maxLines = 1) }
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = brand.surfacePrimaryTextSubdued,
+            )
+        }
+        if (guest.payment != null || guest.confirmationCode != null) {
+            BookedPaymentChip(
+                lines = guest.payment?.chipLines(money).orEmpty(),
+                code = guest.confirmationCode,
+                receiptUrl = guest.payment?.receiptUrl,
+            )
+        }
+    }
+}
+
+/**
  * "What happens next" for a confirmed booking, as the web's `WhatHappensNext` draws it: each step
  * behind a round icon, the icons joined by a rail, in the order they happen. Dates are short
  * ("Tue, Dec 1 · 4:30 PM") on [zone]'s clock — the business's.
@@ -298,8 +434,10 @@ fun WhatHappensNextTimeline(
      * in the accent rather than filling, so the filled check at the head stays the one piece of news.
      */
     ringsDoor: Boolean = false,
-    /** The check-in code, as a ticket stub under the check-in step's time (`CheckInStub`). */
+    /** The check-in code, as a ticket stub under the check-in step's time (`CheckInStub`): with a spot. */
     checkInCode: (@Composable () -> Unit)? = null,
+    /** The check-in step's heading buttons (`CheckInRowButtons`): the QR button and ⋮. */
+    checkInActions: (@Composable () -> Unit)? = null,
 ) {
     if (steps.isEmpty()) return
     Column(modifier.fillMaxWidth()) {
@@ -329,6 +467,7 @@ fun WhatHappensNextTimeline(
                     ringed = ringsDoor,
                     place = checkInPlace,
                     code = checkInCode,
+                    trailing = checkInActions,
                 )
                 is NextStep.ShowTickets -> TimelineRow(
                     icon = Icons.Outlined.ConfirmationNumber,
@@ -370,11 +509,25 @@ internal fun TimelineRow(
     extra: (@Composable () -> Unit)? = null,
     /** The check-in step's code, as a ticket stub above its place. */
     code: (@Composable () -> Unit)? = null,
+    /** The title's type, for a head that is the page's news ("You're in"): a heading. */
+    titleStyle: TextStyle? = null,
+    /**
+     * A person's step (a guest booked on a booking of their own): their face is the medallion,
+     * ringed in the accent, so the title and line sit in the same column as every other step's.
+     */
+    face: Pair<String?, String>? = null,
 ) {
     val brand = LocalBrandTheme.current
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
         Column(Modifier.fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(
+            if (face != null) {
+                Avatar(
+                    imageUrl = face.first,
+                    initials = face.second,
+                    diameter = TimelineIconSize,
+                    modifier = Modifier.border(2.dp, brand.accent, brand.radii.roundShape),
+                )
+            } else Box(
                 Modifier
                     .size(TimelineIconSize)
                     .then(
@@ -426,7 +579,9 @@ internal fun TimelineRow(
         Column(
             Modifier
                 .weight(1f)
-                .padding(top = Spacing.xs, bottom = if (last) 0.dp else Spacing.lg),
+                // A heading's line is the medallion's own height, centred on it; a row's title sits
+                // a little down to meet the icon's middle.
+                .padding(top = if (titleStyle != null) 0.dp else Spacing.xs, bottom = if (last) 0.dp else Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -437,9 +592,18 @@ internal fun TimelineRow(
                     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         Text(
                             title,
-                            style = if (past) SessionsType.rowTitleStrong else SessionsType.rowTitle,
+                            style = titleStyle ?: if (past) SessionsType.rowTitleStrong else SessionsType.rowTitle,
                             color = brand.surfacePrimaryText,
-                            modifier = Modifier.weight(1f, fill = false),
+                            modifier = Modifier.weight(1f, fill = false).then(
+                                if (titleStyle != null) {
+                                    Modifier
+                                        .semantics { heading() }
+                                        .heightIn(min = TimelineIconSize)
+                                        .wrapContentHeight(Alignment.CenterVertically)
+                                } else {
+                                    Modifier
+                                },
+                            ),
                         )
                         inlineTime?.let {
                             Text(it, style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -454,7 +618,7 @@ internal fun TimelineRow(
                     Box(
                         Modifier.layout { measurable, constraints ->
                             val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
-                            val line = 24.dp.roundToPx()
+                            val line = (if (titleStyle != null) TimelineIconSize else 24.dp).roundToPx()
                             layout(placeable.width, line) { placeable.place(0, (line - placeable.height) / 2) }
                         },
                     ) { it() }

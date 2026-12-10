@@ -106,8 +106,9 @@ class SpotMapPartyPreviewTest {
 
     @Test fun aCloseUpSlidesAlongAWall() {
         val view = SpotMapPartyLayout.closeUp(room, MapFrame(0f, 0f, 1f, 1f), 1f, 300f, 100f)
-        assertEquals(0f, view.x, 0.001f)
-        assertEquals(0f, view.y, 0.001f)
+        // Half a pitch past the wall, so a party by it is never cut by the card's edge.
+        assertEquals(-0.5f, view.x, 0.001f)
+        assertEquals(-0.5f, view.y, 0.001f)
     }
 
     @Test fun aSmallRoomIsDrawnWhole() {

@@ -295,7 +295,7 @@ data class AppointmentSelection(
 
 sealed interface AppointmentCheckoutResult {
     /** Booked outright; [confirmationCode] when the checkout read it back. */
-    data class Completed(val confirmationCode: String? = null) : AppointmentCheckoutResult
+    data class Completed(val confirmationCode: String? = null, val receiptUrl: String? = null) : AppointmentCheckoutResult
     data class NeedsPayment(
         val clientSecret: String,
         val stripeAccountId: String?,

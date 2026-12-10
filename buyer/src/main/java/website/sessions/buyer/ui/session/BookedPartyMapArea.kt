@@ -43,6 +43,8 @@ import website.sessions.core.design.SkeletonView
 import website.sessions.core.design.SpotOccupant
 import website.sessions.core.design.rememberPartyPlacesWords
 import website.sessions.core.model.Id
+import website.sessions.buyer.data.BookedGuest
+import website.sessions.buyer.data.BookedPartyMapCache
 import website.sessions.core.util.rethrowIfCancellation
 
 /**
@@ -66,6 +68,8 @@ internal data class BookedParty(
             origin: String,
             you: String = "",
             saysSeats: Boolean = managed?.spotIsSeat == true,
+            /** The places the viewer booked for others on bookings of their own. */
+            guests: List<BookedGuest> = emptyList(),
         ): BookedParty {
             val absolute = { url: String? -> url?.let { absoluteAssetUrl(origin, it) } }
             // The viewer's own place shows them as they signed in (their account's name and
@@ -104,13 +108,23 @@ internal data class BookedParty(
                 people += face
                 managed?.spotId?.let { occupants[SpotIds.bare(it.raw)] = face }
             }
+            // The guests the viewer booked on bookings of their own: lit, with their faces on
+            // the spots they hold, as the web's booked hero draws them.
+            val guestSpots = guests.mapNotNull { guest ->
+                // An unnamed ticket guest's spot is lit, with no face to put on it.
+                val face = guest.name?.let { SpotOccupant("guest-${guest.id.raw}", it, absolute(guest.avatarUrl), null) }
+                face?.let { people += it }
+                guest.spotId?.let { SpotIds.bare(it.raw) }?.also { spot -> face?.let { occupants[spot] = it } }
+            }
             // The viewer first, then their guests.
             val ordered = people.sortedBy { if (it.key == "viewer") 0 else 1 }.ifEmpty { listOf(viewerFace(null, null, null)) }
-            val held = (tickets.mapNotNull { it.spotId } + listOfNotNull(managed?.spotId)).map { SpotIds.bare(it.raw) }.toSet()
+            val own = (tickets.mapNotNull { it.spotId } + listOfNotNull(managed?.spotId)).map { SpotIds.bare(it.raw) }.toSet()
+            val held = if (own.isEmpty()) own else own + guestSpots
             val highlight = held.ifEmpty { map.viewerSpotIds }
             // Alone and not yet read back: the viewer is on their one spot.
             if (occupants.isEmpty() && highlight.size == 1 && booking.admissions <= 1) occupants[highlight.first()] = ordered.first()
-            val labels = tickets.mapNotNull { it.spotLabel }.ifEmpty { listOfNotNull(managed?.spotLabel ?: booking.spotLabel) }
+            val labels = tickets.mapNotNull { it.spotLabel }.ifEmpty { listOfNotNull(managed?.spotLabel ?: booking.spotLabel) } +
+                guests.mapNotNull { it.spotLabel }
             return BookedParty(highlight, occupants, ordered, labels, saysSeats)
         }
     }
@@ -131,19 +145,23 @@ internal fun BookedPartyMapArea(
     // The activity's word for its places: a show's are seats, a class's spots, as iPhone and the
     // page's own "Spot 2" say them — not whether a ticket happens to carry a row.
     saysSeats: Boolean,
+    /** The places the viewer booked for others, faced on their spots. */
+    guests: List<BookedGuest> = emptyList(),
 ) {
     val managed = management?.vm?.booking?.collectAsState()?.value
     val onMap = booking.spotLabel != null || managed?.onSpotMap == true
     if (!onMap) return
     val container = Deps.current
-    var map by remember(sessionId) { mutableStateOf<BookedPartyMap?>(null) }
+    // The room this session last drew, handed on from the booking sheet or an earlier visit: no
+    // skeleton while the fresh read lands.
+    var map by remember(sessionId) { mutableStateOf(BookedPartyMapCache[sessionId.raw]) }
     var settled by remember(sessionId) { mutableStateOf(false) }
     LaunchedEffect(sessionId, booking.id) {
         map = try {
-            container.sessionBooking.bookedPartyMap(sessionId)
+            container.sessionBooking.bookedPartyMap(sessionId)?.also { BookedPartyMapCache[sessionId.raw] = it }
         } catch (e: Exception) {
             e.rethrowIfCancellation()
-            null
+            map
         }
         settled = true
     }
@@ -154,7 +172,7 @@ internal fun BookedPartyMapArea(
         val loaded = map
         when {
             loaded != null -> {
-                val party = BookedParty.of(booking, managed, viewer, loaded, container.origin, you, saysSeats)
+                val party = BookedParty.of(booking, managed, viewer, loaded, container.origin, you, saysSeats, guests)
                 val places = PartyPlaces.label(party.labels, party.seat, words)
                 val description = listOfNotNull(places, party.occupants.values.joinToString(", ") { it.name }.ifEmpty { null }).joinToString(", ")
                 // A close-up of the party's corner of the room; a tap anywhere on it opens the
@@ -173,8 +191,9 @@ internal fun BookedPartyMapArea(
                     openLabel = places?.let { stringResource(R.string.session_booked_map_open_places, it) }
                         ?: stringResource(R.string.session_booked_map_open),
                 )
-                if (showsWholeMap) {
-                    WholeMapSheet(onDismiss = { showsWholeMap = false }, title = places ?: stringResource(R.string.session_booked_map_heading)) {
+                // Opened from the card or from the check-in step's Spot map.
+                if (showsWholeMap || management?.showsSpotMap == true) {
+                    WholeMapSheet(onDismiss = { showsWholeMap = false; management?.showsSpotMap = false }, title = places ?: stringResource(R.string.session_booked_map_heading)) {
                         BookedMapCard(
                             spots = loaded.spots,
                             stage = loaded.stage,
@@ -195,7 +214,7 @@ internal fun BookedPartyMapArea(
 }
 
 /** The whole map's height in its sheet: the room drawn large, as the picker drew it. */
-private val WHOLE_MAP_HEIGHT = 420.dp
+internal val WHOLE_MAP_HEIGHT = 420.dp
 
 /**
  * The whole room, read-only, with the party's spots lit: what the booked card's close-up opens.
@@ -203,7 +222,7 @@ private val WHOLE_MAP_HEIGHT = 420.dp
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun WholeMapSheet(onDismiss: () -> Unit, title: String, map: @Composable () -> Unit) {
+internal fun WholeMapSheet(onDismiss: () -> Unit, title: String, map: @Composable () -> Unit) {
     val brand = LocalBrandTheme.current
     SessionsModalBottomSheet(
         onDismissRequest = onDismiss,

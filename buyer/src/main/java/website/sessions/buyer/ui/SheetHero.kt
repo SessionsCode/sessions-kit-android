@@ -104,16 +104,8 @@ fun SheetHero(
 val SheetHeroHeight = 200.dp
 val ProductHeroHeight = 160.dp
 
-/** "Booked": a small capsule in the text colour, its word in the surface's. */
+/** "Booked ✓": the booked badge every booked surface draws, as iPhone's hero and the web sheet's header tag say it. */
 @Composable
 private fun HeroBadge(text: String) {
-    val brand = LocalBrandTheme.current
-    Text(
-        text,
-        style = SessionsType.captionStrong,
-        color = brand.surfacePrimaryBackground,
-        modifier = Modifier
-            .background(brand.surfacePrimaryText, RoundedCornerShape(brand.radii.sm))
-            .padding(horizontal = Spacing.sm, vertical = 2.dp),
-    )
+    website.sessions.core.design.BookedBadge(text)
 }

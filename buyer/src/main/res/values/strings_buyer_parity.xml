@@ -5,6 +5,7 @@
     <string name="booking_confirmation_title">You’re in</string>
     <!-- Booked for someone else: the web's successTitleForGuest. -->
     <string name="booking_confirmation_title_guest">%1$s is in</string>
+    <string name="booking_your_guest">Your guest</string>
     <!-- What is left on the pass after this booking, after its name: "Drop-In Class · 2 remaining". -->
     <plurals name="booking_confirmation_remaining">
         <item quantity="one">%1$d remaining</item>
@@ -90,4 +91,25 @@
     </plurals>
     <!-- The "Add to calendar" menu's choice that opens the .ics feed in the phone's calendar app. -->
     <string name="session_calendar_app">Calendar app</string>
+    <!-- The booked timeline's one step for the viewer's guests: "Added: Goo Bar and 2 guests". -->
+    <string name="booking_added_guests">Added: %1$s</string>
+    <plurals name="booking_added_guests_unnamed">
+        <item quantity="one">%1$d guest</item>
+        <item quantity="other">%1$d guests</item>
+    </plurals>
+    <plurals name="booking_added_guests_others">
+        <item quantity="one">%1$d other</item>
+        <item quantity="other">%1$d others</item>
+    </plurals>
+    <!-- The check-in stub and its sheet when the viewer's guests have codes of their own. -->
+    <string name="check_in_heading_many">Check-in codes</string>
+    <string name="check_in_menu_many">Show check-in codes</string>
+    <string name="check_in_you">You</string>
+    <plurals name="check_in_codes_count">
+        <item quantity="one">%1$d code</item>
+        <item quantity="other">%1$d codes</item>
+    </plurals>
+    <string name="booking_guest_view">View booking</string>
+    <string name="check_in_qr_label_guest">%1$s’s check-in code</string>
+    <string name="check_in_whose_code">Whose code</string>
 </resources>

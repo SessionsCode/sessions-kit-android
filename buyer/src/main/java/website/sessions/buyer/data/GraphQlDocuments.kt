@@ -175,6 +175,15 @@ internal object GraphQlDocuments {
               purchase { id status total balanceDue fundings { id source amount } refunds { id amount } receipt { url } }
               laterPurchases { id status total balanceDue fundings { id source amount } refunds { id amount } receipt { url } }
             }
+            # The places the viewer booked for somebody else, each its own booking and order: the
+            # booked card's guest steps, their spots on the map and their receipts.
+            myGuestBookings {
+              id status createdAt confirmationCode
+              participant { id name avatar { url thumbhash } }
+              spot { id label }
+              items { id fundedBy { id kind product { id name } } }
+              purchase { id status total balanceDue fundings { id source amount } refunds { id amount } receipt { url } }
+            }
             myWaitlistBooking {
               id admissions status waitlistPosition offeredAt confirmationCode
               cancellationPreview {

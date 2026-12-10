@@ -347,6 +347,8 @@ data class SessionDetail(
     val calendarUrl: String?,
     val googleCalendarUrl: String?,
     val myBooking: MyBooking?,
+    /** The places the viewer booked for others, live ones only, oldest first. */
+    val guests: List<BookedGuest> = emptyList(),
     val paymentOptions: List<PaymentOption>,
     /** The viewer's own pass or membership that pays, for the price row's "Use your …". */
     val credit: PaymentCredit? = null,
@@ -433,6 +435,24 @@ data class MyBooking(
     val confirmationCode: String? = null,
     /** The held spot's label ("4") on a spot-map class, for the booked card's "Spot 4". */
     val spotLabel: String? = null,
+)
+
+/**
+ * A place the viewer booked for somebody else on a session — its own booking and order — for the
+ * booked card's guest step: who, which spot, what paid and its receipt. The web account booking
+ * page's guest rows, and iPhone's `BookedGuest`.
+ */
+data class BookedGuest(
+    /** The guest's own booking id: their check-in code and their booking's own screen. */
+    val id: Id,
+    /** Null for an unnamed ticket guest, said "Guest 1" or counted in "2 guests". */
+    val name: String?,
+    val avatarUrl: String? = null,
+    /** The spot they hold (`gid://…` or bare), for their face on the booked map. */
+    val spotId: Id? = null,
+    val spotLabel: String? = null,
+    val payment: BookingPayment? = null,
+    val confirmationCode: String? = null,
 )
 
 /**

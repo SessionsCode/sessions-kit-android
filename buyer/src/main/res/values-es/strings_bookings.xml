@@ -81,6 +81,7 @@
     <string name="change_spot_note_until">Puedes cambiarlo hasta el %1$s</string>
     <string name="change_spot_toast">Movida a %1$s</string>
     <string name="check_in_menu">Mostrar código de entrada</string>
+    <string name="check_in_actions">Acciones de registro</string>
     <string name="check_in_heading">Código de registro</string>
     <string name="check_in_subheading">El personal lo escaneará para registrar tu entrada.</string>
     <string name="check_in_qr_label">Tu código de entrada</string>

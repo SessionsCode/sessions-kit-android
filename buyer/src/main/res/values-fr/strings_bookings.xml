@@ -81,6 +81,7 @@
     <string name="change_spot_note_until">Modifiable jusqu’au %1$s</string>
     <string name="change_spot_toast">Déplacé vers %1$s</string>
     <string name="check_in_menu">Afficher le code d’arrivée</string>
+    <string name="check_in_actions">Actions d’enregistrement</string>
     <string name="check_in_heading">Code d’arrivée</string>
     <string name="check_in_subheading">Le personnel scannera ce code pour vous enregistrer.</string>
     <string name="check_in_qr_label">Votre code d’arrivée</string>

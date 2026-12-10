@@ -116,6 +116,7 @@ import website.sessions.buyer.ui.booking.AvailabilityAlertPrompt
 import website.sessions.buyer.ui.booking.BookingAttendance
 import website.sessions.buyer.ui.booking.BookingDoorButton
 import website.sessions.buyer.ui.booking.CheckInStub
+import website.sessions.buyer.ui.booking.CheckInRowButtons
 import website.sessions.buyer.ui.booking.BookingManagement
 import website.sessions.buyer.ui.booking.BookingManagementMenuItems
 import website.sessions.buyer.ui.booking.BookingReviewMenuItem
@@ -281,6 +282,8 @@ fun SessionDetailScreen(
             // Reschedule, Change spot, and whether the viewer is coming.
             val management = booking?.let { rememberBookingManagement(it.id) { vm.reload(id) } }
             BookingManagementSheets(management, merchantName = chrome?.name ?: detail.title)
+            // The guests' own bookings each carry a check-in code: the stub and its sheet offer them.
+            SideEffect { management?.guests = detail.guests }
             // Laid out: the place is on the screen. Its card's actions get a moment to arrive with
             // it, but a slow read of them never keeps a booking from landing: they fill in after.
             val managementLoaded = management?.isLoaded() == true
@@ -513,7 +516,18 @@ fun SessionDetailScreen(
                         val bookedPlace = booking?.takeIf { it.status.equals("confirmed", ignoreCase = true) }
                         if (bookedPlace != null) {
                             if (detail.instructors.isNotEmpty()) StaffChips(detail.instructors, onOpen = { selectedStaff = it })
-                            BookedPartyMapArea(detail.id, bookedPlace, management, user, saysSeats = detail.price.saysTickets)
+                            BookedPartyMapArea(detail.id, bookedPlace, management, user, saysSeats = detail.price.saysTickets, guests = detail.guests)
+                        }
+                        // Booked only for others: their places still have a card, so the page says
+                        // who is coming and opens each receipt.
+                        AnimatedVisibility(
+                            visible = bookedPlace == null && detail.guests.isNotEmpty(),
+                            enter = sessionsEnter(),
+                            exit = sessionsExit(),
+                        ) {
+                            SessionsCard(Modifier.fillMaxWidth()) {
+                                BookedGuestsStep(detail.guests, continues = false, saysSeats = detail.price.saysTickets, onChanged = { vm.reload(id) })
+                            }
                         }
                         // The status card animates in once the viewer holds a
                         // place and out after a confirmed cancel; it keeps the
@@ -591,6 +605,7 @@ fun SessionDetailScreen(
                                     onOpenUrl = { url -> openCustomTab(context, url) },
                                     cancelDetail = cancelDetail,
                                     management = management,
+                                    onGuestChanged = { vm.reload(id) },
                                     // Reopened, what paid is a step of the card's timeline.
                                 )
                             }
@@ -791,6 +806,8 @@ private fun BookingStatusCard(
     arriving: Boolean = false,
     /** What cancelling does to the payment, under the menu's Cancel: "Past the refund cutoff — no refund". */
     cancelDetail: String? = null,
+    /** A guest's booking changed from its own sheet (the "Added" step's rows): the session reloads. */
+    onGuestChanged: () -> Unit = {},
 ) {
     val brand = LocalBrandTheme.current
     val statusKey = booking.status.lowercase()
@@ -847,9 +864,13 @@ private fun BookingStatusCard(
             // The check-in code is the check-in step's own ticket stub when the timeline has that
             // step; the card keeps a button for a ticket order's tickets, or a code with no step.
             val managedNow = management?.vm?.booking?.collectAsState()?.value
-            val stepCarriesCode = steps.any { it is NextStep.CheckIn } &&
-                managedNow?.showsDoorCode == true && !managedNow.showsTickets
-            val checkInCode: (@Composable () -> Unit)? = management?.takeIf { stepCarriesCode }?.let { m -> { CheckInStub(m) } }
+            // The door's code or tickets are the check-in step's own when the timeline has that step:
+            // a ticket stub with the spot, else the step's QR button and ⋮ in its heading.
+            val stepCarriesCode = steps.any { it is NextStep.CheckIn } && managedNow?.showsDoorCode == true
+            val checkInCode: (@Composable () -> Unit)? = management
+                ?.takeIf { stepCarriesCode && !managedNow!!.showsTickets && managedNow.spotLabel != null }
+                ?.let { m -> { CheckInStub(m) } }
+            val checkInActions: (@Composable () -> Unit)? = management?.takeIf { stepCarriesCode }?.let { m -> { CheckInRowButtons(m) } }
             val actions: @Composable () -> Unit = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (!stepCarriesCode) management?.let { BookingDoorButton(it) }
@@ -972,11 +993,39 @@ private fun BookingStatusCard(
                         time = bookedOn,
                         past = true,
                         strong = true,
-                        last = steps.isEmpty(),
+                        last = steps.isEmpty() && detail.guests.isEmpty(),
                         trailing = actions,
                         extra = resource,
                     )
-                    WhatHappensNextTimeline(steps, zone, checkInPlace = checkInPlace, ringsDoor = true, checkInCode = checkInCode)
+                    // The guests' places, as one "Added" step: each guest's booking a row of its
+                    // own, opening that booking, with its receipt a tap away.
+                    BookedGuestsStep(detail.guests, continues = steps.isNotEmpty(), saysSeats = detail.price.saysTickets, onChanged = onGuestChanged)
+                    WhatHappensNextTimeline(steps, zone, checkInPlace = checkInPlace, ringsDoor = true, checkInCode = checkInCode, checkInActions = checkInActions)
+                }
+            } else if (confirmed && landed != null) {
+                // Booked from this screen a moment ago: one timeline, as iPhone's and the web's
+                // booked sheet — "You're in" as the filled head, who and where under it, what paid
+                // and the code on its card, then the guests and what happens next on the rail.
+                Column {
+                    TimelineRow(
+                        icon = Icons.Outlined.Check,
+                        title = stringResource(if (ticketed) R.string.session_booking_going else R.string.booking_confirmation_title),
+                        titleStyle = SessionsType.sectionTitle,
+                        detail = bookedPartyLine(booking.admissions, landed.spots.ifEmpty { listOfNotNull(booking.spotLabel) }, tickets = ticketed),
+                        past = true,
+                        strong = true,
+                        last = steps.isEmpty() && detail.guests.isEmpty(),
+                        trailing = actions,
+                        extra = {
+                            BookedPaymentChip(
+                                lines = landedChipLines(landed.payment, businessCurrency()),
+                                code = landed.confirmationCode ?: booking.confirmationCode,
+                                receiptUrl = landed.receiptUrl ?: booking.payment?.receiptUrl,
+                            )
+                        },
+                    )
+                    BookedGuestsStep(detail.guests, continues = steps.isNotEmpty(), saysSeats = ticketed, onChanged = onGuestChanged)
+                    WhatHappensNextTimeline(steps, zone, checkInPlace = checkInPlace, ringsDoor = true, checkInCode = checkInCode, checkInActions = checkInActions)
                 }
             } else {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = if (landed != null) Alignment.Top else Alignment.CenterVertically) {
@@ -1000,11 +1049,11 @@ private fun BookingStatusCard(
                     BookedPaymentChip(
                         lines = landedChipLines(landed.payment, businessCurrency()),
                         code = landed.confirmationCode ?: booking.confirmationCode,
-                        receiptUrl = booking.payment?.receiptUrl,
+                        receiptUrl = landed.receiptUrl ?: booking.payment?.receiptUrl,
                     )
                 }
                 if (confirmed) {
-                    WhatHappensNextTimeline(steps, zone, Modifier.padding(top = Spacing.xs), checkInPlace = checkInPlace, checkInCode = checkInCode)
+                    WhatHappensNextTimeline(steps, zone, Modifier.padding(top = Spacing.xs), checkInPlace = checkInPlace, checkInCode = checkInCode, checkInActions = checkInActions)
                 }
             }
 

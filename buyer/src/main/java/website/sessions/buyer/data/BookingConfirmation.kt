@@ -39,6 +39,8 @@ data class BookingConfirmation(
     val confirmationCode: String?,
     /** The whole party's spots ("5", "6") on a spot-map class, for the landed card's "Spots 5 and 6". */
     val spots: List<String> = emptyList(),
+    /** The order's receipt, host-relative, for the payment card's View receipt. */
+    val receiptUrl: String? = null,
 )
 
 /**

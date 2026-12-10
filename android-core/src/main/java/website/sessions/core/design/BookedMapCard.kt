@@ -191,9 +191,11 @@ object SpotMapPartyLayout {
         if (boxWidth / width < roomScale * MIN_GAIN) return room
         fun fit(center: Float, size: Float, start: Float, length: Float): Float =
             if (size >= length) start + length / 2 - size / 2 else min(max(center - size / 2, start), start + length - size)
+        // Slid inside the room grown by the ring, so a party by the wall keeps the ring on that
+        // side too: a party in the back row is never cut by the card's edge.
         return MapFrame(
-            fit(party.x + party.width / 2, width, room.x, room.width),
-            fit(party.y + party.height / 2, height, room.y, room.height),
+            fit(party.x + party.width / 2, width, room.x - around, room.width + around * 2),
+            fit(party.y + party.height / 2, height, room.y - around, room.height + around * 2),
             width,
             height,
         )

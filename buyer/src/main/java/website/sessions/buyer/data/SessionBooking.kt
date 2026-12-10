@@ -276,7 +276,7 @@ internal object SessionBookingDocuments {
             ageRuleAccepted: ${'$'}ageRuleAccepted
             attribution: ${'$'}attribution
           ) {
-            purchase { id status confirmationCode bookings { id status admissions spot { id label } } }
+            purchase { id status confirmationCode receipt { url } bookings { id status admissions spot { id label } } }
             checkoutSession { clientSecret paymentId stripeAccountId }
             refusal
             placesLeft
@@ -304,7 +304,7 @@ internal object SessionBookingDocuments {
     val COMPLETE = """
         mutation CompleteCheckout(${'$'}purchase: ID!) {
           completePurchase(purchase: ${'$'}purchase) {
-            purchase { id status confirmationCode bookings { id status admissions spot { id label } } }
+            purchase { id status confirmationCode receipt { url } bookings { id status admissions spot { id label } } }
             errors { field message }
           }
         }
@@ -511,6 +511,8 @@ data class BookableSession(
     val sections: List<SeatSection>,
     val bookedAdmissions: Int?,
     val bookedSeat: String?,
+    /** The viewer's own held spot (`gid://…` or bare), so a guest's booked map still shows theirs. */
+    val bookedSeatId: Id? = null,
     val blocks: List<FormBlock>,
     val viewerHeldSpotIds: List<Id>,
     /** When the seats this buyer's key holds lapse. */
@@ -1449,6 +1451,9 @@ data class SpotHoldResult(val held: Set<String>, val error: String?, val expires
 
 @Serializable internal data class ReleaseData(val releaseSpots: ReleasePayload)
 
+/** A fulfilled session order: its confirmation code and receipt, when the server read them back. */
+data class CompletedSessionPurchase(val confirmationCode: String?, val receiptUrl: String?)
+
 @Serializable internal data class SessionCheckoutData(val checkout: EntryCheckoutPayload)
 
 @Serializable internal data class CompleteSessionData(val completePurchase: CompleteEntryPayload)
@@ -1713,6 +1718,7 @@ internal fun BookableSessionDto.toDomain(me: SessionMeDto? = null, botChallengeS
         },
         bookedAdmissions = myBooking?.takeIf { it.status == "confirmed" }?.let { it.admissions ?: 1 },
         bookedSeat = myBooking?.takeIf { it.status == "confirmed" }?.spot?.label,
+        bookedSeatId = myBooking?.takeIf { it.status == "confirmed" }?.spot?.id,
         blocks = activity.registrationBlocks.mapIndexedNotNull { index, block -> block.toFormBlock(index) },
         viewerHeldSpotIds = spotMap?.viewerHeldSpotIds.orEmpty(),
         viewerHoldExpiresAt = spotMap?.viewerHoldExpiresAt,
@@ -1927,17 +1933,17 @@ class SessionBookingRepository(
         // Blank: the screen shows its own localized fallback.
         val purchaseId = payload.purchase?.id ?: return AppointmentCheckoutResult.Failed("")
         val code = payload.purchase?.confirmationCode
-        val session = payload.checkoutSession ?: return AppointmentCheckoutResult.Completed(code)
+        val session = payload.checkoutSession ?: return AppointmentCheckoutResult.Completed(code, payload.purchase?.receiptUrl)
         return AppointmentCheckoutResult.NeedsPayment(session.clientSecret, session.stripeAccountId, purchaseId, code)
     }
 
-    /** Fulfils the paid order; returns its confirmation code when the server read one back. */
-    suspend fun complete(purchaseId: Id): String? {
+    /** Fulfils the paid order; returns its confirmation code and receipt when the server read them back. */
+    suspend fun complete(purchaseId: Id): CompletedSessionPurchase {
         val data: CompleteSessionData = client.execute(
             SessionBookingDocuments.COMPLETE_NAME, SessionBookingDocuments.COMPLETE, SessionPurchaseVars(purchaseId.raw),
         )
         if (data.completePurchase.errors.isNotEmpty()) throw OperationException(data.completePurchase.errors)
-        return data.completePurchase.purchase?.confirmationCode
+        return CompletedSessionPurchase(data.completePurchase.purchase?.confirmationCode, data.completePurchase.purchase?.receiptUrl)
     }
 
     // The pass a buyer buys to book with ("Buy a pass"): its own product order,

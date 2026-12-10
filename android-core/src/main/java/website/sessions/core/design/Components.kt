@@ -1,5 +1,6 @@
 package website.sessions.core.design
 
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -297,9 +298,12 @@ fun Pill(text: String, color: Color, prominent: Boolean = false) {
 /** `Celebration` marks a milestone (a person's 1st, 10th, 50th session), the web `Tag`'s `celebration`. */
 enum class StatusTone { Neutral, Positive, Warning, Critical, Accent, Celebration }
 
-/** [icon] replaces the dot, as a web `Tag`'s `icon` does. */
+/**
+ * [icon] replaces the dot, as a web `Tag`'s `icon` does; [iconAtEnd] puts it after the word, as a
+ * held place's "Booked ✓" draws it ([BookedBadge]).
+ */
 @Composable
-fun StatusBadge(text: String, tone: StatusTone, icon: ImageVector? = null) {
+fun StatusBadge(text: String, tone: StatusTone, icon: ImageVector? = null, iconAtEnd: Boolean = false) {
     val brand = LocalBrandTheme.current
     val color = when (tone) {
         StatusTone.Neutral -> brand.surfacePrimaryTextSubdued
@@ -318,9 +322,15 @@ fun StatusBadge(text: String, tone: StatusTone, icon: ImageVector? = null) {
             .padding(horizontal = Spacing.sm, vertical = Spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // In sp, so it grows with the caption at larger font sizes.
+        val size = with(LocalDensity.current) { 12.sp.toDp() }
+        if (icon != null && iconAtEnd) {
+            Text(text, style = SessionsType.caption.copy(fontWeight = FontWeight.SemiBold), color = ink)
+            Spacer(Modifier.width(Spacing.xs))
+            Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(size))
+            return@Row
+        }
         if (icon != null) {
-            // In sp, so it grows with the caption at larger font sizes.
-            val size = with(LocalDensity.current) { 12.sp.toDp() }
             Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(size))
         } else {
             Box(Modifier.size(6.dp).clip(brand.radii.roundShape).background(color))
@@ -328,6 +338,15 @@ fun StatusBadge(text: String, tone: StatusTone, icon: ImageVector? = null) {
         Spacer(Modifier.width(Spacing.xs))
         Text(text, style = SessionsType.caption.copy(fontWeight = FontWeight.SemiBold), color = ink)
     }
+}
+
+/**
+ * "Booked ✓": a held place, quiet, its check after the word — no tone, which a brand's themed
+ * surface can't be trusted to carry. The web sheet's and iPhone's booked tag.
+ */
+@Composable
+fun BookedBadge(text: String) {
+    StatusBadge(text, StatusTone.Neutral, androidx.compose.material.icons.Icons.Filled.CheckCircle, iconAtEnd = true)
 }
 
 /** Section title with an optional trailing text action ("See All"). */

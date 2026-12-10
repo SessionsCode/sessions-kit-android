@@ -378,6 +378,8 @@ internal fun ProductDto.toProduct(): Product {
     val myBooking: MyBookingDto? = null,
     /** A queued or offered place, which `myBooking` leaves out. */
     val myWaitlistBooking: MyBookingDto? = null,
+    /** The places the viewer booked for somebody else, each its own booking and order. */
+    val myGuestBookings: List<GuestBookingDto> = emptyList(),
     val paymentResolution: PaymentResolutionDto? = null,
     val availability: String? = null,
     /** When cancelling stops being free; null when it never is (or the policy has no window). */
@@ -500,6 +502,23 @@ internal fun BillingLineupDto.toBillingLineup() = Lineup(
     /** The held spot on a spot-map class; null without one. */
     val spot: SpotRefDto? = null,
 )
+/** A place the viewer booked for somebody else on the session. */
+@Serializable internal data class GuestBookingDto(
+    val id: Id,
+    val status: String,
+    @Contextual val createdAt: Instant? = null,
+    val confirmationCode: String? = null,
+    val participant: GuestParticipantDto? = null,
+    val spot: SpotRefDto? = null,
+    val items: List<BookingItemDto> = emptyList(),
+    val purchase: PurchaseTotalDto? = null,
+) {
+    /** What paid for the guest's place, read as the viewer's own booking's is. */
+    fun payment(): BookingPayment = MyBookingDto(id = id, status = status, items = items, purchase = purchase).payment()
+}
+@Serializable internal data class GuestParticipantDto(val id: Id, val name: String? = null, val avatar: GuestAvatarDto? = null)
+@Serializable internal data class GuestAvatarDto(val url: String? = null, val thumbhash: String? = null)
+
 @Serializable data class RefundRowDto(val amount: Int = 0, val source: String = "")
 @Serializable data class CancellationPreviewDto(
     val refundAmount: Int = 0,
@@ -677,6 +696,20 @@ internal fun SessionDetailDto.toDetail(): SessionDetail {
                 payment = it.payment(),
                 confirmationCode = it.confirmationCode?.takeIf { code -> code.isNotBlank() },
                 spotLabel = it.spot?.label?.takeIf { label -> label.isNotBlank() },
+            )
+        },
+        // A guest with no name is an unnamed ticket, counted in the "Added" step's "2 guests"; a
+        // cancelled one has no place left to show.
+        guests = myGuestBookings.mapNotNull { guest ->
+            if (guest.status == "cancelled") return@mapNotNull null
+            BookedGuest(
+                id = guest.id,
+                name = guest.participant?.name?.takeIf { it.isNotBlank() },
+                avatarUrl = guest.participant?.avatar?.url,
+                spotId = guest.spot?.id,
+                spotLabel = guest.spot?.label?.takeIf { it.isNotBlank() },
+                payment = guest.payment(),
+                confirmationCode = guest.confirmationCode?.takeIf { it.isNotBlank() },
             )
         },
         paymentOptions = paymentResolution?.options.orEmpty().mapNotNull { it.toPaymentOption() },

@@ -653,15 +653,34 @@ fun spotLabelCenter(spot: SpotMapSpot, center: Offset, mapScale: Float): Offset 
     )
 }
 
-/** How wide a face is drawn on a spot, in pixels: most of the room its number has. */
-internal fun spotFaceDiameter(spot: SpotMapSpot, mapScale: Float): Float {
+/**
+ * Where an occupant's face sits on [spot] around [center], and how wide, in pixels: the web's
+ * `occupantPlacement`. On a long drawing whose number sits off its middle (a reformer, a bench) the
+ * face takes the far end, sized to the short side, and the number keeps its place; on a seat or a
+ * dot the face takes the number's place, as large as fits. iPhone's `occupantPlacement`.
+ */
+internal fun spotOccupantPlacement(spot: SpotMapSpot, center: Offset, mapScale: Float): Pair<Offset, Float> {
     val drawing = spot.icon?.let { SPOT_ICON_DRAWINGS[it] }?.takeIf { !spot.wheelchair }
-    val room = min(spot.cellWidth, spot.cellDepth) * SPOT_ICON_FILL * mapScale
-    val across = drawing?.let { min(it.width, it.depth) * it.scale(spot.cellWidth, spot.cellDepth) * mapScale } ?: room
-    return max(across, room * 0.7f) * 0.82f
+        ?: return center to min(spot.cellWidth, spot.cellDepth) * SPOT_ICON_FILL * mapScale * 0.98f
+    val scale = drawing.scale(spot.cellWidth, spot.cellDepth) * mapScale
+    val width = drawing.width * scale
+    val depth = drawing.depth * scale
+    val radians = Math.toRadians(spot.rotation.toDouble())
+    val cos = kotlin.math.cos(radians).toFloat()
+    val sin = kotlin.math.sin(radians).toFloat()
+    fun turned(x: Float, y: Float) = Offset(x * cos - y * sin, x * sin + y * cos)
+    val lx = drawing.labelX * scale
+    val ly = drawing.labelY * scale
+    val long = max(width, depth)
+    val short = min(width, depth)
+    return if (long >= short * 1.8f && kotlin.math.hypot(lx, ly) >= short * 0.45f) {
+        center + turned(-lx, -ly) to short * 1.1f
+    } else {
+        center + turned(lx, ly) to short * 0.98f
+    }
 }
 
-/** The occupants' faces over a drawn map, each on its spot's number point. Decorative: the map's semantics name the spots. */
+/** The occupants' faces over a drawn map, each clear of its spot's number where the spot is long enough. Decorative: the map's semantics name the spots. */
 @Composable
 internal fun SpotOccupantFaces(spots: List<SpotMapSpot>, occupants: Map<String, SpotOccupant>, geometry: MapGeometry) {
     if (occupants.isEmpty()) return
@@ -669,8 +688,8 @@ internal fun SpotOccupantFaces(spots: List<SpotMapSpot>, occupants: Map<String, 
     val brand = LocalBrandTheme.current
     spots.forEach { spot ->
         val occupant = occupants[bareSpotId(spot.id)] ?: return@forEach
-        val at = spotLabelCenter(spot, geometry.point(spot.x, spot.y), geometry.scale)
-        val diameterPx = with(density) { spotFaceDiameter(spot, geometry.scale).coerceIn(14.dp.toPx(), 34.dp.toPx()) }
+        val (at, size) = spotOccupantPlacement(spot, geometry.point(spot.x, spot.y), geometry.scale)
+        val diameterPx = with(density) { size.coerceIn(14.dp.toPx(), 48.dp.toPx()) }
         val diameter = with(density) { diameterPx.toDp() }
         Avatar(
             imageUrl = occupant.imageUrl,

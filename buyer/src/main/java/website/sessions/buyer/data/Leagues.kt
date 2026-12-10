@@ -875,7 +875,12 @@ internal object LeagueFormat {
     val status: String? = null,
     /** Read by the session checkout (`RegisterForActivity`, `CompleteCheckout`) for the booked view's chip. */
     val confirmationCode: String? = null,
-)
+    /** The order's receipt, for the booked payment card's View receipt; the session checkout asks. */
+    val receipt: ReceiptUrlDto? = null,
+) {
+    /** The receipt to open, once the order is no longer pending. */
+    val receiptUrl: String? get() = receipt?.url?.takeIf { status != "pending" }
+}
 @Serializable internal data class EntryCheckoutData(val checkout: EntryCheckoutPayload)
 @Serializable internal data class EntryCheckoutPayload(
     val purchase: EntryPurchaseDto? = null,

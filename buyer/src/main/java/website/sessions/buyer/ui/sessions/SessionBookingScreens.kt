@@ -9,6 +9,7 @@ import website.sessions.core.design.SpotMapAccessKind
 import website.sessions.core.design.SpotMapAccessSwatch
 import website.sessions.core.design.SpotMapCanvas
 import website.sessions.core.design.SpotMapTurn
+import website.sessions.core.design.SpotMapZoomScroll
 import website.sessions.core.design.turned
 import website.sessions.buyer.ui.util.openMaps
 import website.sessions.buyer.ui.session.CheckInPlace
@@ -105,7 +106,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.sizeIn
@@ -155,6 +155,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -208,6 +209,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import androidx.compose.material.icons.filled.HourglassTop
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Warning
@@ -460,6 +463,8 @@ class SessionBookingViewModel(
          */
         val ticketQuote: List<Id>? = null,
         val holding: Boolean = false,
+        /** The holds `holding` waits on are all seat taps': another tap may still join them. */
+        val seatTapping: Boolean = false,
         val seatMessage: UiText? = null,
         val creditId: Id? = null,
         /**
@@ -850,6 +855,26 @@ class SessionBookingViewModel(
     /** Bumped whenever the picks are let go or kept: a hold reply from before is stale. */
     private var pickGeneration = 0
 
+    /** Seat taps the map has shown whose holds or releases are still on their way — see [runSeatTap]. */
+    private var seatTapsPending = 0
+    private val seatTapQueue = Mutex()
+
+    /** Bare ids picked on the map whose hold hasn't answered yet, counted per tap: a seat read meanwhile mustn't drop them. */
+    private val pendingSeatIds = mutableMapOf<String, Int>()
+
+    /** Bare ids let go on the map whose release hasn't gone out yet: a seat read meanwhile still sees them held. */
+    private val pendingReleaseIds = mutableMapOf<String, Int>()
+
+    /** Counts every tap the map shows, so a refused tap knows whether another came after it. */
+    private var seatTapCount = 0
+
+    private fun MutableMap<String, Int>.count(ids: List<String>) = ids.forEach { this[it] = (this[it] ?: 0) + 1 }
+
+    private fun MutableMap<String, Int>.uncount(ids: List<String>) = ids.forEach { id ->
+        val left = (this[id] ?: 1) - 1
+        if (left > 0) this[id] = left else remove(id)
+    }
+
     /**
      * Bare ids of the seats this picker held itself. Leaving lets only these
      * go: a seat the key already held (from the booking screen, say) stays.
@@ -1043,7 +1068,7 @@ class SessionBookingViewModel(
                 val result = repository.sectionSeats(
                     s.detail.id, section.id, s.holderKey, held, section.name.takeIf { sections.size > 1 }, s.maxSeats,
                 ) ?: throw SeatMapMissing()
-                held = held ?: result.heldSpotIds.map { SpotIds.bare(it.raw) }.ifEmpty { null }
+                held = held ?: result.heldSpotIds.map { SpotIds.bare(it.raw) }.filter { it !in pendingReleaseIds }.ifEmpty { null }
                 result.seats
             }
             _state.update { current ->
@@ -1128,8 +1153,8 @@ class SessionBookingViewModel(
     /** The picks still held, plus seats the key holds that weren't picked here yet. */
     private fun mergePicks(previous: List<String>, loaded: List<Seat>, held: Set<String>): List<String> {
         val loadedIds = loaded.map { it.bareId }.toSet()
-        val kept = previous.filter { it in held || it !in loadedIds }
-        return kept + loaded.map { it.bareId }.filter { it in held && it !in kept }
+        val kept = previous.filter { it in held || it !in loadedIds || it in pendingSeatIds }
+        return kept + loaded.map { it.bareId }.filter { it in held && it !in kept && it !in pendingReleaseIds }
     }
 
     /** The most seats this addition takes, fixed as picking starts with nothing picked. */
@@ -1143,19 +1168,30 @@ class SessionBookingViewModel(
      */
     private fun togglePick(seat: Seat) {
         val s = _state.value ?: return
-        if (s.holding) return
+        if (seatTapsBlocked(s)) return
         _state.update { it?.copy(seatMessage = null) }
         when (val tap = SeatLayout.tap(seat, s.seats, s.heldSeatIds) ?: return) {
             is SeatLayout.Tap.Release -> {
-                _state.update { it?.copy(holding = true) }
-                viewModelScope.launch {
+                // Gone from the pick at once; the release follows.
+                seatTapCount++
+                heldHere -= tap.ids.toSet()
+                _state.update { st -> st?.withPick(st.heldSeatIds - tap.ids.toSet()) }
+                val generation = pickGeneration
+                pendingReleaseIds.count(tap.ids)
+                runSeatTap {
                     try {
                         repository.release(s.detail.id, s.holderKey, s.idsOf(tap.ids))
-                        heldHere -= tap.ids.toSet()
-                        _state.update { st -> st?.copy(holding = false)?.withPick(st.heldSeatIds - tap.ids.toSet()) }
                     } catch (e: Exception) {
                         e.rethrowIfCancellation()
-                        _state.update { it?.copy(holding = false, seatMessage = e.userText(s.holdFailedMessage)) }
+                        // Still held: back in the pick, with why — unless the pick has closed since.
+                        if (generation == pickGeneration) {
+                            heldHere += tap.ids
+                            _state.update { st ->
+                                st?.copy(seatMessage = e.userText(s.holdFailedMessage))?.withPick(st.heldSeatIds + tap.ids.filterNot { it in st.heldSeatIds })
+                            }
+                        }
+                    } finally {
+                        pendingReleaseIds.uncount(tap.ids)
                     }
                 }
             }
@@ -1179,48 +1215,54 @@ class SessionBookingViewModel(
             }
             return
         }
-        _state.update { it?.copy(holding = true) }
+        // Picked at once, as the web's map does; the hold follows.
+        val tapped = ++seatTapCount
+        _state.update { st -> st?.withPick(st.heldSeatIds + added.filterNot { it in st.heldSeatIds }) }
+        pendingSeatIds.count(added)
         val generation = pickGeneration
-        viewModelScope.launch {
-            val (held, error) = try {
-                repository.holdAll(s.detail.id, s.idsOf(ids), s.holderKey)
-            } catch (e: Exception) {
-                e.rethrowIfCancellation()
-                if (generation == pickGeneration) {
-                    _state.update { it?.copy(holding = false, seatMessage = e.userText(s.holdFailedMessage)) }
-                }
-                return@launch
+        runSeatTap {
+            try {
+                settlePick(s, seat, ids, added, before, tapped, generation)
+            } finally {
+                pendingSeatIds.uncount(added)
             }
-            if (generation != pickGeneration) {
-                // Landed after the picks were let go: drop it, and let what it newly held go too.
-                val back = s.idsOf(added.filter { it in held })
-                if (back.isNotEmpty()) {
-                    CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-                        runCatching { repository.release(s.detail.id, s.holderKey, back) }
-                    }
-                }
-                return@launch
-            }
-            if (ids.all { it in held }) {
-                heldHere += added
-                _state.update { st -> st?.copy(holding = false)?.withPick(st.heldSeatIds + added.filterNot { it in st.heldSeatIds }) }
-                return@launch
-            }
-            // Half a pair is no pick: what was newly held goes back; a picked space that came back
-            // lost is gone from the pick.
-            runCatching { repository.release(s.detail.id, s.holderKey, s.idsOf(added.filter { it in held })) }
-            val lost = ids.firstOrNull { it !in held } ?: seat.bareId
-            val message = when {
-                lost != seat.bareId -> UiText.Res(R.string.session_booking_space_taken, seat.label)
-                error != null -> error.orUiText(s.holdFailedMessage)
-                else -> UiText.Res(s.seatTakenMessage, seat.label)
-            }
-            _state.update { st ->
-                st?.copy(holding = false, seatMessage = message)?.withPick(st.heldSeatIds.filter { it !in ids || it in held })
-            }
-            heldHere.retainAll(_state.value?.heldSeatIds.orEmpty().toSet())
-            loadSeats(seatedSections(s))
         }
+    }
+
+    /** The hold behind a pick the map already shows. */
+    private suspend fun settlePick(s: State, seat: Seat, ids: List<String>, added: List<String>, before: List<String>, tapped: Int, generation: Int) {
+        val (held, error) = try {
+            repository.holdAll(s.detail.id, s.idsOf(ids), s.holderKey)
+        } catch (e: Exception) {
+            e.rethrowIfCancellation()
+            if (generation == pickGeneration) unpick(s, ids, emptySet(), before, tapped, emptyList(), e.userText(s.holdFailedMessage))
+            return
+        }
+        if (generation != pickGeneration) {
+            // Landed after the picks were let go: drop it, and let what it newly held go too.
+            val back = s.idsOf(added.filter { it in held })
+            if (back.isNotEmpty()) {
+                CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                    runCatching { repository.release(s.detail.id, s.holderKey, back) }
+                }
+            }
+            return
+        }
+        if (ids.all { it in held }) {
+            heldHere += added
+            return
+        }
+        // Half a pair is no pick: what was newly held goes back; a picked space that came back
+        // lost is gone from the pick.
+        val lost = ids.firstOrNull { it !in held } ?: seat.bareId
+        val message = when {
+            lost != seat.bareId -> UiText.Res(R.string.session_booking_space_taken, seat.label)
+            error != null -> error.orUiText(s.holdFailedMessage)
+            else -> UiText.Res(s.seatTakenMessage, seat.label)
+        }
+        unpick(s, ids, held, before, tapped, emptyList(), message)
+        heldHere.retainAll(_state.value?.heldSeatIds.orEmpty().toSet())
+        loadSeats(seatedSections(s))
     }
 
     /**
@@ -1235,7 +1277,7 @@ class SessionBookingViewModel(
         val spots = picksToRelease(s.picked, heldHere)
         heldHere.clear()
         _state.update { st ->
-            st?.copy(pickCap = null, seatMessage = null, holding = false)?.withPick(emptyList())
+            st?.copy(pickCap = null, seatMessage = null, holding = stillHolding)?.withPick(emptyList())
         }
         if (spots.isEmpty()) return
         // Outlives the sheet that asked: the release has to reach the server.
@@ -1248,7 +1290,7 @@ class SessionBookingViewModel(
     fun keepPicks() {
         pickGeneration++
         heldHere.clear()
-        _state.update { it?.copy(heldSeatIds = emptyList(), pickCap = null, seatMessage = null, holding = false) }
+        _state.update { it?.copy(heldSeatIds = emptyList(), pickCap = null, seatMessage = null, holding = stillHolding) }
     }
 
     // endregion
@@ -1261,7 +1303,7 @@ class SessionBookingViewModel(
     fun toggleSeat(seat: Seat) {
         val s = _state.value ?: return
         if (s.multiPick) return togglePick(seat)
-        if (s.holding || s.submitting || s.booked) return
+        if (seatTapsBlocked(s) || s.submitting || s.booked) return
         // A party picks a spot a person: a tap adds one while someone still needs a spot, and a
         // full party's tap on another spot does nothing — the web's multi-select map. Let one go
         // first (on the map or its row) to move them.
@@ -1272,20 +1314,101 @@ class SessionBookingViewModel(
             if (s.seatDriven) _state.update { it?.copy(seatMessage = UiText.Res(R.string.session_booking_max_per_order, s.maxSeats)) }
             return
         }
-        _state.update { it?.copy(seatMessage = null, holding = true) }
-        viewModelScope.launch {
-            when (tap) {
-                is SeatLayout.Tap.Release -> release(s, tap.ids)
-                is SeatLayout.Tap.Hold -> hold(s, seat, tap)
+        // The map answers the tap at once, as the web's does: the hold or release follows behind
+        // it, and a seat the server refuses comes back out of the pick with the reason.
+        when (tap) {
+            is SeatLayout.Tap.Release -> {
+                seatTapCount++
+                _state.update {
+                    it?.copy(seatMessage = null, heldSeatIds = it.heldSeatIds - tap.ids.toSet())
+                        ?.fittingTicketsToPick(before = it.heldSeatIds.size)?.withCoveringCredit()
+                }
+                pendingReleaseIds.count(tap.ids)
+                runSeatTap {
+                    try {
+                        runCatching { repository.release(s.detail.id, s.holderKey, s.idsOf(tap.ids)) }
+                    } finally {
+                        pendingReleaseIds.uncount(tap.ids)
+                    }
+                    requote()
+                }
+            }
+            is SeatLayout.Tap.Hold -> {
+                val before = s.heldSeatIds
+                val kept = before.filterNot { it in tap.releasing }
+                _state.update {
+                    it?.copy(seatMessage = null, heldSeatIds = kept + tap.ids.filterNot { id -> id in kept })
+                        ?.fittingTicketsToPick(before = it.heldSeatIds.size)?.withCoveringCredit()
+                }
+                val tapped = ++seatTapCount
+                pendingSeatIds.count(tap.ids)
+                runSeatTap {
+                    try {
+                        hold(s, seat, tap, before = before, tapped = tapped)
+                    } finally {
+                        pendingSeatIds.uncount(tap.ids)
+                    }
+                }
             }
         }
+    }
+
+    /**
+     * A seat tap's trip to the server, after the map has shown it. Taps keep coming while one is on
+     * its way, so their holds and releases go out one after another, in the order they were tapped
+     * (the queue is fair). Continue, and anything else that holds seats, waits on `holding` until
+     * the last has answered.
+     */
+    private fun runSeatTap(work: suspend () -> Unit) {
+        seatTapsPending++
+        _state.update { it?.copy(holding = true, seatTapping = true) }
+        viewModelScope.launch {
+            try {
+                seatTapQueue.withLock { work() }
+            } finally {
+                seatTapsPending--
+                if (seatTapsPending == 0) _state.update { it?.copy(holding = false, seatTapping = false) }
+            }
+        }
+    }
+
+    /** A seat tap waits only on a hold that isn't a tap's — a ticket stepper's seat, Clear. Taps behind taps don't. */
+    private fun seatTapsBlocked(s: State) = s.holding && seatTapsPending == 0
+
+    /** Whether a hold still on its way should leave `holding` set: a seat tap queued behind it. */
+    private val stillHolding get() = seatTapsPending > 0
+
+    /**
+     * Takes back a tap the server didn't hold. When nothing was tapped since ([tapped] is still the
+     * last tap), the pick goes back to what it was ([before] — a seat a swap was leaving is still held, so it stays the buyer's), less
+     * any seat the hold lost. Otherwise just this tap's seats leave the pick, and a seat the swap was
+     * leaving is let go. What the hold newly took goes back.
+     */
+    private suspend fun unpick(s: State, ids: List<String>, held: Set<String>, before: List<String>, tapped: Int, releasing: List<String>, message: UiText?) {
+        val lost = ids.filter { it !in held }.toSet()
+        var letGo = emptyList<String>()
+        _state.update { st ->
+            st ?: return@update null
+            val next = if (tapped == seatTapCount) {
+                letGo = emptyList()
+                before.filter { it !in lost }
+            } else {
+                st.heldSeatIds.filterNot { it in ids && (it !in before || it in lost) }.also { n -> letGo = releasing.filter { it !in n } }
+            }
+            val fitted = st.copy(heldSeatIds = next, seatMessage = message ?: st.seatMessage).fittingTicketsToPick(before = st.heldSeatIds.size)
+            if (st.multiPick) fitted else fitted.withCoveringCredit()
+        }
+        val now = _state.value?.heldSeatIds.orEmpty()
+        val back = ids.filter { it in held && it !in now } + letGo
+        if (back.isNotEmpty()) runCatching { repository.release(s.detail.id, s.holderKey, s.idsOf(back)) }
+        requote()
     }
 
     /** Lets [ids] go, and — where every seat is a ticket — a ticket with each; [type]'s first when a − asked. */
     private suspend fun release(s: State, ids: List<String>, type: TicketType? = null) {
         runCatching { repository.release(s.detail.id, s.holderKey, s.idsOf(ids)) }
         _state.update {
-            it?.copy(heldSeatIds = it.heldSeatIds - ids.toSet(), holding = false)?.fittingTicketsToPick(before = it.heldSeatIds.size, type = type)
+            it?.copy(heldSeatIds = it.heldSeatIds - ids.toSet(), holding = stillHolding)?.fittingTicketsToPick(before = it.heldSeatIds.size, type = type)
                 ?.withCoveringCredit()
         }
         requote()
@@ -1329,17 +1452,32 @@ class SessionBookingViewModel(
         viewModelScope.launch { release(s, dropped, type) }
     }
 
-    private suspend fun hold(s: State, seat: Seat, tap: SeatLayout.Tap.Hold, type: TicketType? = null) {
+    /**
+     * Holds [tap]'s seats. A tap the map already shows as picked passes [before] (the pick before
+     * it) and [tapped] (its place in the taps), and a refusal takes it back ([unpick]); a ticket
+     * stepper's seat, held before it shows, passes neither.
+     */
+    private suspend fun hold(
+        s: State,
+        seat: Seat,
+        tap: SeatLayout.Tap.Hold,
+        type: TicketType? = null,
+        before: List<String>? = null,
+        tapped: Int = 0,
+    ) {
+        val shown = before != null
         val (held, error, expiresAt) = try {
             repository.holdAll(s.detail.id, s.idsOf(tap.ids), s.holderKey, s.admissionToken)
         } catch (e: Exception) {
             e.rethrowIfCancellation()
-            _state.update { it?.copy(holding = false, seatMessage = e.userText(s.holdFailedMessage)) }
+            if (shown) unpick(s, tap.ids, emptySet(), before!!, tapped, tap.releasing, e.userText(s.holdFailedMessage))
+            else _state.update { it?.copy(holding = stillHolding, seatMessage = e.userText(s.holdFailedMessage)) }
             return
         }
         // A turn that ran out while picking: the hold was refused, and the screen goes back to the line.
         if (held.isEmpty() && s.admissionLapsed) {
-            _state.update { it?.copy(holding = false, seatMessage = error.orUiText(s.holdFailedMessage)) }
+            if (shown) unpick(s, tap.ids, emptySet(), before!!, tapped, tap.releasing, error.orUiText(s.holdFailedMessage))
+            else _state.update { it?.copy(holding = stillHolding, seatMessage = error.orUiText(s.holdFailedMessage)) }
             rejoinIfAdmissionLapsed()
             return
         }
@@ -1347,9 +1485,13 @@ class SessionBookingViewModel(
         if (tap.ids.all { it in held }) {
             _state.update { current ->
                 current ?: return@update null
-                val pick = kept + tap.ids.filterNot { it in kept }
-                current.copy(heldSeatIds = pick, holding = false, seatHoldExpiresAt = expiresAt ?: current.seatHoldExpiresAt)
-                    .fittingTicketsToPick(before = current.heldSeatIds.size, type = type).withCoveringCredit()
+                if (shown) {
+                    current.copy(seatHoldExpiresAt = expiresAt ?: current.seatHoldExpiresAt)
+                } else {
+                    val pick = kept + tap.ids.filterNot { it in kept }
+                    current.copy(heldSeatIds = pick, holding = stillHolding, seatHoldExpiresAt = expiresAt ?: current.seatHoldExpiresAt)
+                        .fittingTicketsToPick(before = current.heldSeatIds.size, type = type).withCoveringCredit()
+                }
             }
             runCatching { repository.release(s.detail.id, s.holderKey, s.idsOf(tap.releasing)) }
             requote()
@@ -1358,7 +1500,6 @@ class SessionBookingViewModel(
         // Half a pair is no pick: a space without the companion it was taken for, or a companion the
         // hold refused alone. What was newly held goes back; a seat already theirs that came back lost
         // is gone from the pick.
-        runCatching { repository.release(s.detail.id, s.holderKey, s.idsOf(tap.ids.filter { it in held && it !in kept })) }
         val lost = tap.ids.firstOrNull { it !in held } ?: seat.bareId
         val message = when {
             // The space beside the tapped companion is the news.
@@ -1366,9 +1507,14 @@ class SessionBookingViewModel(
             error != null -> error.orUiText(s.holdFailedMessage)
             else -> UiText.Res(s.seatTakenMessage, seat.label)
         }
-        _state.update { current ->
-            current?.copy(heldSeatIds = kept.filter { it !in tap.ids || it in held }, holding = false, seatMessage = message)
-                ?.fittingTicketsToPick(before = current.heldSeatIds.size)?.withCoveringCredit()
+        if (shown) {
+            unpick(s, tap.ids, held, before!!, tapped, tap.releasing, message)
+        } else {
+            runCatching { repository.release(s.detail.id, s.holderKey, s.idsOf(tap.ids.filter { it in held && it !in kept })) }
+            _state.update { current ->
+                current?.copy(heldSeatIds = kept.filter { it !in tap.ids || it in held }, holding = stillHolding, seatMessage = message)
+                    ?.fittingTicketsToPick(before = current.heldSeatIds.size)?.withCoveringCredit()
+            }
         }
         loadSeats(seatedSections(s))
     }
@@ -3618,7 +3764,12 @@ private fun SeatsCard(
 private fun PickedSeats(s: SessionBookingViewModel.State, vm: SessionBookingViewModel) {
     val brand = LocalBrandTheme.current
     val picked = s.heldSeatsInOrder
-    Row(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }, verticalAlignment = Alignment.CenterVertically) {
+    // As tall before the first pick as Clear makes it after, so the map under it never jumps —
+    // a quick second tap would land a row off.
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { liveRegion = LiveRegionMode.Polite },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         FlowRow(
             Modifier.weight(1f),
             horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
@@ -3631,7 +3782,7 @@ private fun PickedSeats(s: SessionBookingViewModel.State, vm: SessionBookingView
                         .align(Alignment.CenterVertically)
                         .clip(brand.radii.roundShape)
                         .background(lerp(brand.surfacePrimaryBackground, brand.accent, 0.16f))
-                        .clickable(enabled = !s.holding, onClickLabel = letGo) { vm.toggleSeat(seat) }
+                        .clickable(enabled = !s.holding || s.seatTapping, onClickLabel = letGo) { vm.toggleSeat(seat) }
                         .padding(start = Spacing.sm, end = Spacing.xs, top = 4.dp, bottom = 4.dp)
                         .semantics(mergeDescendants = true) { contentDescription = letGo },
                     verticalAlignment = Alignment.CenterVertically,
@@ -3732,6 +3883,8 @@ private fun SeatMap(s: SessionBookingViewModel.State, onTap: (Seat) -> Unit) {
     val roomNames = website.sessions.core.design.SpotMapMarking.spokenNames(markings, stage?.takeIf { it.labelDisplay == "none" }?.label)
     val seatMapLabel = if (roomNames.isEmpty()) seatMapName else "$seatMapName, $roomNames"
     val stageLabel = stage?.let { it.label ?: stringResource(if (it.isScreen) R.string.session_booking_screen else R.string.session_booking_stage) }
+    // How far the map is drawn in: 1 is fitted. Another section opens fitted.
+    var zoom by remember(s.selectedSectionId) { mutableFloatStateOf(1f) }
 
     BoxWithConstraints(Modifier.fillMaxWidth().clip(brand.radii.nested.mdShape).background(colors.backdrop)) {
         val available = with(density) { maxWidth.toPx() }.toDouble()
@@ -3743,7 +3896,8 @@ private fun SeatMap(s: SessionBookingViewModel.State, onTap: (Seat) -> Unit) {
         val turned = SpotMapTurn.decideTurn((maxX - minX).toFloat(), (maxY - minY).toFloat(), available.toFloat(), (available * 0.75).toFloat())
         val extentX = if (turned) maxY - minY else maxX - minX
         val extentY = if (turned) maxX - minX else maxY - minY
-        val scale = max(available / extentX, minimumSeat / (seatRadius * 2))
+        val fitted = max(available / extentX, minimumSeat / (seatRadius * 2))
+        val scale = fitted * zoom
         val widthPx = max(available, extentX * scale)
         val heightPx = extentY * scale
         // Every map point is drawn through here, so the seats, the stage, the street and a tap
@@ -3756,7 +3910,11 @@ private fun SeatMap(s: SessionBookingViewModel.State, onTap: (Seat) -> Unit) {
         val letterStyle = SessionsType.caption.copy(fontWeight = FontWeight.Medium, color = colors.rowLetter)
         val stageLabelStyle = SessionsType.caption.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, color = colors.stageLabel)
 
-        Box(Modifier.horizontalScroll(rememberScrollState())) {
+        SpotMapZoomScroll(
+            fittedHeight = with(density) { (extentY * fitted).toFloat().toDp() },
+            zoom = zoom,
+            onZoomChange = { zoom = it },
+        ) {
             Canvas(
                 Modifier
                     .width(with(density) { widthPx.toFloat().toDp() })

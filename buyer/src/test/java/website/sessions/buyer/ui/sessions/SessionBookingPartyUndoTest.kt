@@ -30,6 +30,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import website.sessions.buyer.data.BookingParty
+import website.sessions.buyer.data.Seat
 import website.sessions.buyer.data.SessionBookingRepository
 import website.sessions.buyer.data.SpotHolderKeys
 import website.sessions.core.graphql.GraphQlClient
@@ -61,6 +62,10 @@ class SessionBookingPartyUndoTest {
         val calls: MutableList<Pair<String, JsonObject>> = Collections.synchronizedList(mutableListOf())
         /** When set, a ReleaseSpots answers only once it opens: a release still in flight. */
         @Volatile var releaseGate: CountDownLatch? = null
+        /** When set, a HoldSpots answers only once it opens: a hold still in flight. */
+        @Volatile var holdGate: CountDownLatch? = null
+        /** Bare spot ids a HoldSpots refuses, as taken by somebody faster. */
+        @Volatile var refused: Set<String> = emptySet()
 
         private fun spot(index: Int) =
             """{"id":"gid://Sessions/Spot/hall-2-$index","label":"C${index + 1}","rowLabel":"C","spotLabel":"${index + 1}","rowIndex":2,"x":${index * 1.4},"y":5.7,"rotation":0,"kind":"spot","accessible":false,"obstructedView":false,"holdReason":null}"""
@@ -112,9 +117,12 @@ class SessionBookingPartyUndoTest {
                 "SessionBooking" -> booking
                 "SessionSectionSpots" -> section
                 "HoldSpots" -> {
+                    holdGate?.await(5, TimeUnit.SECONDS)
                     val asked = variables["spots"]!!.jsonArray.map { it.jsonObject["id"]!!.jsonPrimitive.content }
-                    val held = asked.joinToString(",") { """{"id":"$it","label":"C"}""" }
-                    """{"data":{"holdSpots":{"heldSpots":[$held],"unavailableSpots":[],"expiresAt":null,"errors":[]}}}"""
+                    val (lost, kept) = asked.partition { it.substringAfterLast('/') in refused }
+                    val held = kept.joinToString(",") { """{"id":"$it","label":"C"}""" }
+                    val gone = lost.joinToString(",") { """{"id":"$it","label":"C"}""" }
+                    """{"data":{"holdSpots":{"heldSpots":[$held],"unavailableSpots":[$gone],"expiresAt":null,"errors":[]}}}"""
                 }
                 "ReleaseSpots" -> releaseGate?.await(5, TimeUnit.SECONDS).let { """{"data":{"releaseSpots":{"releasedCount":1,"errors":[]}}}""" }
                 else -> """{"data":null}"""
@@ -235,6 +243,70 @@ class SessionBookingPartyUndoTest {
         assertEquals("hall-2-4", removed.spot)
         eventually("C5 is let go") { vm.s.partySpots == listOf("hall-2-0") }
         return removed
+    }
+
+    @Test fun aTappedSpotShowsPickedBeforeItsHoldAnswers() {
+        val server = FakeServer(seated = true)
+        val vm = model(server)
+        eventually("the spots load") { vm.s.seatsParty && vm.s.seats.size == 6 }
+        val gate = CountDownLatch(1)
+        server.holdGate = gate
+        onMain { vm.toggleSeat(vm.s.seats.first { it.bareId == "hall-2-0" }) }
+        onMain {
+            // Picked on the map at once; Continue waits on the hold.
+            assertEquals(listOf("hall-2-0"), vm.s.heldSeatIds)
+            assertEquals(Seat.State.Selected, vm.s.seats.first { it.bareId == "hall-2-0" }.state)
+            assertTrue(vm.s.holding)
+        }
+        gate.countDown()
+        eventually("the hold answers") { vm.settled() }
+        onMain { assertEquals(listOf("hall-2-0"), vm.s.heldSeatIds) }
+    }
+
+    @Test fun tapsShowAtOnceAndHoldOneAfterAnother() {
+        val server = FakeServer(seated = true)
+        val vm = model(server)
+        eventually("the spots load") { vm.s.seatsParty && vm.s.seats.size == 6 }
+        onMain { vm.addPartyGuest(signedIn = true) }
+        eventually("the party is two") { vm.settled() && vm.s.maxSeats == 2 }
+        // Let go of any spot the party was given, so both taps are the buyer's.
+        onMain { vm.s.heldSeatIds.toList().forEach { id -> vm.toggleSeat(vm.s.seats.first { it.bareId == id }) } }
+        eventually("the party's spots are let go") { vm.settled() && vm.s.heldSeatIds.isEmpty() }
+        val gate = CountDownLatch(1)
+        server.holdGate = gate
+        val holdsBefore = server.calls.count { it.first == "HoldSpots" }
+        onMain {
+            vm.toggleSeat(vm.s.seats.first { it.bareId == "hall-2-0" })
+            vm.toggleSeat(vm.s.seats.first { it.bareId == "hall-2-3" })
+            assertEquals(listOf("hall-2-0", "hall-2-3"), vm.s.heldSeatIds)
+        }
+        // The second hold waits for the first to answer.
+        eventually("the first hold goes out") { server.calls.count { it.first == "HoldSpots" } == holdsBefore + 1 }
+        Thread.sleep(100)
+        assertEquals(holdsBefore + 1, server.calls.count { it.first == "HoldSpots" })
+        gate.countDown()
+        eventually("both holds answer") { vm.settled() }
+        val holds = server.calls.filter { it.first == "HoldSpots" }.drop(holdsBefore)
+            .map { call -> call.second["spots"]!!.jsonArray.map { it.jsonObject["id"]!!.jsonPrimitive.content.substringAfterLast('/') } }
+        assertEquals(listOf(listOf("hall-2-0"), listOf("hall-2-3")), holds)
+        onMain { assertEquals(listOf("hall-2-0", "hall-2-3"), vm.s.heldSeatIds) }
+    }
+
+    @Test fun aSpotTheHoldRefusesLeavesThePickWhenItAnswers() {
+        val server = FakeServer(seated = true)
+        val vm = model(server)
+        eventually("the spots load") { vm.s.seatsParty && vm.s.seats.size == 6 }
+        val gate = CountDownLatch(1)
+        server.holdGate = gate
+        server.refused = setOf("hall-2-2")
+        onMain { vm.toggleSeat(vm.s.seats.first { it.bareId == "hall-2-2" }) }
+        onMain { assertEquals(listOf("hall-2-2"), vm.s.heldSeatIds) }
+        gate.countDown()
+        eventually("the refusal takes it back") { vm.settled() && vm.s.heldSeatIds.isEmpty() }
+        onMain {
+            assertNotNull(vm.s.seatMessage)
+            assertEquals(Seat.State.Available, vm.s.seats.first { it.bareId == "hall-2-2" }.state)
+        }
     }
 
     @Test fun undoPutsAGuestBackInTheSpotTheyLetGo() {

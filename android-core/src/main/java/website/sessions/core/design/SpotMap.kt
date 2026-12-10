@@ -19,6 +19,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -438,12 +442,27 @@ fun SpotMapCanvas(
     val brand = LocalBrandTheme.current
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
+    // How far two fingers have drawn the map in: 1 is fitted. A map fitted to a fixed card never zooms.
+    var zoom by remember { mutableFloatStateOf(1f) }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val available = with(density) { maxWidth.toPx() }
-            val geometry = layout(spots, stage, drawnMarkings, available, with(density) { minimumSpot.toPx() }, fitHeight?.let { with(density) { it.toPx() } })
+            val minimum = with(density) { minimumSpot.toPx() }
+            val fitPx = fitHeight?.let { with(density) { it.toPx() } }
+            val geometry = layout(spots, stage, drawnMarkings, available, minimum, fitPx, if (fitHeight == null) zoom else 1f)
             val drawn = if (occupants.isEmpty()) spots else spots.map { it.withoutNumberUnder(occupants) }
-            androidx.compose.foundation.layout.Box(Modifier.horizontalScroll(rememberScrollState())) {
+            val scroller: @Composable (@Composable () -> Unit) -> Unit = { map ->
+                if (fitHeight != null) {
+                    androidx.compose.foundation.layout.Box(Modifier.horizontalScroll(rememberScrollState())) { map() }
+                } else {
+                    SpotMapZoomScroll(
+                        fittedHeight = with(density) { layout(spots, stage, drawnMarkings, available, minimum).height.toDp() },
+                        zoom = zoom,
+                        onZoomChange = { zoom = it },
+                    ) { map() }
+                }
+            }
+            scroller {
                 Canvas(
                     Modifier
                         .width(with(density) { geometry.width.toDp() })
@@ -495,7 +514,7 @@ internal data class MapGeometry(val minX: Float, val minY: Float, val scale: Flo
     fun point(x: Float, y: Float) = Offset((x - minX) * scale + inset.x, (y - minY) * scale + inset.y)
 }
 
-private fun layout(spots: List<SpotMapSpot>, stage: SpotMapStageShape?, markings: List<SpotMapMarking>, available: Float, minimumSpot: Float, fitHeight: Float? = null): MapGeometry {
+private fun layout(spots: List<SpotMapSpot>, stage: SpotMapStageShape?, markings: List<SpotMapMarking>, available: Float, minimumSpot: Float, fitHeight: Float? = null, zoom: Float = 1f): MapGeometry {
     val padding = 0.6f
     var minX = Float.POSITIVE_INFINITY
     var minY = Float.POSITIVE_INFINITY
@@ -528,7 +547,7 @@ private fun layout(spots: List<SpotMapSpot>, stage: SpotMapStageShape?, markings
         return MapGeometry(minX, minY, scale, available, fitHeight, Offset((available - extentX * scale) / 2, (fitHeight - extentY * scale) / 2))
     }
     val cell = spots.minOfOrNull { min(it.cellWidth, it.cellDepth) } ?: 1f
-    val scale = max(available / extentX, minimumSpot / max(cell, 0.001f))
+    val scale = max(available / extentX, minimumSpot / max(cell, 0.001f)) * zoom
     return MapGeometry(minX, minY, scale, max(available, extentX * scale), extentY * scale)
 }
 

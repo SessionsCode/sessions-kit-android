@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- core.design.SpotMapZoomScroll: the + and − in a spot map's corner, as the web map's zoom buttons. -->
+    <string name="spot_map_zoom_in">Zoom avant</string>
+    <string name="spot_map_zoom_out">Zoom arrière</string>
+</resources>

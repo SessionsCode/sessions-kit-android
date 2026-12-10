@@ -68,7 +68,10 @@ fun NavGraphBuilder.buyerDestinations(
 ) {
     buyerDestinationList.forEach { destination ->
         composable(destination.route, destination.arguments) { entry ->
-            scope(entry) { destination.content(entry.arguments, navController) }
+            // A session page grows out of the row that opened it (`sessionZoomDestination`).
+            ProvideNavAnimatedScope {
+                scope(entry) { destination.content(entry.arguments, navController) }
+            }
         }
     }
 }

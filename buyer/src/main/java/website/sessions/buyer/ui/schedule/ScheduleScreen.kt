@@ -91,6 +91,8 @@ import website.sessions.buyer.data.StaffRef
 import website.sessions.core.design.SessionCoverImage
 import website.sessions.buyer.ui.Routes
 import website.sessions.buyer.ui.session.SessionPreview
+import website.sessions.buyer.ui.SessionZoom
+import website.sessions.buyer.ui.sessionZoomSource
 import website.sessions.buyer.ui.ScreenScaffold
 import website.sessions.buyer.ui.appointments.BookingList
 import website.sessions.buyer.ui.appointments.BookingSectionViewModel
@@ -563,14 +565,20 @@ fun ScheduleRow(
     place: PlaceMarker? = null,
 ) {
     val booked = session.isViewerBooked
+    // The row the session page grows out of, once tapped, and shrinks back into.
+    val zoomRow = remember { Any() }
     ScheduleRowLayout(
+        modifier = Modifier.sessionZoomSource(session.id.raw, zoomRow),
         title = session.title,
         start = formatters.time(session.startAt),
         end = session.endAt?.let(formatters::time),
         tag = rowStateBadge(session.viewerBooking, session.room)?.let { if (booked) it.copy(filled = true) else it },
         instructors = session.instructors,
         cover = session.cover,
-        onClick = onClick,
+        onClick = {
+            SessionZoom.tap(zoomRow)
+            onClick()
+        },
         place = place,
         booked = booked,
     )
@@ -593,10 +601,11 @@ internal fun ScheduleRowLayout(
     onClick: () -> Unit,
     place: PlaceMarker? = null,
     booked: Boolean = false,
+    modifier: Modifier = Modifier,
 ) {
     val brand = LocalBrandTheme.current
     Box(
-        Modifier
+        modifier
             .fillMaxWidth()
             .height(IntrinsicSize.Min)
             .then(if (booked) Modifier.background(brand.accent.copy(alpha = BookedWashAlpha)) else Modifier),

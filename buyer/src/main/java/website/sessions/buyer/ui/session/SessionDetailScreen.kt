@@ -1,11 +1,32 @@
 package website.sessions.buyer.ui.session
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Dp
+import website.sessions.buyer.ui.LocalScreenChrome
+import website.sessions.buyer.ui.ScreenChrome
+import website.sessions.buyer.ui.sessionZoomDestination
+import website.sessions.buyer.ui.home.UnderStatusBar
+import website.sessions.core.design.rememberReduceMotion
+import website.sessions.core.util.businessZone
+import website.sessions.core.util.formatDayAndTime
+import website.sessions.core.util.formatShortDateTime
 import website.sessions.core.vocabulary.Vocabulary
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
 import website.sessions.buyer.ui.widget.BookingSurfaces
 import androidx.annotation.StringRes
 import website.sessions.buyer.ui.LocalBusiness
+import website.sessions.buyer.ui.LocalOpenBusinessPage
 import website.sessions.buyer.ui.util.businessCurrency
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -18,21 +39,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.ui.layout.ContentScale
-import coil.compose.AsyncImage
-import website.sessions.core.design.sessionsImageLoader
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.EventBusy
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.PersonAdd
-import androidx.compose.material.icons.outlined.PersonRemove
 import androidx.compose.material.icons.outlined.HighlightOff
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -58,6 +73,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -107,7 +123,6 @@ import website.sessions.buyer.data.SessionDetail
 import website.sessions.buyer.data.SessionOtherDates
 import website.sessions.buyer.data.StaffDetail
 import website.sessions.buyer.ui.Routes
-import website.sessions.buyer.ui.overPhotoButton
 import website.sessions.buyer.ui.schedule.PendingClassSchedule
 import website.sessions.core.design.Avatar
 import website.sessions.buyer.ui.PinnedActionBar
@@ -134,9 +149,7 @@ import website.sessions.buyer.ui.util.openMaps
 import java.time.Instant
 import java.time.ZoneId
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Check
@@ -217,8 +230,10 @@ fun SessionDetailScreen(
 
     // Share: the session's public page as a card, then the ways to send it.
     var sharing by remember { mutableStateOf(false) }
-    // The page's own heading says the title; the top bar says it once that has scrolled away.
-    var headingVisible by remember { mutableStateOf(true) }
+    // The page's own title says it; the bar's pill takes over once that title is half under the bar.
+    var headingGone by remember { mutableStateOf(false) }
+    // Several people lead it: the staff chip opens them all.
+    var showsStaffList by remember { mutableStateOf(false) }
     val shareable = status.valueOrNull?.takeIf { it.goUrl != null }
     if (sharing && shareable != null) {
         LinkShareSheet(
@@ -232,30 +247,44 @@ fun SessionDetailScreen(
         )
     }
 
-    // A session with a photo opens on it, the bar floating clear over it until the heading has
-    // scrolled away.
-    val leadsWithCover = status.valueOrNull?.let { !it.isLeagueFixture && it.coverImageUrl != null } == true
-    ScreenScaffold(
-        overPhoto = leadsWithCover && headingVisible,
-        // Only the loaded page and the row's preview draw the heading; a skeleton or a failure keeps the
-        // title in the bar.
-        title = if (headingVisible && (status is LoadStatus.Loaded || (preview != null && status !is LoadStatus.Failed))) {
-            ""
-        } else {
-            status.valueOrNull?.title ?: preview?.title ?: title.orEmpty()
-        },
-        onBack = { navController.popBackStack() },
-        actions = {
-            if (shareable != null) {
-                IconButton(
-                    onClick = { sharing = true },
-                    modifier = if (leadsWithCover && headingVisible) Modifier.overPhotoButton() else Modifier,
-                ) {
-                    Icon(Icons.Outlined.Share, contentDescription = shareActionLabel())
-                }
+    // A session with a photo opens on it, edge to edge up under the status bar and the bar, which
+    // holds only its buttons until the title has scrolled under it. A row that knew there was no
+    // photo opens on the title; a page opened from an id alone holds the photo's band, since most
+    // sessions have one.
+    val loadedNow = status.valueOrNull
+    val failed = status is LoadStatus.Failed
+    val leadsWithCover = when {
+        loadedNow != null -> !loadedNow.isLeagueFixture && loadedNow.coverImageUrl != null
+        failed -> false
+        else -> !vm.rowKnowsNoCover
+    }
+    val embedded = LocalScreenChrome.current == ScreenChrome.Embedded
+    val reduceMotion = rememberReduceMotion()
+    val business = chrome?.name?.takeIf { it.isNotBlank() }
+    val barZone = remember(chrome?.timezone) { businessZone(chrome?.timezone) }
+    // The pill's lines: the session's title, and "Thu, Dec 10 · 7:00 PM" on the business's clock.
+    val barTitle = loadedNow?.title ?: preview?.title ?: title.orEmpty()
+    val barWhen = (loadedNow?.startAt ?: preview?.startAt)?.let { formatShortDateTime(it, barZone) }
+    // "More from <business>": a host that pushes business pages (Go) opens the business's page,
+    // as iPhone does; one with the business's schedule in its graph (Blueprint) opens that from
+    // today; a host with neither (Sessions Kit) has no row.
+    val openBusinessPage = LocalOpenBusinessPage.current
+    val businessHandle = LocalBusiness.current.handle
+    val offersSchedule = remember(navController) { runCatching { navController.graph.findNode(Routes.SCHEDULE) != null }.getOrDefault(false) }
+    val openMoreFromBusiness: (() -> Unit)? = when {
+        openBusinessPage != null && businessHandle != null -> { { openBusinessPage(businessHandle) } }
+        offersSchedule -> {
+            {
+                PendingClassSchedule.activityName.value = null
+                navController.navigate(Routes.SCHEDULE)
             }
-        },
-    ) { padding ->
+        }
+        else -> null
+    }
+    // Shown only where it goes somewhere, in the preview as on the loaded page.
+    val moreFromBusiness = business?.takeIf { openMoreFromBusiness != null }
+
+    val page: @Composable (barBottom: Dp, modifier: Modifier) -> Unit = { barBottom, pageModifier ->
         LoadStateContent(
             status = status,
             onRetry = { vm.load(id) },
@@ -266,9 +295,18 @@ fun SessionDetailScreen(
                 // What the row knew draws for real; the rest, and every action, waits.
                 // Held while this skeleton fades out, so the swap is a straight crossfade.
                 val shown = rememberPreviewWhileShown(preview)
-                if (shown != null) SessionDetailPreview(shown, chrome?.timezone) else SessionDetailSkeleton()
+                SessionDetailPreview(
+                    shown,
+                    timezone = chrome?.timezone,
+                    leadsWithCover = leadsWithCover,
+                    barBottom = barBottom,
+                    business = business,
+                    moreFromBusiness = moreFromBusiness != null,
+                    iconUrl = chrome?.iconUrl,
+                    title = title,
+                )
             },
-            modifier = Modifier.padding(padding),
+            modifier = pageModifier,
         ) { detail ->
             val formatters = remember(chrome?.timezone) { DateFormatters(chrome?.timezone) }
             val brand = LocalBrandTheme.current
@@ -358,13 +396,16 @@ fun SessionDetailScreen(
             }
 
             val scroll = rememberScrollState()
-            var headingBottom by remember { mutableIntStateOf(Int.MAX_VALUE) }
-            // A cover runs the page up under the bar, so the heading has gone once it is behind the
-            // bar, not only once it has left the screen: a short booked page could otherwise never
-            // scroll it away, leaving it under the back button with no title in the bar.
-            val underBar = if (leadsWithCover) with(LocalDensity.current) { SessionCoverBarHeight.roundToPx() } else 0
-            val headingOnScreen by remember(underBar) { derivedStateOf { scroll.value + underBar < headingBottom } }
-            LaunchedEffect(headingOnScreen) { headingVisible = headingOnScreen }
+            val refreshState = rememberPullToRefreshState()
+            val pullThreshold = with(LocalDensity.current) { PullToRefreshDefaults.PositionalThreshold.toPx() }
+            // Pulled at the top, the photo grows with the refresh pull and settles back with it.
+            val effects = rememberSessionScrollEffects(scroll, barBottom, reduceMotion) {
+                if (reduceMotion) 0f else refreshState.distanceFraction.coerceAtLeast(0f) * pullThreshold
+            }
+            // The bar takes the title over once it is half under the bar: measured on the title
+            // block itself, never the mark above it.
+            val titleGone by remember(effects) { derivedStateOf { effects.titleProgress() >= 0.5f } }
+            LaunchedEffect(titleGone) { headingGone = titleGone }
             val copyLabel = stringResource(R.string.session_copy_address)
             val openMapsLabel = stringResource(R.string.homeblocks_location_open_in_maps)
             val copiedMessage = stringResource(R.string.session_address_copied)
@@ -380,14 +421,12 @@ fun SessionDetailScreen(
             // is no longer the buyer's to weigh, paid or not, so the row goes.
             val confirmed = booking != null && !onWaitlist
             val priceRow = if (confirmed) null else priceLabel?.let { priceFact(it) }
-            // The booking's own next steps under More, before more of the class: Get more tickets
-            // on a ticket order that can still grow, then Book more at the business — the web
-            // booked page's cards.
+            // The booking's own next step, before More like this: Get more tickets on a ticket
+            // order that can still grow — the web booked page's card. More from the business is a
+            // row of More like this, booked or not.
             val managed = management?.let { it.vm.booking.collectAsState().value }
             val moreTicketsTitle = stringResource(R.string.session_more_tickets)
             val moreTicketsSubtitle = stringResource(moreTicketsSubtitleRes(onSpotMap = managed?.onSpotMap == true))
-            val bookMoreTitle = chrome?.name?.takeIf { it.isNotBlank() }?.let { stringResource(R.string.session_book_more_at, it) }
-            val bookMoreSubtitle = stringResource(bookMoreSubtitleRes(saysTickets = detail.price.saysTickets))
             val bookingMore = if (!confirmed) emptyList() else buildList {
                 if (detail.price.getsTickets && managed?.canUpdate == true && management != null) {
                     add(
@@ -398,20 +437,6 @@ fun SessionDetailScreen(
                             subtitle = moreTicketsSubtitle,
                             // Already holding one new ticket, as the web's `moreTicketsSheet`.
                             onClick = { management.openUpdate(addingGuest = true) },
-                        ),
-                    )
-                }
-                bookMoreTitle?.let { title ->
-                    add(
-                        SessionFact(
-                            "book-more",
-                            Icons.Outlined.CalendarMonth,
-                            AnnotatedString(title),
-                            subtitle = bookMoreSubtitle,
-                            onClick = {
-                                PendingClassSchedule.activityName.value = null
-                                navController.navigate(Routes.SCHEDULE)
-                            },
                         ),
                     )
                 }
@@ -471,37 +496,55 @@ fun SessionDetailScreen(
                 PullToRefreshBox(
                     isRefreshing = refreshing,
                     onRefresh = { vm.refresh(id) },
+                    state = refreshState,
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                 ) {
-                    Column(
-                        Modifier
-                            .fillMaxSize()
-                            .verticalScroll(scroll)
-                            .padding(horizontal = Spacing.lg)
-                            .padding(top = if (leadsWithCover) 0.dp else Spacing.md, bottom = Spacing.lg),
-                        verticalArrangement = Arrangement.spacedBy(Spacing.lg),
+                    SessionPageColumn(
+                        scroll = scroll,
+                        effects = effects,
+                        leadsWithCover = leadsWithCover,
+                        barBottom = barBottom,
                     ) {
                         // A league fixture leads with the match itself: the
                         // two sides and the score (or when it starts) on the
                         // teams' colours, and the way into the match.
                         if (detail.isLeagueFixture) SessionFixtureCover(id, navController)
                         val eventLine = EventDateLine.forOneOff(detail.activityType, detail.showtimeCount, detail.startAt, detail.endAt, formatters.zone)
-                        // The day alone: the time row under it says start to end and how long.
-                        val dateLine = eventLine ?: formatters.dayHeader(detail.startAt)
-                        val headingPlaced = Modifier.onGloballyPositioned {
-                            headingBottom = (it.positionInParent().y + it.size.height).toInt()
-                        }
-                        val cover = detail.coverImageUrl?.takeIf { leadsWithCover }
-                        if (cover != null && eventLine != null) {
-                            // An event's poster carries its own printed title and credits: the
-                            // poster whole, the title and when under it, as iOS lays it.
-                            SessionCover(cover, null, null, topInset = SessionCoverBarHeight, modifier = Modifier.bleed(Spacing.lg), showsWhole = true)
-                            SessionHeading(title = detail.title, dateLine = dateLine, modifier = headingPlaced)
-                        } else if (cover != null) {
-                            // The class photo across the page, the title and when set over it.
-                            SessionCover(cover, detail.title, dateLine, topInset = SessionCoverBarHeight, modifier = Modifier.bleed(Spacing.lg).then(headingPlaced))
-                        } else {
-                            SessionHeading(title = detail.title, dateLine = dateLine, modifier = headingPlaced)
+                        // The day and the start time, so the hour is in view beside Book; a one-off's
+                        // own line as it is. The time row under it says start to end and how long.
+                        val dateLine = eventLine ?: formatDayAndTime(detail.startAt, formatters.zone, locale)
+                        val staff = detail.instructors.map { it.chipPerson() }
+                        SessionHero(
+                            cover = detail.coverImageUrl?.takeIf { leadsWithCover }?.let { url ->
+                                HeroCover(
+                                    url = url,
+                                    placeholderUrl = vm.rowCover?.url,
+                                    thumbHash = detail.coverThumbHash ?: vm.rowCover?.thumbHash,
+                                    poster = eventLine != null,
+                                )
+                            },
+                            barBottom = barBottom,
+                            business = business,
+                            iconUrl = chrome?.iconUrl,
+                            title = detail.title,
+                            dateLine = dateLine,
+                            staff = staff,
+                            onOpenStaff = {
+                                if (detail.instructors.size == 1) selectedStaff = detail.instructors.first() else showsStaffList = true
+                            },
+                            effects = effects,
+                            handedOff = headingGone,
+                            reduceMotion = reduceMotion,
+                        )
+                        if (showsStaffList) {
+                            SessionStaffListSheet(
+                                people = staff,
+                                onOpen = { person ->
+                                    showsStaffList = false
+                                    selectedStaff = detail.instructors.firstOrNull { it.id.raw == person.key }
+                                },
+                                onDismiss = { showsStaffList = false },
+                            )
                         }
 
                         // A held place: how many are left (or that it sold out) is no longer the buyer's
@@ -511,11 +554,10 @@ fun SessionDetailScreen(
                             ?.let { label ->
                             AvailabilityTag(stringResource(label), AvailabilityLabels.isStrong(detail.availability))
                         }
-                        // Booked, the web's booked stack: who runs it, then the room with the
-                        // party on their spots, then the booking itself.
+                        // Booked, the web's booked stack: the room with the party on their spots,
+                        // then the booking itself (who runs it is the chip beside the day).
                         val bookedPlace = booking?.takeIf { it.status.equals("confirmed", ignoreCase = true) }
                         if (bookedPlace != null) {
-                            if (detail.instructors.isNotEmpty()) StaffChips(detail.instructors, onOpen = { selectedStaff = it })
                             BookedPartyMapArea(detail.id, bookedPlace, management, user, saysSeats = detail.price.saysTickets, guests = detail.guests)
                         }
                         // Booked only for others: their places still have a card, so the page says
@@ -613,10 +655,6 @@ fun SessionDetailScreen(
 
                         if (booking == null) AvailabilityAlertPrompt(detail.id)
 
-                        if (detail.instructors.isNotEmpty() && bookedPlace == null) {
-                            StaffChips(detail.instructors, onOpen = { selectedStaff = it })
-                        }
-
                         val bookedConfirmed = booking?.status.equals("confirmed", ignoreCase = true)
                         if (bookedConfirmed) {
                             // Booked, the class is a reference: "About this class" leads the facts, its
@@ -656,18 +694,21 @@ fun SessionDetailScreen(
                         // No "So far" section: what has happened (booked, paid) leads the booked card's
                         // timeline instead.
 
-                        // Where else to go from this one date, as a group of its own after what this
-                        // session is: more of the class (its schedule; a show's whole run) and more
-                        // from each instructor (their sheet, with their next sessions).
+                        // The booking's own next step (Get more tickets), a group of its own.
                         if (bookingMore.isNotEmpty()) SessionFactList(bookingMore)
 
-                        // "More like this": more dates and more from each instructor, under their
-                        // own small heading, drawn from the first frame.
+                        // "More like this", one group of rows one height: more dates of the class
+                        // (its schedule; a show's whole run), more from each instructor (their
+                        // sheet), and more from the business (its schedule) — each with its face,
+                        // the business's mark or the instructor's photo. Drawn from the first frame.
                         MoreSection(
-                            leading = emptyList(),
                             label = stringResource(R.string.session_more_like_this),
                             other = detail.otherDates,
                             instructors = detail.instructors,
+                            business = business,
+                            moreFromBusiness = moreFromBusiness != null,
+                            iconUrl = chrome?.iconUrl,
+                            onOpenBusiness = openMoreFromBusiness,
                             onOpenOther = { other ->
                                 when (other) {
                                     is SessionOtherDates.Performances -> navController.navigate(ShowtimeRoutes.production(other.activityId))
@@ -689,7 +730,8 @@ fun SessionDetailScreen(
                         if (showsDetails) {
                             SessionDetailsSheet(
                                 detail = detail,
-                                dateLine = dateLine,
+                                // The sheet's own time rows say when; its heading keeps the day alone.
+                                dateLine = eventLine ?: formatters.dayHeader(detail.startAt),
                                 coverUrl = detail.coverImageUrl?.takeIf { !detail.isLeagueFixture },
                                 posterWhole = eventLine != null,
                                 facts = facts.filter { it.key != "see-more" },
@@ -717,6 +759,48 @@ fun SessionDetailScreen(
                         )
                     }
                 }
+            }
+        }
+    }
+
+    val onShare: (() -> Unit)? = if (shareable != null) ({ sharing = true }) else null
+    if (embedded) {
+        // Sessions Kit's element sits under the host's own bar: no photo under a bar of ours, and
+        // the host's bar takes the title once the page's has gone.
+        ScreenScaffold(
+            title = if (headingGone || failed) barTitle else "",
+            onBack = { navController.popBackStack() },
+            actions = {
+                if (onShare != null) {
+                    IconButton(onClick = onShare) { Icon(Icons.Outlined.Share, contentDescription = shareActionLabel()) }
+                }
+            },
+        ) { padding -> page(0.dp, Modifier.padding(padding)) }
+    } else {
+        val brand = LocalBrandTheme.current
+        // The page runs up under the status bar, the photo edge to edge behind the bar.
+        UnderStatusBar(Modifier.fillMaxSize()) { statusBarInset ->
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    // The row tapped to get here grows into the page.
+                    .sessionZoomDestination(id)
+                    .background(brand.surfaceSecondaryBackground),
+            ) {
+                page(statusBarInset + SessionCoverBarHeight, Modifier)
+                SessionPageBar(
+                    statusBarInset = statusBarInset,
+                    // A failure has no title on the page: the bar names it.
+                    takesOver = headingGone || failed,
+                    overPhoto = leadsWithCover,
+                    reduceMotion = reduceMotion,
+                    onBack = { navController.popBackStack() },
+                    onShare = onShare,
+                    shareLabel = shareActionLabel(),
+                    backLabel = stringResource(R.string.common_back),
+                    pill = { SessionBarPill(business, chrome?.iconUrl, barTitle, barWhen) },
+                    modifier = Modifier.align(Alignment.TopCenter),
+                )
             }
         }
     }
@@ -1076,140 +1160,290 @@ private fun BookingStatusCard(
 }
 
 /**
- * The loaded stack drawn from what the tapped row knew ([SessionPreview]): the
- * date line, the viewer's place, the instructors, the location and the About
- * text are the loaded screen's own parts, so nothing moves when the session
- * lands. The price, availability and Book, which the row can't know, stay
- * skeletons, and nothing here acts: the menu and the rows wait for the load.
+ * The loaded stack drawn from what the tapped row knew ([SessionPreview]): the photo band with the
+ * cover's ThumbHash and the row's own copy, the business's mark, the title, the day and time, who
+ * leads it, the viewer's place, the location and the About text are the loaded screen's own parts,
+ * so nothing moves when the session lands. The price, availability and Book, which the row can't
+ * know, stay skeletons, and nothing here acts. With no row at all (an id alone) it is the same shape
+ * with every value a placeholder: the band held, the title and when as skeletons.
  */
 @Composable
-private fun SessionDetailPreview(preview: SessionPreview, timezone: String?, modifier: Modifier = Modifier) {
+private fun SessionDetailPreview(
+    preview: SessionPreview?,
+    timezone: String?,
+    leadsWithCover: Boolean,
+    barBottom: Dp,
+    business: String?,
+    /** Whether "More from <business>" goes anywhere in this host, so the preview holds its row. */
+    moreFromBusiness: Boolean,
+    iconUrl: String?,
+    /** The title the opener knew without a row (a link with `?title=`), else a skeleton. */
+    title: String?,
+    modifier: Modifier = Modifier,
+) {
     val brand = LocalBrandTheme.current
     val formatters = remember(timezone) { DateFormatters(timezone) }
+    val locale = LocalConfiguration.current.locales[0]
     Column(modifier.fillMaxSize()) {
-        Column(
-            Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = Spacing.lg)
-                .padding(top = Spacing.md, bottom = Spacing.lg),
-            verticalArrangement = Arrangement.spacedBy(Spacing.lg),
-        ) {
-            SessionHeading(preview.title, formatters.longDateTime(preview.startAt, preview.endAt))
-            if (preview.booking == null) SkeletonText(8, SessionsType.caption)
-            preview.booking?.let { booking ->
-                val shown = MyBooking(id = Id(""), status = booking.status, waitlistPosition = booking.waitlistPosition, offeredAt = null)
-                // The loaded card's own stack, at its loaded size: the badge and a
-                // disabled menu, then a skeleton of the button it will add (Accept
-                // spot once offered; the calendar links are in the menu).
-                SessionsCard(Modifier.fillMaxWidth()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.weight(1f)) {
-                                StatusBadge(text = statusLabel(shown), tone = statusTone(shown))
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            SessionPageColumn(
+                scroll = rememberScrollState(),
+                effects = null,
+                leadsWithCover = leadsWithCover,
+                barBottom = barBottom,
+            ) {
+                SessionHero(
+                    cover = if (leadsWithCover) {
+                        HeroCover(url = null, placeholderUrl = preview?.cover?.url, thumbHash = preview?.cover?.thumbHash, poster = false)
+                    } else {
+                        null
+                    },
+                    barBottom = barBottom,
+                    business = business,
+                    iconUrl = iconUrl,
+                    title = preview?.title ?: title?.takeIf { it.isNotBlank() },
+                    dateLine = preview?.let { formatDayAndTime(it.startAt, formatters.zone, locale) },
+                    staff = preview?.takeIf { it.knowsDetails }?.instructors?.map {
+                        SessionStaffPerson(it.id.raw, it.name, it.initials, it.imageUrl, role = null)
+                    },
+                    onOpenStaff = null,
+                    effects = null,
+                    handedOff = false,
+                    reduceMotion = true,
+                )
+                if (preview?.booking == null) SkeletonText(8, SessionsType.caption)
+                preview?.booking?.let { booking ->
+                    val shown = MyBooking(id = Id(""), status = booking.status, waitlistPosition = booking.waitlistPosition, offeredAt = null)
+                    // The loaded card's own stack, at its loaded size: the badge and a
+                    // disabled menu, then a skeleton of the button it will add (Accept
+                    // spot once offered; the calendar links are in the menu).
+                    SessionsCard(Modifier.fillMaxWidth()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.weight(1f)) {
+                                    StatusBadge(text = statusLabel(shown), tone = statusTone(shown))
+                                }
+                                IconButton(onClick = {}, enabled = false) {
+                                    Icon(
+                                        Icons.Outlined.MoreVert,
+                                        contentDescription = stringResource(R.string.common_more_actions),
+                                        tint = brand.surfacePrimaryTextSubdued,
+                                    )
+                                }
                             }
-                            IconButton(onClick = {}, enabled = false) {
-                                Icon(
-                                    Icons.Outlined.MoreVert,
-                                    contentDescription = stringResource(R.string.common_more_actions),
-                                    tint = brand.surfacePrimaryTextSubdued,
+                            if (booking.offered) {
+                                ButtonSkeleton(
+                                    stringResource(R.string.session_accept_offer),
+                                    ButtonVariant.Primary,
+                                    fullWidth = true,
+                                    modifier = Modifier.padding(top = Spacing.xs),
                                 )
                             }
                         }
-                        if (booking.offered) {
-                            ButtonSkeleton(
-                                stringResource(R.string.session_accept_offer),
-                                ButtonVariant.Primary,
-                                fullWidth = true,
-                                modifier = Modifier.padding(top = Spacing.xs),
+                    }
+                }
+                if (preview == null || !preview.knowsDetails) {
+                    SkeletonText(40, SessionsType.rowSubtitle, lines = 4)
+                } else {
+                    preview.description?.takeIf { it.isNotBlank() }?.let { SessionDescriptionText(it) }
+                }
+                // The price, which the row can't speak for (a membership may cover it), holds its row.
+                SessionFactList(
+                    buildList {
+                        // Two lines, as every loaded price row has (how to pay, or what it is per).
+                        add(SessionFact("price", Icons.Outlined.Payments, AnnotatedString("$00.00"), subtitle = "Per person", placeholder = true))
+                        if (preview != null) {
+                            // The loaded row's start to end, and how long under it.
+                            add(
+                                SessionFact(
+                                    "time",
+                                    Icons.Outlined.Schedule,
+                                    AnnotatedString(timeRangeText(preview.startAt, preview.endAt, formatters.zone, locale)),
+                                    subtitle = durationText(preview.startAt, preview.endAt, locale),
+                                ),
                             )
+                            preview.locationName?.let { name ->
+                                add(SessionFact("place", Icons.Outlined.Place, AnnotatedString(name), subtitle = preview.locationAddress))
+                            }
+                        } else {
+                            add(SessionFact("duration", Icons.Outlined.Schedule, AnnotatedString("00 minutes"), placeholder = true))
+                            add(SessionFact("place", Icons.Outlined.Place, AnnotatedString("Placeholder place"), subtitle = "000 Placeholder Street", placeholder = true))
                         }
-                    }
-                }
-            }
-            if (!preview.knowsDetails) {
-                InstructorChipPlaceholder()
-                SkeletonText(40, SessionsType.rowSubtitle, lines = 4)
-            } else {
-                if (preview.instructors.isNotEmpty()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        preview.instructors.forEach { staff ->
-                            InstructorChip(staff.name, staff.initials, staff.imageUrl, pronouns = null, role = null, onClick = null)
-                        }
-                    }
-                }
-                preview.description?.takeIf { it.isNotBlank() }?.let { SessionDescriptionText(it) }
-            }
-            // The price, which the row can't speak for (a membership may cover it), holds its row.
-            SessionFactList(
-                buildList {
-                    // Two lines, as every loaded price row has (how to pay, or what it is per).
-                    add(SessionFact("price", Icons.Outlined.Payments, AnnotatedString("$00.00"), subtitle = "Per person", placeholder = true))
-                    // The loaded row's start to end, and how long under it.
-                    val locale = LocalConfiguration.current.locales[0]
-                    add(
-                        SessionFact(
-                            "time",
-                            Icons.Outlined.Schedule,
-                            AnnotatedString(timeRangeText(preview.startAt, preview.endAt, formatters.zone, locale)),
-                            subtitle = durationText(preview.startAt, preview.endAt, locale),
-                        ),
+                    },
+                )
+                // More like this, as far as the row can say: the class's dates held, each
+                // instructor, and the business.
+                if (preview != null) {
+                    MoreSection(
+                        label = stringResource(R.string.session_more_like_this),
+                        other = null,
+                        instructors = emptyList(),
+                        business = business,
+                        moreFromBusiness = moreFromBusiness,
+                        iconUrl = iconUrl,
+                        onOpenBusiness = null,
+                        onOpenOther = {},
+                        onOpenInstructor = {},
+                        heldDates = preview.hasOtherDates,
+                        heldTitle = preview.title,
+                        previewInstructors = preview.instructors.takeIf { preview.knowsDetails }.orEmpty(),
                     )
-                    preview.locationName?.let { name ->
-                        add(SessionFact("place", Icons.Outlined.Place, AnnotatedString(name), subtitle = preview.locationAddress))
-                    }
-                },
-            )
-            if (preview.hasOtherDates) OtherDatesRowSkeleton()
+                }
+            }
         }
         // A viewer holding a place manages it from its card, so there's no Book bar then.
-        if (preview.booking == null) BookBarSkeleton()
+        if (preview?.booking == null) BookBarSkeleton()
+    }
+}
+
+/** Where the page's photo comes from, and how it draws. */
+private data class HeroCover(
+    /** The full photo; null while only the row's copy (or nothing) is known: the band is held. */
+    val url: String?,
+    /** The row's own smaller copy, drawn over the ThumbHash until the full photo arrives. */
+    val placeholderUrl: String?,
+    val thumbHash: String?,
+    /** An event's poster: drawn whole at its own shape, its existing treatment. */
+    val poster: Boolean,
+)
+
+/**
+ * The page's scrolling column: the photo runs up under the bar (or, with none, the title starts
+ * under it), and a short page gets just enough extra room for the title to reach the bar, so the
+ * bar can always take it over. Pulled, the whole page follows the refresh pull while the photo
+ * grows to meet the top.
+ */
+@Composable
+private fun SessionPageColumn(
+    scroll: ScrollState,
+    effects: SessionScrollEffects?,
+    leadsWithCover: Boolean,
+    barBottom: Dp,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // The screen, the photo, the mark and a runway: enough for the title to climb its whole
+        // fade under the bar however short the page.
+        val runway = maxHeight + (if (leadsWithCover) maxWidth * 3f / 4f else barBottom) + SessionMarkSize + SessionHeadingFadeSpan + SessionHeadingRunway
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(scroll)
+                .graphicsLayer { translationY = effects?.pull?.invoke() ?: 0f }
+                // The content's own coordinates, which the parts that fade measure themselves in.
+                .onPlaced { effects?.content = it }
+                .heightIn(min = runway)
+                .padding(horizontal = Spacing.lg)
+                .padding(top = if (leadsWithCover) 0.dp else barBottom + Spacing.md, bottom = Spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(Spacing.lg),
+            content = content,
+        )
     }
 }
 
 /**
- * The loaded screen's own stack while the session loads — the date line, the
- * availability tag, the instructor card, the location card and the
- * description — in the loaded paddings, with the Book bar pinned below.
+ * The top of the page: the photo edge to edge (an event's poster whole), then the business's mark
+ * riding the photo's foot (above the title without a photo), the title, and the day and time with
+ * who leads it beside it on one line where it fits, under it where it doesn't. Null values draw as
+ * skeletons at their real sizes; [staff] null holds the chip's place. iPhone's `heading`.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SessionDetailSkeleton(modifier: Modifier = Modifier) {
+private fun SessionHero(
+    cover: HeroCover?,
+    barBottom: Dp,
+    business: String?,
+    iconUrl: String?,
+    title: String?,
+    dateLine: String?,
+    staff: List<SessionStaffPerson>?,
+    onOpenStaff: (() -> Unit)?,
+    effects: SessionScrollEffects?,
+    handedOff: Boolean,
+    reduceMotion: Boolean,
+) {
     val brand = LocalBrandTheme.current
-    Column(modifier.fillMaxSize()) {
+    val cropped = cover != null && !cover.poster
+    if (cover != null && cover.poster && cover.url != null) {
+        // An event's poster carries its own printed title and credits: the poster whole, the title
+        // and when under it.
+        SessionCover(cover.url, null, null, topInset = barBottom, modifier = Modifier.bleed(Spacing.lg), showsWhole = true)
+    } else if (cover != null) {
+        SessionPhotoBand(
+            url = cover.url,
+            placeholderUrl = cover.placeholderUrl,
+            thumbHash = cover.thumbHash,
+            topInset = barBottom,
+            effects = effects,
+            modifier = Modifier.bleed(Spacing.lg),
+        )
+    }
+    // The title finishes fading once the bar has taken it, so it never reads twice.
+    val handoff by animateFloatAsState(
+        if (handedOff && effects != null) 0f else 1f,
+        tween(if (reduceMotion) SessionsMotion.REDUCED_MS else 180),
+        label = "session-heading-handoff",
+    )
+    Column(Modifier.fillMaxWidth()) {
+        if (business != null) {
+            SessionBusinessMark(
+                business,
+                iconUrl,
+                Modifier
+                    // Its centre on the photo's foot: lifted by half its ringed height and the gap
+                    // above it.
+                    .then(if (cropped) Modifier.liftedBy(SessionMarkSize / 2 + 3.dp + Spacing.lg) else Modifier)
+                    // It lifts off on its own as it nears the bar, measured where it is drawn (after
+                    // the lift), and has gone by the time its top reaches the bar's foot.
+                    .coverWordsScrollFade(effects, goneAtBar = true)
+                    .padding(bottom = Spacing.xs),
+            )
+            Spacer(Modifier.height(Spacing.xs))
+        }
         Column(
             Modifier
-                .weight(1f)
                 .fillMaxWidth()
-                .padding(horizontal = Spacing.lg)
-                .padding(top = Spacing.md, bottom = Spacing.lg),
-            verticalArrangement = Arrangement.spacedBy(Spacing.lg),
+                .coverWordsScrollFade(effects, extraAlpha = { handoff }) { top, height ->
+                    effects?.titleTop = top
+                    effects?.titleHeight = height
+                }
+                // Once the bar has taken the title, the faded copy isn't read twice.
+                .then(if (handedOff && effects != null) Modifier.clearAndSetSemantics {} else Modifier),
+            verticalArrangement = Arrangement.spacedBy(Spacing.xs),
         ) {
-            // The heading, availability, an instructor, the description and the facts.
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            if (title == null) {
                 SkeletonText(16, SessionsType.heroTitle)
-                SkeletonText(26, SessionsType.rowSubtitle)
+            } else {
+                Text(title, style = SessionsType.heroTitle, color = brand.surfacePrimaryText, modifier = Modifier.semantics { heading() })
             }
-            SkeletonText(8, SessionsType.caption)
-            InstructorChipPlaceholder()
-            SkeletonText(40, SessionsType.rowSubtitle, lines = 4)
-            SessionFactList(
-                listOf(
-                    SessionFact("price", Icons.Outlined.Payments, AnnotatedString("$00.00"), subtitle = "Per person", placeholder = true),
-                    SessionFact("duration", Icons.Outlined.Schedule, AnnotatedString("00 minutes"), placeholder = true),
-                    SessionFact("place", Icons.Outlined.Place, AnnotatedString("Placeholder place"), subtitle = "000 Placeholder Street", placeholder = true),
-                ),
-            )
+            // The day, and who leads it beside it: one line where it fits.
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+            ) {
+                if (dateLine != null) {
+                    Text(
+                        dateLine,
+                        style = SessionsType.rowSubtitle,
+                        color = brand.surfacePrimaryTextSubdued,
+                        modifier = Modifier.align(Alignment.CenterVertically),
+                    )
+                } else {
+                    SkeletonText(22, SessionsType.rowSubtitle, modifier = Modifier.align(Alignment.CenterVertically))
+                }
+                when {
+                    staff == null -> Box(Modifier.align(Alignment.CenterVertically)) { SessionStaffCompactChipPlaceholder() }
+                    staff.isNotEmpty() -> SessionStaffCompactChip(staff, onOpenStaff, Modifier.align(Alignment.CenterVertically))
+                }
+            }
         }
-        BookBarSkeleton()
     }
 }
 
-/** [OtherDatesRow]'s card at its size: which of "All dates" or "All performances" it is waits for the load. */
+/** One instructor as the staff chip and the Staff sheet show them: with their role on the session. */
 @Composable
-private fun OtherDatesRowSkeleton() {
-    SessionFactList(listOf(SessionFact("dates", Icons.Outlined.CalendarMonth, AnnotatedString("All dates"), placeholder = true)))
-}
+private fun StaffDetail.chipPerson(): SessionStaffPerson =
+    SessionStaffPerson(id.raw, name, initials, imageUrl, staffRoleLabel(role, pronouns))
 
 /** A skeleton the size of a [SessionsButton] with [text]: the button drawn invisible, the skeleton over it. */
 @Composable
@@ -1243,23 +1477,33 @@ private fun BookBarSkeleton() {
 }
 
 /**
- * Where to go from this one date, as a group of its own: "More Sunrise Flow" (the class's
- * schedule) or "All performances" of a show, then "More from <instructor>" for each instructor —
- * the web's `MoreLinks`. Nothing when there is nowhere to go.
+ * "More like this", one group of rows one height, none with a subtitle: "More dates for Sunrise
+ * Flow" (the class's schedule) or "All performances" of a show, led by the business's mark; "More
+ * from <instructor>" for each instructor, led by their photo; and "More from <business>", led by
+ * its mark, wherever there is a schedule to send it to — the web's `MoreLinks`. Nothing when there
+ * is nowhere to go. [heldDates] and [previewInstructors] draw a preview's rows, which don't act.
  */
 @Composable
 private fun MoreSection(
-    /** The booking's own rows, ahead of the rest. */
-    leading: List<SessionFact>,
-    /** "More", over a booking's group. */
+    /** "More like this", over the group. */
     label: String?,
     other: SessionOtherDates?,
     instructors: List<StaffDetail>,
+    business: String?,
+    /** Whether the business's own row shows: the host has somewhere to send it. */
+    moreFromBusiness: Boolean,
+    iconUrl: String?,
+    /** Opens the business's page or schedule; null in a preview, whose rows wait for the load. */
+    onOpenBusiness: (() -> Unit)?,
     onOpenOther: (SessionOtherDates) -> Unit,
     onOpenInstructor: (StaffDetail) -> Unit,
+    heldDates: Boolean = false,
+    /** The class's name, for the held dates row's size. */
+    heldTitle: String = "",
+    previewInstructors: List<website.sessions.buyer.data.StaffRef> = emptyList(),
 ) {
+    val mark: (@Composable () -> Unit)? = business?.let { name -> { SessionMoreMark(name, iconUrl) } }
     val facts = buildList {
-        addAll(leading)
         other?.let { other ->
             val title = when (other) {
                 is SessionOtherDates.Performances -> stringResource(R.string.showtimes_all_performances)
@@ -1269,7 +1513,10 @@ private fun MoreSection(
             val label = (other as? SessionOtherDates.Performances)?.let {
                 stringResource(R.string.showtimes_all_performances_label, it.name)
             }
-            add(SessionFact("dates", Icons.Outlined.CalendarMonth, AnnotatedString(title), onClick = { onOpenOther(other) }, contentDescription = label))
+            add(SessionFact("dates", Icons.Outlined.CalendarMonth, AnnotatedString(title), onClick = { onOpenOther(other) }, contentDescription = label, leading = mark))
+        }
+        if (other == null && heldDates) {
+            add(SessionFact("dates", Icons.Outlined.CalendarMonth, AnnotatedString(stringResource(R.string.session_more_of, heldTitle)), placeholder = true, leading = mark))
         }
         instructors.forEach { staff ->
             add(
@@ -1278,7 +1525,28 @@ private fun MoreSection(
                     Icons.Outlined.CalendarMonth,
                     AnnotatedString(stringResource(R.string.session_more_from, staff.name)),
                     onClick = { onOpenInstructor(staff) },
-                    leading = { Avatar(imageUrl = staff.imageUrl, initials = staff.initials, diameter = 28.dp) },
+                    leading = { Avatar(imageUrl = staff.imageUrl, initials = staff.initials, diameter = SessionMoreFaceSize, colorSeed = staff.name) },
+                ),
+            )
+        }
+        previewInstructors.forEach { staff ->
+            add(
+                SessionFact(
+                    "staff-${staff.id.raw}",
+                    Icons.Outlined.CalendarMonth,
+                    AnnotatedString(stringResource(R.string.session_more_from, staff.name)),
+                    leading = { Avatar(imageUrl = staff.imageUrl, initials = staff.initials, diameter = SessionMoreFaceSize, colorSeed = staff.name) },
+                ),
+            )
+        }
+        business?.takeIf { moreFromBusiness }?.let { name ->
+            add(
+                SessionFact(
+                    "business",
+                    Icons.Outlined.CalendarMonth,
+                    AnnotatedString(stringResource(R.string.session_more_from_business, name)),
+                    onClick = onOpenBusiness,
+                    leading = mark,
                 ),
             )
         }
@@ -1326,8 +1594,3 @@ private fun statusLabel(booking: MyBooking): String = when (booking.status.lower
 @StringRes
 internal fun moreTicketsSubtitleRes(onSpotMap: Boolean): Int =
     if (onSpotMap) R.string.session_more_tickets_subtitle else R.string.session_more_tickets_subtitle_tickets
-
-/** Under "Book more at <business>": a performance's schedule is shows, not sessions. */
-@StringRes
-internal fun bookMoreSubtitleRes(saysTickets: Boolean): Int =
-    if (saysTickets) R.string.session_book_more_at_subtitle_shows else R.string.session_book_more_at_subtitle

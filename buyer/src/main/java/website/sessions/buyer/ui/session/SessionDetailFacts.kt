@@ -41,7 +41,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -79,7 +78,6 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.LayoutDirection
 import website.sessions.buyer.R
-import website.sessions.core.design.Avatar
 import website.sessions.core.design.ProductCardKind
 import website.sessions.core.design.ProductMiniCard
 import website.sessions.core.design.ProductMiniCardSize
@@ -90,7 +88,6 @@ import website.sessions.core.design.rememberReduceMotion
 import website.sessions.core.design.sessionsEnter
 import website.sessions.core.design.sessionsExit
 import website.sessions.core.design.SkeletonText
-import website.sessions.core.design.SkeletonView
 import website.sessions.core.design.Spacing
 import java.time.Duration
 import java.time.Instant
@@ -310,16 +307,6 @@ internal fun placeFact(
     onLongClickLabel = copyLabel,
 )
 
-/** The title, large, and when under it: the web's hero text, drawn under the photo. */
-@Composable
-internal fun SessionHeading(title: String, dateLine: String?, modifier: Modifier = Modifier) {
-    val brand = LocalBrandTheme.current
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        Text(title, style = SessionsType.heroTitle, color = brand.surfacePrimaryText, modifier = Modifier.semantics { heading() })
-        dateLine?.let { Text(it, style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued) }
-    }
-}
-
 /**
  * A description clamped to four lines, as the web's `SessionDescriptionPreview`.
  * When the clamp hides text, the last line fades out into a "See more" set on
@@ -485,58 +472,6 @@ internal fun isFeminine(pronouns: String?): Boolean {
     val feminine = tokens.any { it in setOf("she", "her", "elle") }
     val masculine = tokens.any { it in setOf("he", "him", "il") }
     return feminine && !masculine
-}
-
-/**
- * One instructor: the photo, the name, and under it their role on the session.
- * One tap target — the heart to favourite them is on their sheet.
- */
-@Composable
-internal fun InstructorChip(
-    name: String,
-    initials: String,
-    imageUrl: String?,
-    pronouns: String?,
-    role: String?,
-    onClick: (() -> Unit)?,
-) {
-    val brand = LocalBrandTheme.current
-    val role = staffRoleLabel(role, pronouns)
-    val subtitle = listOfNotNull(pronouns?.takeIf { it.isNotBlank() }, role).joinToString(" · ").takeIf { it.isNotEmpty() }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
-            .semantics(mergeDescendants = true) {}
-            .padding(vertical = Spacing.xs),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Avatar(imageUrl = imageUrl, initials = initials, diameter = SessionDetailLeadingColumn)
-        Spacer(Modifier.width(Spacing.md))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(name, style = SessionsType.rowTitle, color = brand.surfacePrimaryText, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            subtitle?.let {
-                Text(it, style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-        if (onClick != null) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = brand.surfacePrimaryTextSubdued)
-        }
-    }
-}
-
-/** An instructor chip's place, while a preview doesn't know who teaches. */
-@Composable
-internal fun InstructorChipPlaceholder() {
-    val brand = LocalBrandTheme.current
-    Row(Modifier.fillMaxWidth().padding(vertical = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-        SkeletonView(Modifier.size(SessionDetailLeadingColumn), brand.radii.roundShape)
-        Spacer(Modifier.width(Spacing.md))
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            SkeletonText(14, SessionsType.rowTitle)
-            SkeletonText(10, SessionsType.rowSubtitle)
-        }
-    }
 }
 
 /** The bar's height, for a photo that runs up under it (Material's small top app bar). */

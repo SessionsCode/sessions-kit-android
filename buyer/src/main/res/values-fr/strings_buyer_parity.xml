@@ -31,10 +31,6 @@
     <string name="session_more_tickets_subtitle">Ajoutez des places à cette réservation</string>
     <!-- Under "Get more tickets" on a booked general-admission night (no seat map): adding tickets, not seats. -->
     <string name="session_more_tickets_subtitle_tickets">Ajoutez des billets à cette réservation</string>
-    <string name="session_book_more_at">Réserver plus chez %1$s</string>
-    <string name="session_book_more_at_subtitle">Voir plus de séances</string>
-    <!-- Under "Book more at <business>" on a performance\'s booked page, whose schedule is shows, not sessions. -->
-    <string name="session_book_more_at_subtitle_shows">Voir ce qui est à l’affiche</string>
     <string name="booking_next_check_in_no_place">Enregistrement</string>
 
     <string name="product_detail_membership_for">Abonnement pour %1$s</string>

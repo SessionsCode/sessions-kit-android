@@ -21,3 +21,10 @@ data class BusinessScope(
 }
 
 val LocalBusiness = compositionLocalOf { BusinessScope(handle = null, chrome = null) }
+
+/**
+ * Opens a business's own page from a screen about it — "More from <business>" on a session. Sessions
+ * Go provides it (it pushes business pages); the white label, pinned to its one business, doesn't,
+ * and its screens go to the business's schedule instead.
+ */
+val LocalOpenBusinessPage = compositionLocalOf<((handle: String) -> Unit)?> { null }

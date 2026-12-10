@@ -317,6 +317,8 @@ data class SessionDetail(
     val description: String?,
     /** The activity's cover photo (`Activity.coverImage`), as the server sends it (it may be host-relative). */
     val coverImageUrl: String? = null,
+    /** The cover photo's ThumbHash: the whole blurred picture while the photo loads. */
+    val coverThumbHash: String? = null,
     /** What the session costs, for the price row that leads its facts. */
     val price: PriceFacts,
     val status: String?,

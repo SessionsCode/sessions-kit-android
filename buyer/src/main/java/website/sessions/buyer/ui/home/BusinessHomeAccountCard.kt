@@ -1,5 +1,7 @@
 package website.sessions.buyer.ui.home
 
+import website.sessions.buyer.ui.SessionZoom
+import website.sessions.buyer.ui.sessionZoomSource
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.MutableTransitionState
@@ -603,10 +605,16 @@ private class CardBands(
         val upNext = stringResource(R.string.home_account_up_next)
         val described = listOfNotNull(upNext, booking.title, time, *spoken.toTypedArray(), booking.instructor).joinToString(", ")
         val showChips = !largeText()
+        // The row the session page grows out of, once tapped.
+        val zoomRow = remember { Any() }
         Row(
             modifier
+                .sessionZoomSource(booking.sessionId.raw, zoomRow)
                 .clip(RoundedCornerShape(brand.radii.nested.sm))
-                .clickable(role = Role.Button) { actions.onOpenSession(booking) }
+                .clickable(role = Role.Button) {
+                    SessionZoom.tap(zoomRow)
+                    actions.onOpenSession(booking)
+                }
                 .clearAndSetSemantics {
                     contentDescription = described
                     role = Role.Button

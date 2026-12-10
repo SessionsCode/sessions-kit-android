@@ -651,6 +651,7 @@ internal fun SessionDetailDto.toDetail(): SessionDetail {
         title = name ?: activity?.name.orEmpty(),
         description = activity?.description,
         coverImageUrl = activity?.coverImage?.url,
+        coverThumbHash = activity?.coverImage?.thumbhash,
         price = PriceFacts(
             // Each priced per person; a group rate only counts when nothing is sold singly.
             tickets = prices.filter { it.selection == "chosen" && it.onSale }.map { QuotableTicket(it.effectiveAmount, it.quantityStep) },

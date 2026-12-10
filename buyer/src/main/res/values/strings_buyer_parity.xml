@@ -36,10 +36,6 @@
     <string name="session_more_tickets_subtitle">Add seats to this booking</string>
     <!-- Under "Get more tickets" on a booked general-admission night (no seat map): adding tickets, not seats. -->
     <string name="session_more_tickets_subtitle_tickets">Add tickets to this booking</string>
-    <string name="session_book_more_at">Book more at %1$s</string>
-    <string name="session_book_more_at_subtitle">See more sessions</string>
-    <!-- Under "Book more at <business>" on a performance\'s booked page, whose schedule is shows, not sessions. -->
-    <string name="session_book_more_at_subtitle_shows">See what else is on</string>
     <string name="booking_next_check_in_no_place">Check in</string>
 
     <!-- The product page, before its checkout: the web's products.modal subheadings and facts. -->

@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import website.sessions.buyer.R
+import website.sessions.core.design.SessionCoverImage
 import website.sessions.core.design.UserFacingException
 import website.sessions.core.model.Id
 import website.sessions.core.util.LoadStatus
@@ -48,6 +49,15 @@ class SessionDetailViewModel(
 
     /** Opened from a row's preview: the page lands by swapping in place, not crossfading. */
     val openedOnPreview: Boolean = preview != null
+
+    /**
+     * The row's own copy of the cover, kept past the load: the page's photo band paints it over
+     * the ThumbHash until the full photo has come down, so the photo never blinks back to the hash.
+     */
+    val rowCover: SessionCoverImage? = preview?.cover
+
+    /** Whether the row knew it had no cover: then the page opens on its title, not a photo band. */
+    val rowKnowsNoCover: Boolean = preview != null && preview.knowsCover && preview.cover == null
 
     /** True while a pull-to-refresh is in flight; the content stays on screen. */
     private val _refreshing = MutableStateFlow(false)

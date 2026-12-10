@@ -140,7 +140,7 @@ internal object GraphQlDocuments {
               # With the type, what one admission is called: the price row's "Per person".
               structure
               # The class photo the page leads with, as the web's session sheet does.
-              coverImage { url(width: 1200) }
+              coverImage { url(width: 1200) thumbhash }
               url { go }
               individualRegistrationPriceTiers { priceCents }
               business { taxAddedAtCheckout localization { currency } }

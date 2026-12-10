@@ -17,11 +17,6 @@ class PerformanceWordingTest {
         assertEquals(R.string.session_more_tickets_subtitle_tickets, moreTicketsSubtitleRes(onSpotMap = false))
     }
 
-    @Test fun bookMoreAtAPerformanceSaysShows() {
-        assertEquals(R.string.session_book_more_at_subtitle, bookMoreSubtitleRes(saysTickets = false))
-        assertEquals(R.string.session_book_more_at_subtitle_shows, bookMoreSubtitleRes(saysTickets = true))
-    }
-
     @Test fun onlyAPerformanceSaysTickets() {
         assertTrue(Vocabulary.resolve(listOf("class"), listOf("performance.concert")).saysTickets)
         assertFalse(Vocabulary.resolve(listOf("class"), listOf("cycling.indoor")).saysTickets)

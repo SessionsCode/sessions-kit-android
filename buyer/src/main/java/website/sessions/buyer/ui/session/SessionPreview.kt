@@ -3,6 +3,7 @@ package website.sessions.buyer.ui.session
 import website.sessions.buyer.data.AccountBooking
 import website.sessions.buyer.data.ScheduleSession
 import website.sessions.buyer.data.StaffRef
+import website.sessions.core.design.SessionCoverImage
 import website.sessions.core.util.DetailPreviews
 import java.time.Instant
 
@@ -36,6 +37,16 @@ data class SessionPreview(
      * repeats, or the schedule lists other dates of it. Its row is reserved.
      */
     val hasOtherDates: Boolean = false,
+    /**
+     * The activity's cover as the row drew it (its smaller copy and ThumbHash): the page's photo
+     * band paints the whole ThumbHash, then this copy, then the full photo, with nothing moving.
+     */
+    val cover: SessionCoverImage? = null,
+    /**
+     * Whether the row knew if there is a cover. A row that did and had none opens on the title;
+     * one that didn't (an id alone) holds the photo's band, since most sessions have one.
+     */
+    val knowsCover: Boolean = false,
 ) {
     /** [status] lowercased; [offered] when a waitlist spot is on offer, which adds Accept spot. */
     data class Booking(val status: String, val waitlistPosition: Int?, val offered: Boolean = false) {
@@ -69,6 +80,8 @@ data class SessionPreview(
             booking = row.viewerBooking?.let { Booking.of(it.status, it.waitlistPosition, it.offered) },
             hasOtherDates = row.isRecurring ||
                 (row.activityId != null && schedule.any { it.id != row.id && it.activityId == row.activityId }),
+            cover = row.cover,
+            knowsCover = true,
         )
 
         /** A My schedule row: the title, when and where, who teaches, About, and the viewer's place. */
@@ -83,6 +96,8 @@ data class SessionPreview(
             description = row.description,
             booking = Booking.of(row.status, row.waitlistPosition),
             hasOtherDates = row.isRecurring,
+            cover = row.cover,
+            knowsCover = true,
         )
     }
 }

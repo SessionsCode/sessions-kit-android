@@ -131,6 +131,22 @@ fun formatShortDateTime(
 }
 
 /**
+ * "Thursday, December 10 · 7:00 PM" — a session page's date line under its title: the whole
+ * day and the start time, so the hour is in view beside Book however tall the photo. The day and
+ * the clock are the locale's own skeletons (`EEEEMMMMd`, `jmm`): "jeudi 10 décembre · 19 h 00".
+ * On [zone]'s clock (the business's). iPhone's `SessionDetailBody.dateLineText`.
+ */
+fun formatDayAndTime(
+    at: Instant,
+    zone: ZoneId,
+    locale: Locale = Locale.getDefault(),
+    bestPattern: (Locale, String) -> String = DateFormat::getBestDateTimePattern,
+): String {
+    fun format(skeleton: String) = DateTimeFormatter.ofPattern(bestPattern(locale, skeleton), locale).withZone(zone).format(at)
+    return "${format("EEEEMMMMd")} · ${format("jmm")}"
+}
+
+/**
  * "12:00–12:50 pm", "11:30 am–1:00 pm" or "8:00 am": a session's clock as a summary line writes
  * it, the period set apart by a space and said once when both ends share it — the web's
  * "12:00–12:50 pm". Another locale writes the locale's own clock (`jmm`): "12:00–12:50" in

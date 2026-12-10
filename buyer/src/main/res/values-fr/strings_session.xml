@@ -99,4 +99,7 @@
     <string name="session_booking_pay_later">À payer plus tard</string>
     <string name="session_booking_payment_actions">Actions sur le paiement</string>
     <string name="session_booking_card">Carte</string>
+    <string name="session_more_from_business">Aussi chez %1$s</string>
+    <string name="session_staff_list_title">Équipe</string>
+    <string name="session_staff_chip_open_all">ouvrir la liste de l’équipe</string>
 </resources>

@@ -104,4 +104,10 @@
     <string name="session_booking_pay_later">Pay later</string>
     <string name="session_booking_payment_actions">Payment actions</string>
     <string name="session_booking_card">Card</string>
+    <!-- Under More like this, "More from <business>": its schedule. The web's shared moreFrom. -->
+    <string name="session_more_from_business">More from %1$s</string>
+    <!-- The sheet listing everyone who leads a session, from the staff chip beside its date. -->
+    <string name="session_staff_list_title">Staff</string>
+    <!-- TalkBack's "Double-tap to …" on the staff chip when several people lead the session. -->
+    <string name="session_staff_chip_open_all">open the staff list</string>
 </resources>

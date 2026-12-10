@@ -1,5 +1,8 @@
 package website.sessions.buyer.ui.account
 
+import androidx.compose.runtime.remember
+import website.sessions.buyer.ui.SessionZoom
+import website.sessions.buyer.ui.sessionZoomSource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -89,14 +92,20 @@ internal fun BookingDayGroups(rows: List<AccountBooking>, zone: DateFormatters, 
 @Composable
 private fun BookingScheduleRow(booking: AccountBooking, zone: DateFormatters, onClick: () -> Unit) {
     if (!booking.isFixture) {
+        // The row the session page grows out of, once tapped.
+        val zoomRow = remember { Any() }
         ScheduleRowLayout(
+            modifier = Modifier.sessionZoomSource(booking.sessionId.raw, zoomRow),
             title = booking.title,
             start = zone.time(booking.startAt),
             end = booking.endAt?.let(zone::time),
             tag = bookingScheduleTag(booking),
             instructors = booking.instructors,
             cover = booking.cover,
-            onClick = onClick,
+            onClick = {
+                SessionZoom.tap(zoomRow)
+                onClick()
+            },
         )
         return
     }

@@ -16,8 +16,16 @@
     <string name="appointments_no_times">Aucun moment disponible</string>
     <string name="appointments_next_available">Prochaine disponibilité : %1$s</string>
     <string name="appointments_slots_error">Impossible de charger les moments. Réessayez.</string>
-    <string name="appointments_credits_left">%1$s · %2$d restant(s)</string>
-    <string name="appointments_credits_uses">%1$s · utilise %2$d sur %3$d restant(s)</string>
+    <plurals name="appointments_credits_left">
+        <item quantity="one">%1$d restant</item>
+        <item quantity="many">%1$d restants</item>
+        <item quantity="other">%1$d restants</item>
+    </plurals>
+    <plurals name="appointments_credits_uses">
+        <item quantity="one">utilise %1$d sur %2$d restant</item>
+        <item quantity="many">utilise %1$d sur %2$d restants</item>
+        <item quantity="other">utilise %1$d sur %2$d restants</item>
+    </plurals>
     <string name="appointments_tip">Pourboire</string>
     <string name="appointments_no_tip">Aucun</string>
     <string name="appointments_tip_percent">%1$d %%</string>

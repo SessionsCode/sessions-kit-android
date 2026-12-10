@@ -16,8 +16,16 @@
     <string name="appointments_no_times">No hay horarios disponibles</string>
     <string name="appointments_next_available">Próximo disponible: %1$s</string>
     <string name="appointments_slots_error">No se pudieron cargar los horarios. Inténtalo de nuevo.</string>
-    <string name="appointments_credits_left">%1$s · quedan %2$d</string>
-    <string name="appointments_credits_uses">%1$s · usa %2$d de %3$d restantes</string>
+    <plurals name="appointments_credits_left">
+        <item quantity="one">queda %1$d</item>
+        <item quantity="many">quedan %1$d</item>
+        <item quantity="other">quedan %1$d</item>
+    </plurals>
+    <plurals name="appointments_credits_uses">
+        <item quantity="one">usa %1$d de %2$d restante</item>
+        <item quantity="many">usa %1$d de %2$d restantes</item>
+        <item quantity="other">usa %1$d de %2$d restantes</item>
+    </plurals>
     <string name="appointments_tip">Propina</string>
     <string name="appointments_no_tip">Sin propina</string>
     <string name="appointments_tip_percent">%1$d%%</string>

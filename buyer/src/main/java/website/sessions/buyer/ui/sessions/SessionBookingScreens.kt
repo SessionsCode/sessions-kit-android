@@ -15,6 +15,7 @@ import website.sessions.core.design.SpotMapTurn
 import website.sessions.core.design.SpotMapZoomScroll
 import website.sessions.core.design.turned
 import website.sessions.buyer.ui.util.openMaps
+import website.sessions.buyer.ui.appointments.creditBalance
 import website.sessions.buyer.ui.session.CheckInPlace
 import androidx.compose.ui.graphics.toArgb
 import website.sessions.buyer.ui.widget.BookingSurfaces
@@ -298,6 +299,8 @@ import website.sessions.core.util.businessZone
 import website.sessions.core.vocabulary.Vocabulary
 import website.sessions.buyer.data.buyablePassHolds
 import website.sessions.buyer.ui.products.rememberShopBoardCopy
+import website.sessions.buyer.ui.products.ProductOfferCard
+import androidx.compose.ui.draw.drawWithContent
 import website.sessions.buyer.ui.session.AdmissionAgeFacts
 import website.sessions.buyer.ui.session.AgeRuleConfirmRow
 import website.sessions.buyer.data.PerformanceFacts
@@ -602,8 +605,16 @@ class SessionBookingViewModel(
         val seatsParty: Boolean get() = !multiPick && picksPairs && !tickets.sellsTicketTypes && detail.sections.isNotEmpty()
 
         /** Whether "Add a guest" can add one more person — the web's `canAddPartyGuest`. */
-        fun canAddPartyGuest(signedIn: Boolean): Boolean =
-            !multiPick && picksPairs && !booked && !waitlisted && BookingParty.canAddGuest(
+        fun canAddPartyGuest(signedIn: Boolean): Boolean = !booked && !waitlisted && offersPartyGuests(signedIn)
+
+        /**
+         * Whether this booking takes guests at all, whatever is happening now: what keeps "Who's
+         * coming" on screen through the booking being made and handed to the booked page, rather
+         * than turning it into the "Who's attending" picker as the booking lands. iPhone's
+         * `offersPartyGuests`.
+         */
+        fun offersPartyGuests(signedIn: Boolean): Boolean =
+            !multiPick && picksPairs && BookingParty.canAddGuest(
                 participantsMode = detail.participantsMode,
                 sellsTicketTypes = tickets.sellsTicketTypes,
                 joinsWaitlist = joinsWaitlist,
@@ -618,7 +629,7 @@ class SessionBookingViewModel(
          */
         fun showsPartyList(signedIn: Boolean): Boolean =
             !multiPick && picksPairs && !tickets.sellsTicketTypes && !joinsWaitlist &&
-                (detail.requiresSeat || canAddPartyGuest(signedIn) || partySize > 1)
+                (detail.requiresSeat || offersPartyGuests(signedIn) || partySize > 1)
 
         /**
          * Whether there is anything to choose before paying — ticket types, a seat map, or a waiting
@@ -718,6 +729,38 @@ class SessionBookingViewModel(
 
         /** The picked pass or membership, while it still covers the party — what checkout spends. */
         val spendingCreditId: Id? get() = creditId?.takeIf { id -> creditOptions.any { it.id == id } }
+
+        /**
+         * What the party's [place]th place costs (1 is the first row's), for its row: what it takes
+         * off the pass or membership paying — held, or bought with this booking — while that covers
+         * the party up to it (nothing more on an unlimited one), else the class's price, which the
+         * place is then paid with. Null for a free class. iPhone's and the web's `placeCost`.
+         */
+        fun placeCost(place: Int): PlaceCost? {
+            val option = creditOptions.firstOrNull { it.id == spendingCreditId }
+            if (option != null && option.covers(place)) {
+                return if (option.isUnlimited) PlaceCost.Included else PlaceCost.Credits(option.creditCost)
+            }
+            val pass = buyingPass
+            if (option == null && pass != null && pass.covers(place)) {
+                return if (pass.isUnlimited) PlaceCost.Included else PlaceCost.Credits(pass.creditCost)
+            }
+            return if (detail.price > 0) PlaceCost.Price(detail.price) else null
+        }
+
+        /**
+         * What "Bring a guest" adds: one more place on the pass or membership paying, held or bought
+         * with this booking, while it covers the party with them in it — else the class's price, which
+         * the guest's place is then paid with. Null for a free class. iPhone's `nextPlaceCost`.
+         */
+        val nextPlaceCost: PlaceCost? get() = placeCost(maxOf(1, places) + 1)
+
+        /**
+         * What the bottom bar's summary leads with: the pass being bought with this booking, which
+         * is what the amount pays for, as the order summary leads with it — else the class by name.
+         * iPhone's `barTitle`.
+         */
+        val barTitle: String get() = buyingPass?.name ?: detail.title
 
         /** Per-ticket fees the picked pass or membership leaves to money — the web's `passFeeCents`. */
         val passFeeCents: Int get() = if (spendingCreditId == null) 0 else tickets.feeOnEntitlement
@@ -1705,10 +1748,24 @@ class SessionBookingViewModel(
         requote()
     }
 
+    /** The pass last picked to buy, so "Buy a pass" picked again after the card comes back to it. */
+    private var lastBuyPassId: Id? = null
+
+    /**
+     * "Buy a pass" picked as the way to pay: the pass last picked there while it is still offered,
+     * else the first — the default the sheet opened on. iPhone's `chooseBuyPass`.
+     */
+    fun chooseBuyPass() {
+        val passes = _state.value?.buyablePasses ?: return
+        val id = passes.firstOrNull { it.id == lastBuyPassId }?.id ?: passes.firstOrNull()?.id ?: return
+        selectBuyPass(id)
+    }
+
     /** Buys [id] with this booking and books with it ("Buy a pass"), priced by the pass's own quote. */
     fun selectBuyPass(id: Id) {
         val s = _state.value ?: return
         if (s.buyablePasses.none { it.id == id }) return
+        lastBuyPassId = id
         _state.update { it?.copy(buyPassId = id, creditId = null, error = null) }
         if (s.passQuoteId == id && s.passQuote != null) return
         passQuoteJob?.cancel()
@@ -2022,9 +2079,19 @@ class SessionBookingViewModel(
         val pass = s.buyingPass
         viewModelScope.launch {
             // Buying a pass: it is bought first, as its own order, and the place is then booked
-            // with it. A pass that doesn't land leaves the booking alone.
+            // with it. A pass that doesn't land leaves the booking alone. The sheet stays exactly as
+            // the buyer saw it from the tap until the booked page — only Pay spins — so the booking
+            // is made from [ready], the pass held, without putting it on screen.
             val ready = if (pass != null) buyPass(s, pass, pay) else s
-            if (ready != null) checkoutSeat(ready) { secret, account -> pay(secret, account, null) }
+            if (ready == null) return@launch
+            checkoutSeat(ready) { secret, account -> pay(secret, account, null) }
+            // Bought, but the booking didn't go through: the pass stays the buyer's, now picked as
+            // the way to pay, so a retry books with it rather than buying another.
+            if (pass != null && _state.value?.booked == false) {
+                _state.update {
+                    it?.copy(detail = ready.detail, buyPassId = null, creditId = ready.creditId, creditPreselected = true)
+                }
+            }
         }
     }
 
@@ -2134,8 +2201,9 @@ class SessionBookingViewModel(
             _state.update { it?.copy(submitting = false, buyPassId = null, error = UiText.Res(R.string.session_booking_buy_pass_book_with_it)) }
             return null
         }
-        _state.update { it?.copy(detail = fresh, buyPassId = null, creditId = bought.id, creditPreselected = true) }
-        return _state.value
+        // Read back, but not put on screen: the sheet keeps the pass being bought, Pay spinning,
+        // while the booking is made with the credit it minted.
+        return _state.value?.copy(detail = fresh, buyPassId = null, creditId = bought.id, creditPreselected = true)
     }
 
     /** Fulfils the pass's order; on failure it is remembered as paid, so a retry never charges again. */
@@ -2843,9 +2911,9 @@ private fun BookingContinueBar(
                 // The chevron sits beside the label; the amount stands alone at the bar's edge.
                 SummaryToggleRow(
                     label = when {
-                        // The class by name, as the web's bar says it, with "3 spots" under it when
-                        // there is more than one.
-                        detail.ticketTypes.isEmpty() -> detail.title
+                        // The class by name, as the web's bar says it, with "3 spots" under it when there
+                        // is more than one — or, buying a pass to book with, the pass, over the class.
+                        detail.ticketTypes.isEmpty() -> s.barTitle
                         // A show's basket names its bands: "2× Adult, 1× Senior".
                         detail.saysTickets -> ticketBandSummary(s) ?: ticketsLabel(0)
                         // "2 spots" on a class.
@@ -2858,7 +2926,11 @@ private fun BookingContinueBar(
                     onToggle = onSummary,
                     enabled = opens,
                     onClickLabel = stringResource(R.string.session_booking_order_summary),
-                    detail = if (detail.ticketTypes.isEmpty() && s.places > 1) pluralStringResource(R.plurals.place_hold_spots, s.places, s.places) else null,
+                    detail = if (detail.ticketTypes.isEmpty()) {
+                        barDetail(s, if (s.places > 1) pluralStringResource(R.plurals.place_hold_spots, s.places, s.places) else null)
+                    } else {
+                        null
+                    },
                 )
             }
             // Signed out, Continue signs the viewer in first, reloads
@@ -2966,6 +3038,8 @@ private fun PartyList(s: SessionBookingViewModel.State, vm: SessionBookingViewMo
                 vm = vm,
                 row = 0,
                 seated = seated,
+                // What this place costs: credits off the pass paying for it, else the price.
+                cost = rowCost(s, 1),
                 face = if (s.attendee == Attendee.Myself) s.detail.viewerName to s.detail.viewerAvatarUrl else s.guestName.trim() to null,
                 fields = if (firstIsGuest) {
                     {
@@ -3000,6 +3074,8 @@ private fun PartyList(s: SessionBookingViewModel.State, vm: SessionBookingViewMo
                         vm = vm,
                         row = index + 1,
                         seated = seated,
+                        // What the guest's place costs, under the buyer's own.
+                        cost = rowCost(s, index + 2),
                         onRemove = {
                             vm.removePartyGuest(guest.key)?.let {
                                 // The same tick as Bring a guest, as the iPhone gives on any change to the party.
@@ -3050,18 +3126,27 @@ private fun PartyList(s: SessionBookingViewModel.State, vm: SessionBookingViewMo
                 }
             }
         }
-        if (s.canAddPartyGuest(signedIn)) {
+        if (s.offersPartyGuests(signedIn)) {
             // Quiet, never the accent: the booking's one strong action is Continue in the bar.
             OutlinedButton(
                 onClick = {
                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     vm.addPartyGuest(signedIn)
                 },
-                enabled = !busy,
+                enabled = !busy && s.canAddPartyGuest(signedIn),
                 shape = brand.radii.roundShape,
                 border = BorderStroke(1.dp, brand.surfacePrimaryBorder),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = brand.surfacePrimaryText),
+                // Held as it was while the booking is made (only Pay spins), not greyed out.
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = brand.surfacePrimaryText,
+                    disabledContentColor = if (s.submitting || s.booked) brand.surfacePrimaryText else brand.surfacePrimaryText.copy(alpha = 0.38f),
+                ),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                // The cost ends in the rows' cost column, before their × (and spot).
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                    start = Spacing.md,
+                    end = Spacing.sm + PartyActionColumn + if (seated) PartySpotWidth + Spacing.sm else 0.dp,
+                ),
             ) {
                 Icon(Icons.Filled.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(Spacing.sm))
@@ -3070,22 +3155,23 @@ private fun PartyList(s: SessionBookingViewModel.State, vm: SessionBookingViewMo
                     stringResource(
                         when {
                             s.partyGuests.isEmpty() -> R.string.session_booking_party_add
-                            s.detail.saysTickets -> R.string.session_booking_party_add_ticket
+                            // Tickets only where the session sells them (a show): a class adds another guest.
+                            s.detail.saysTicketsForPlaces -> R.string.session_booking_party_add_ticket
                             else -> R.string.session_booking_party_add_another
                         },
                     ),
                     style = SessionsType.rowTitle,
                 )
                 Spacer(Modifier.weight(1f))
-                // What one more place costs, as the pass counts it.
-                val option = s.creditOptions.firstOrNull { it.id == s.spendingCreditId }
-                val cost = when {
-                    option != null && !option.isUnlimited ->
-                        "+" + pluralStringResource(R.plurals.session_booking_credit_count, option.creditCost, option.creditCost)
-                    option == null && s.detail.price > 0 -> "+" + money(s.detail.price)
-                    else -> null
+                // What one more place costs: in credits while the pass or membership paying — held,
+                // or bought with this booking — covers a guest too; nothing more on an unlimited
+                // membership.
+                val cost = when (val next = s.nextPlaceCost) {
+                    is PlaceCost.Credits -> "+" + pluralStringResource(R.plurals.session_booking_credit_count, next.count, next.count)
+                    is PlaceCost.Price -> "+" + money(next.cents)
+                    PlaceCost.Included, null -> null
                 }
-                cost?.let { Text(it, style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued) }
+                cost?.let { PlaceCostText(it) }
             }
         }
     }
@@ -3097,6 +3183,34 @@ private val PartySpotHeight = 28.dp
 
 /** The width of a row's × column: the remove button, or the room it would take — kept on every row. */
 private val PartyActionColumn = 40.dp
+
+/**
+ * What the party's [place]th place costs, on its row (1 is the first): "1 credit" off the pass paying
+ * for it, else the class's price — so "Bring a guest"'s "+1 credit" adds to something. Nothing on an
+ * unlimited membership, or where each ticket type has its own price. iPhone's `rowCost`.
+ */
+@Composable
+private fun rowCost(s: SessionBookingViewModel.State, place: Int): String? =
+    when (val cost = s.placeCost(place)) {
+        is PlaceCost.Credits -> pluralStringResource(R.plurals.session_booking_credit_count, cost.count, cost.count)
+        is PlaceCost.Price -> if (s.detail.ticketTypes.isEmpty()) money(cost.cents) else null
+        PlaceCost.Included, null -> null
+    }
+
+/**
+ * What a place costs, at the end of a party row's name or card: "1 credit" or "$28.00" on a
+ * person's row, "+1 credit" or "+$28.00" on "Bring a guest" — one column, one face, ending before
+ * the × column. iPhone's `PlaceCostText`.
+ */
+@Composable
+private fun PlaceCostText(text: String) {
+    Text(
+        text,
+        style = SessionsType.rowSubtitle.copy(fontFeatureSettings = "tnum"),
+        color = LocalBrandTheme.current.surfacePrimaryTextSubdued,
+        maxLines = 1,
+    )
+}
 
 /** A row's first line, and a guest card's: what the spot and × centre on. */
 private val PartyLineHeight = 48.dp
@@ -3119,6 +3233,8 @@ private fun PartyRow(
     fields: (@Composable () -> Unit)? = null,
     /** Who this place is for, as a face: the viewer's photo on their own place, a guest's initials. */
     face: Pair<String?, String?>? = null,
+    /** What the place costs ("1 credit", "$28.00"), before its spot and ×. */
+    cost: String? = null,
 ) {
     val brand = LocalBrandTheme.current
     val origin = Deps.current.origin
@@ -3137,11 +3253,16 @@ private fun PartyRow(
             ) {
                 if (title != null) title() else fields?.invoke()
             }
+            cost?.let {
+                Spacer(Modifier.width(gap))
+                Box(Modifier.height(PartyLineHeight), contentAlignment = Alignment.Center) { PlaceCostText(it) }
+            }
             Spacer(Modifier.width(gap))
             if (seated) {
                 PartySpot(s, vm, row)
                 Spacer(Modifier.width(gap))
             }
+            // The × column, kept on every row so the spots and the costs line up down the list.
             Box(Modifier.width(PartyActionColumn).height(PartyLineHeight), contentAlignment = Alignment.Center) {
                 if (onRemove != null) {
                     IconButton(onClick = onRemove, enabled = !s.holding && !s.submitting, modifier = Modifier.size(PartyActionColumn)) {
@@ -4557,8 +4678,10 @@ private fun SessionCheckoutContent(
         formatters,
         open = summaryOpen,
         onOpenChange = { summaryOpen = it },
-        // Pay keeps it up: what is being paid for stays in view through the charge.
-        enabled = !s.joinsWaitlist && !landing,
+        // Pay keeps it up: what is being paid for stays in view through Stripe's sheet, the charge
+        // and the sheet leaving for the booked page, as iPhone's tray stays; its toggle in the bar
+        // waits meanwhile.
+        enabled = !s.joinsWaitlist,
         fillBody = false,
         busy = progress,
         modifier = Modifier.fillMaxWidth().animateContentSize(),
@@ -4593,10 +4716,9 @@ private fun SessionCheckoutContent(
                     val credit = creditTotal(s)
                     SummaryToggleRow(
                         // The class by name, as the web's bar says it, with "3 spots" under it — or,
-                        // buying a pass to book it with, the pass, which is what the amount pays for.
-                        label = s.detail.title,
-                        detail = s.buyingPass?.let { "+ ${it.name}" }
-                            ?: if (s.places > 1) heldPlacesLabel(s.detail, s.places) else null,
+                        // buying a pass to book with, the pass, which is what the amount pays for.
+                        label = s.barTitle,
+                        detail = barDetail(s, if (s.places > 1) heldPlacesLabel(s.detail, s.places) else null),
                         value = credit ?: money(s.amountDue),
                         open = summaryOpen,
                         onToggle = { summaryOpen = !summaryOpen },
@@ -4733,7 +4855,9 @@ private fun SessionCheckoutContent(
                 Modifier
                     .fillMaxWidth()
                     .alpha(formAlpha)
-                    .then(if (lost) Modifier.inert() else Modifier),
+                    // While the booking is made the form holds still as the buyer saw it — not
+                    // greyed, just closed to touch — so only Pay's spinner moves.
+                    .then(if (lost) Modifier.inert() else if (s.submitting || s.booked) Modifier.holdStill() else Modifier),
                 verticalArrangement = Arrangement.spacedBy(Spacing.lg),
             ) {
                 lead()
@@ -4766,37 +4890,54 @@ private fun SessionCheckoutContent(
                         testMode = testMode,
                         testCard = testCard,
                         onTestCardChange = { testCard = it },
-                        enabled = !s.submitting,
                         cardSelected = chargesCard,
                         cardFormInOptions = true,
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                            // The web's payment option list: a radio, the method as a card, its name over
-                            // its balance; the card's row holds its form once chosen. What the buyer
-                            // already holds leads, in the server's order, and the card follows, as on
-                            // the web and iPhone.
-                            PayWithList(
-                                s.creditOptions.map { option ->
-                                    PayOption(
-                                        label = option.name,
-                                        selected = s.creditId == option.id && s.buyingPass == null,
-                                        secondary = option.label(s.places).removePrefix(option.name).removePrefix(" · ").takeIf { it.isNotEmpty() },
-                                        passOf = s.detail.businessName,
-                                        passIconUrl = s.detail.businessIconUrl?.let { absoluteAssetUrl(Deps.current.origin, it) },
-                                        passMembership = option.kind == BookingCreditOption.Kind.Membership,
-                                    ) { vm.selectCredit(option.id) }
-                                } +
-                                    PayOption(
-                                        stringResource(R.string.checkout_payment_card),
-                                        s.paysByCard,
-                                        cardBrand = if (testMode) testCard.brand else null,
-                                        details = { CardPaymentDetails(testMode, testCard, { testCard = it }, enabled = !s.submitting) },
-                                    ) { vm.selectCredit(null) },
-                            )
-                            if (s.buyablePasses.isNotEmpty()) {
-                                BuyPassChoices(s.buyablePasses, selectedId = s.buyingPass?.id, onSelect = vm::selectBuyPass)
-                            }
+                        // The web's payment option list: one radio list, the method as a card, its name
+                        // over its balance; the chosen row holds its form. What the buyer already holds
+                        // leads, in the server's order, then buying a pass, then the card, as on the web
+                        // and iPhone.
+                        val origin = Deps.current.origin
+                        val iconUrl = s.detail.businessIconUrl?.let { absoluteAssetUrl(origin, it) }
+                        val held = s.creditOptions.map { option ->
+                            PayOption(
+                                label = option.name,
+                                selected = s.creditId == option.id && s.buyingPass == null,
+                                secondary = creditBalance(option, s.places),
+                                passOf = s.detail.businessName,
+                                passIconUrl = iconUrl,
+                                passMembership = option.kind == BookingCreditOption.Kind.Membership,
+                            ) { vm.selectCredit(option.id) }
                         }
+                        // "Buy a pass" wears the chosen pass as its small card, the way the product
+                        // checkout draws a pass being bought; picked, it opens on the passes to choose
+                        // from and the card the pass is paid with (the web's `BuyPassDetails`).
+                        val shownPass = s.buyingPass ?: s.buyablePasses.firstOrNull()
+                        val buyPass = shownPass?.let { pass ->
+                            PayOption(
+                                label = stringResource(R.string.session_booking_buy_pass),
+                                selected = s.buyingPass != null,
+                                secondary = stringResource(R.string.session_booking_buy_pass_hint),
+                                passOf = s.detail.businessName,
+                                passIconUrl = iconUrl,
+                                passArtUrl = pass.imageUrl?.let { absoluteAssetUrl(origin, it) },
+                                details = {
+                                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                                        BuyPassChoices(s.buyablePasses, selectedId = s.buyingPass?.id, businessName = s.detail.businessName, businessIconUrl = iconUrl, onSelect = vm::selectBuyPass)
+                                        if (chargesCard) CardPaymentDetails(testMode, testCard, { testCard = it })
+                                    }
+                                },
+                            ) { vm.chooseBuyPass() }
+                        }
+                        PayWithList(
+                            held + listOfNotNull(buyPass) +
+                                PayOption(
+                                    stringResource(R.string.checkout_payment_card),
+                                    s.paysByCard,
+                                    cardBrand = if (testMode) testCard.brand else null,
+                                    details = { CardPaymentDetails(testMode, testCard, { testCard = it }) },
+                                ) { vm.selectCredit(null) },
+                        )
                     }
                 } else {
                     AnimatedVisibility(visible = chargesCard, enter = sessionsEnter(), exit = sessionsExit()) {
@@ -4804,7 +4945,6 @@ private fun SessionCheckoutContent(
                             testMode = testMode,
                             testCard = testCard,
                             onTestCardChange = { testCard = it },
-                            enabled = !s.submitting,
                         )
                     }
                 }
@@ -4955,6 +5095,13 @@ private fun CheckoutSummaryCard(s: SessionBookingViewModel.State, formatters: Da
 }
 
 /** Faded content's other half: closed to touch, and to TalkBack, which reads none of it. */
+/** Closed to touch while the booking is made, but still read by TalkBack as it was. */
+private fun Modifier.holdStill(): Modifier = pointerInput(Unit) {
+    awaitPointerEventScope {
+        while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+    }
+}
+
 private fun Modifier.inert(): Modifier = clearAndSetSemantics { }
     .pointerInput(Unit) {
         awaitPointerEventScope {
@@ -5221,119 +5368,170 @@ private fun PlaceHoldEnded(
 // endregion
 
 /**
- * "Buy a pass": the passes the session's checkout sells to book it with, each with what it holds and
- * its price, intro offers badged as on the web. Picking one makes Pay buy it, then book with it.
- * iOS's `BuyPassChoices`.
+ * What "Buy a pass" opens: the passes the session's checkout sells to book it with, each drawn as
+ * the product card the shop and its sheet draw ([ProductOfferCard]), its price under it, intro
+ * offers and the best value tagged as on the web. Picking one makes Pay buy it, then book with it.
+ * The row it opens from already says what this is, so no heading. iOS's `BuyPassChoices`.
  */
 @Composable
-private fun BuyPassChoices(passes: List<BuyablePass>, selectedId: Id?, onSelect: (Id) -> Unit) {
-    val brand = LocalBrandTheme.current
+private fun BuyPassChoices(
+    passes: List<BuyablePass>,
+    selectedId: Id?,
+    businessName: String,
+    businessIconUrl: String?,
+    onSelect: (Id) -> Unit,
+) {
     val bestValue = BuyablePass.bestValueId(passes)
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
-    Column(Modifier.fillMaxWidth().padding(top = Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        Text(stringResource(R.string.session_booking_buy_pass), style = SessionsType.rowTitle, color = brand.surfacePrimaryText)
-        Text(stringResource(R.string.session_booking_buy_pass_hint), style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued)
-        // A hand of wallet cards to swipe through, as the web's `PassCardCarousel` and iOS's: the
-        // chosen one ringed, Pay re-pricing as it moves.
-        androidx.compose.foundation.lazy.LazyRow(
-            Modifier.fillMaxWidth().selectableGroup(),
-            state = listState,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 6.dp, horizontal = 4.dp),
-            flingBehavior = androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior(listState),
-        ) {
-            items(passes.size, key = { passes[it].id.raw }) { index ->
-                val pass = passes[index]
-                BuyPassCard(pass, bestValue = pass.id == bestValue, selected = pass.id == selectedId) { onSelect(pass.id) }
-            }
+    val zone = LocalBusiness.current.chrome?.timezone?.let { runCatching { java.time.ZoneId.of(it) }.getOrNull() } ?: java.time.ZoneId.systemDefault()
+    // The cards fade out at an edge with more past it — the trailing one from the start, the
+    // leading one once moved — as a mask on the cards themselves, so it reads the same in light and
+    // dark and over the chosen card's ring.
+    val leading by androidx.compose.animation.core.animateFloatAsState(if (listState.canScrollBackward) 1f else 0f, label = "leadingFade")
+    val trailing by androidx.compose.animation.core.animateFloatAsState(if (listState.canScrollForward) 1f else 0f, label = "trailingFade")
+    val fade = with(androidx.compose.ui.platform.LocalDensity.current) { 28.dp.toPx() }
+    androidx.compose.foundation.lazy.LazyRow(
+        Modifier
+            .fillMaxWidth()
+            .selectableGroup()
+            .graphicsLayer(compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen)
+            .drawWithContent {
+                drawContent()
+                val w = size.width
+                if (w <= 0f) return@drawWithContent
+                val edge = (fade / w).coerceIn(0f, 0.5f)
+                drawRect(
+                    androidx.compose.ui.graphics.Brush.horizontalGradient(
+                        0f to Color.Black.copy(alpha = 1f - leading),
+                        edge to Color.Black,
+                        1f - edge to Color.Black,
+                        1f to Color.Black.copy(alpha = 1f - trailing),
+                    ),
+                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                )
+            },
+        state = listState,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+        // Room for the chosen card's ring and tick, which draw outside it.
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 8.dp, horizontal = 8.dp),
+        flingBehavior = androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior(listState),
+    ) {
+        items(passes.size, key = { passes[it].id.raw }) { index ->
+            val pass = passes[index]
+            BuyPassCard(pass, businessName, businessIconUrl, zone, bestValue = pass.id == bestValue, selected = pass.id == selectedId) { onSelect(pass.id) }
         }
     }
 }
 
+/** A "Buy a pass" card's width: a pass and a peek of the next. */
+private val BuyPassCardWidth = 208.dp
+
 /**
- * One pass as a wallet card, in the web's card language (8:5): its artwork under a scrim when it has
- * one, else the brand's colour washed over the surface; an "Intro offer" or "Best value" eyebrow; and
- * the name, what it holds and the price pinned to the foot so prices line up across the row.
+ * One pass to buy: the product card the shop draws for it, ringed and ticked once chosen, with its
+ * price under it — the tag that sets it apart ("Intro offer", "Best value") over the price, and what
+ * each class comes to beside it. iOS's `BuyPassCard`.
  */
 @Composable
-private fun BuyPassCard(pass: BuyablePass, bestValue: Boolean, selected: Boolean, onClick: () -> Unit) {
+private fun BuyPassCard(
+    pass: BuyablePass,
+    businessName: String,
+    businessIconUrl: String?,
+    zone: java.time.ZoneId,
+    bestValue: Boolean,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
     val brand = LocalBrandTheme.current
     val currency = businessCurrency()
+    val words = website.sessions.core.vocabulary.vocabularyText()
     val origin = Deps.current.origin
-    val shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
-    val art = pass.imageUrl?.let { absoluteAssetUrl(origin, it) }
-    val ink = if (art != null) Color.White else brand.surfacePrimaryText
     val tag = when {
         pass.introOffer -> stringResource(R.string.products_intro_offer)
         bestValue -> stringResource(R.string.session_booking_best_value)
         else -> null
     }
-    Box(
+    val ring by androidx.compose.animation.core.animateFloatAsState(if (selected) 1f else 0f, label = "buyPassRing")
+    // The card's own corner, so the ring follows it.
+    val radius = minOf(brand.radii.lg, BuyPassCardWidth * 0.065f)
+    Column(
         Modifier
-            .then(if (selected) Modifier.border(BorderStroke(2.dp, brand.accent), androidx.compose.foundation.shape.RoundedCornerShape(19.dp)).padding(4.dp) else Modifier.padding(4.dp))
-            .width(228.dp)
-            .aspectRatio(8f / 5f)
-            .clip(shape)
-            .background(brand.surfacePrimaryBackground)
-            .border(BorderStroke(if (selected) 2.dp else 1.dp, if (selected) brand.accent else ink.copy(alpha = 0.14f)), shape)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .alpha(if (selected) 1f else 0.86f),
+            .width(BuyPassCardWidth)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
-        if (art != null) {
-            AsyncImage(model = art, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
-            Box(
-                Modifier.matchParentSize().background(
-                    androidx.compose.ui.graphics.Brush.verticalGradient(
-                        listOf(Color.Black.copy(alpha = 0.24f), Color.Black.copy(alpha = 0.06f), Color.Black.copy(alpha = 0.62f)),
-                    ),
-                ),
-            )
-        } else {
-            Box(
-                Modifier.matchParentSize().background(
-                    androidx.compose.ui.graphics.Brush.linearGradient(
-                        listOf(
-                            brand.accent.copy(alpha = if (selected) 0.36f else 0.22f),
-                            brand.accent.copy(alpha = if (selected) 0.15f else 0.09f),
-                            Color.Transparent,
-                        ),
-                    ),
-                ),
-            )
+        Box(
+            // The ring stands 4dp off the card, drawn outside its bounds.
+            Modifier.drawBehind {
+                if (ring <= 0f) return@drawBehind
+                val off = 4.dp.toPx()
+                val stroke = 2.dp.toPx()
+                drawRoundRect(
+                    color = brand.accent.copy(alpha = ring),
+                    topLeft = androidx.compose.ui.geometry.Offset(-off + stroke / 2, -off + stroke / 2),
+                    size = androidx.compose.ui.geometry.Size(size.width + 2 * off - stroke, size.height + 2 * off - stroke),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius((radius + 4.dp).toPx() - stroke / 2),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(stroke),
+                )
+            },
+        ) {
+            ProductOfferCard(pass.asProduct(origin), businessName, businessIconUrl, currency, zone)
+            // On the foot's corner, clear of the kind on the stub's head.
+            Box(Modifier.align(Alignment.BottomEnd).offset(x = 8.dp, y = 8.dp).alpha(ring)) { BuyPassCheckBadge(true) }
         }
-        Column(Modifier.matchParentSize().padding(12.dp)) {
-            Row(verticalAlignment = Alignment.Top) {
-                if (tag != null) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Box(Modifier.size(6.dp).clip(brand.radii.roundShape).background(if (art != null) Color.White else brand.accent))
-                        Text(
-                            tag.uppercase(),
-                            style = SessionsType.caption.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp, fontSize = 10.sp),
-                            color = ink.copy(alpha = 0.9f),
-                            maxLines = 1,
-                        )
-                    }
-                }
-                Spacer(Modifier.weight(1f))
-                if (selected) BuyPassCheckBadge(true)
+        Column(Modifier.padding(horizontal = 2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            // Every card keeps the tag's line, so the prices line up across the row.
+            Row(
+                Modifier.alpha(if (tag == null) 0f else 1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Box(Modifier.size(6.dp).clip(brand.radii.roundShape).background(brand.accent))
+                Text(
+                    (tag ?: " ").uppercase(),
+                    style = SessionsType.caption.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp, fontSize = 10.sp),
+                    color = brand.accentText,
+                    maxLines = 1,
+                )
             }
-            Spacer(Modifier.weight(1f))
-            Text(pass.name, style = SessionsType.rowTitleStrong, color = ink, maxLines = 2)
-            // Two lines, so an unlimited pass keeps its time limit beside "Unlimited classes".
-            Text(buyPassHolds(pass), style = SessionsType.caption, color = ink.copy(alpha = 0.8f), maxLines = 2, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(Money.format(pass.effectivePrice, currency), style = SessionsType.sectionTitle, color = ink)
+                Text(Money.format(pass.effectivePrice, currency), style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText)
                 if (pass.onSale) {
                     Text(
                         Money.format(pass.price, currency),
                         style = SessionsType.caption.copy(textDecoration = TextDecoration.LineThrough),
-                        color = ink.copy(alpha = 0.7f),
+                        color = brand.surfacePrimaryTextSubdued,
                     )
+                }
+                pass.perSessionPrice?.let { each ->
+                    Text(words.productPerSessionPrice(Money.format(each, currency)), style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued, maxLines = 1)
                 }
             }
         }
     }
 }
+
+/** The pass as the shop's product, for its product card. */
+private fun BuyablePass.asProduct(origin: String): website.sessions.buyer.data.Product = website.sessions.buyer.data.Product(
+    id = id,
+    kind = website.sessions.buyer.data.ProductKind.Pass,
+    name = name,
+    description = null,
+    imageUrl = imageUrl?.let { absoluteAssetUrl(origin, it) },
+    stripePublishableKey = stripePublishableKey,
+    priceSubunits = price,
+    effectivePriceSubunits = effectivePrice,
+    sessionCount = sessionCount,
+    billingInterval = null,
+    billingCount = null,
+    sessionsAccumulate = false,
+    soldOut = false,
+    expiresAfterValue = validity?.afterValue,
+    expiresAfterUnit = validity?.afterUnit,
+    fulfillmentInstructions = null,
+    requiresRecurringConsent = false,
+    expiresAt = validity?.at,
+    introOffer = introOffer,
+)
 
 /** A "Buy a pass" card's selected mark: iOS's `BuyPassCheckBadge`, the web pass card's check. */
 @Composable
@@ -5342,7 +5540,10 @@ private fun BuyPassCheckBadge(selected: Boolean) {
     val shape = brand.radii.roundShape
     Box(
         Modifier
-            .size(24.dp)
+            .size(28.dp)
+            .clip(shape)
+            .background(brand.surfacePrimaryBackground)
+            .padding(2.dp)
             .clip(shape)
             .then(
                 if (selected) Modifier.background(brand.accent)
@@ -5373,6 +5574,8 @@ internal class PayOption(
      * choosing the Amex turns the row's card into an Amex. Null draws the plain card.
      */
     val cardBrand: String? = null,
+    /** The pass's own artwork, absolute, on its small card: the pass being bought. */
+    val passArtUrl: String? = null,
     /** The caution Test mode tag after the name: the card's row, on a business in test mode. */
     val tagsTestMode: Boolean = false,
     /** The method's form, held inside its row once chosen: the test card chooser, or the card-next line. */
@@ -5436,7 +5639,7 @@ internal fun PayWithList(options: List<PayOption>) {
                     if (option.selected) Box(Modifier.size(11.dp).clip(CircleShape).background(brand.accent))
                 }
                 Spacer(Modifier.width(12.dp))
-                PayMethodTile(option.passOf, option.passIconUrl, option.passMembership, option.cardBrand)
+                PayMethodTile(option.passOf, option.passIconUrl, option.passMembership, option.cardBrand, option.passArtUrl)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -5485,12 +5688,13 @@ internal fun PayWithList(options: List<PayOption>) {
  * membership as the business's small card ([ProductMiniCard]) — the web's `PaymentMethodArt`.
  */
 @Composable
-internal fun PayMethodTile(passOf: String?, passIconUrl: String? = null, membership: Boolean = false, cardBrand: String? = null) {
+internal fun PayMethodTile(passOf: String?, passIconUrl: String? = null, membership: Boolean = false, cardBrand: String? = null, artUrl: String? = null) {
     if (passOf != null) {
         ProductMiniCard(
             kind = if (membership) ProductCardKind.Membership else ProductCardKind.Pass,
             issuer = ProductCardIssuer(passOf, passIconUrl),
             modifier = Modifier.clearAndSetSemantics {},
+            artUrl = artUrl,
         )
         return
     }
@@ -5539,12 +5743,12 @@ private fun PaymentSummary(
             Text(stringResource(R.string.session_booking_no_charge), style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued)
             return@Column
         }
-        // Buying a pass reads as one order, as on the web: the class, which the pass pays for
-        // ("Covered"), then the pass — named once, as the thing bought — its tax, and what is due.
+        // Buying a pass reads as one order, as on the web: the pass first — it is what the amount
+        // pays for — then the class it covers, with the credits it takes, its tax, and what is due.
         s.buyingPass?.let { pass ->
             if (lineItems) {
-                ClassLines(s, formatters, covered = true)
                 PassRow(pass)
+                ClassLines(s, formatters, covered = true)
             }
             val passQuote = s.buyingPassQuote
             if (adjustments && passQuote != null) {
@@ -5617,11 +5821,23 @@ private fun ClassLines(s: SessionBookingViewModel.State, formatters: DateFormatt
         }
         Spacer(Modifier.width(Spacing.sm))
         Text(
-            if (covered) coveredLabel else money(amount),
+            if (covered) s.buyingPass?.let { passCoveredLabel(s, it) } ?: coveredLabel else money(amount),
             style = SessionsType.rowSubtitle,
             color = if (covered) brand.surfacePrimaryTextSubdued else brand.surfacePrimaryText,
         )
     }
+}
+
+/**
+ * The class's amount when the pass being bought pays for it: "Covered · 1 credit" — the credits the
+ * whole party takes off it — or just "Covered" on an unlimited pass. iPhone's summary says the same.
+ */
+@Composable
+private fun passCoveredLabel(s: SessionBookingViewModel.State, pass: BuyablePass): String {
+    val covered = stringResource(R.string.session_booking_covered)
+    if (pass.isUnlimited) return covered
+    val count = pass.creditCost * maxOf(1, s.places)
+    return covered + " · " + pluralStringResource(R.plurals.session_booking_credit_count, count, count)
 }
 
 /**
@@ -5689,12 +5905,14 @@ private fun PassRow(pass: BuyablePass) {
     Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.Top) {
         PassTile(pass)
         Spacer(Modifier.width(Spacing.sm))
+        // The order's lead line, drawn as the product checkout's summary draws a pass: its small
+        // card, its name over what it holds, the price beside it.
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(pass.name, style = SessionsType.rowTitle, color = brand.surfacePrimaryText)
+            Text(pass.name, style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText)
             Text(buyPassHolds(pass), style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued)
         }
         Spacer(Modifier.width(Spacing.sm))
-        Text(money(pass.effectivePrice), style = SessionsType.rowSubtitle, color = brand.surfacePrimaryText)
+        Text(money(pass.effectivePrice), style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText)
     }
 }
 
@@ -5991,7 +6209,8 @@ private fun OrderSummaryBlock(s: SessionBookingViewModel.State, formatters: Date
     // so at a business whose prices include tax the class, then the tax inside it, add up to what
     // is charged.
     val classAmount = when {
-        pass != null -> coveredLabel
+        // Covered by the pass being bought, with the credits it takes off it.
+        pass != null -> passCoveredLabel(s, pass)
         covered != null -> covered
         else -> money(quote?.subtotal ?: s.subtotal)
     }
@@ -6026,7 +6245,7 @@ private fun OrderSummaryBlock(s: SessionBookingViewModel.State, formatters: Date
                 passOf = s.detail.businessName,
                 passIconUrl = s.detail.businessIconUrl?.let { absoluteAssetUrl(Deps.current.origin, it) },
                 name = option.name,
-                detail = option.label(s.places).removePrefix(option.name).removePrefix(" · ").takeIf { it.isNotEmpty() },
+                detail = creditBalance(option, s.places),
                 amount = covered,
                 membership = option.kind == BookingCreditOption.Kind.Membership,
             )
@@ -6034,6 +6253,9 @@ private fun OrderSummaryBlock(s: SessionBookingViewModel.State, formatters: Date
     }
     SummaryBlock(
         {
+            // Buying a pass, the pass leads, at its price: it is what the amount pays for. The
+            // booking it covers follows.
+            pass?.let { PassRow(it) }
             if (s.detail.ticketTypes.isNotEmpty()) {
                 // Ticket bands keep a line each.
                 // Once quoted at a business whose prices include tax, each band's share of the
@@ -6055,8 +6277,6 @@ private fun OrderSummaryBlock(s: SessionBookingViewModel.State, formatters: Date
                     leading = if (showsPoster) null else ({ SummaryLead(s.detail) }),
                 )
             }
-            // The pass being bought is bought here too: named once, at its price.
-            pass?.let { PassRow(it) }
         },
         adjustmentSection,
         appliedSection,
@@ -6257,4 +6477,25 @@ internal fun apportionCents(amounts: List<Int>, total: Int): List<Int> {
         left -= 1
     }
     return shares
+}
+
+/**
+ * The bar's quiet line under [SessionBookingViewModel.State.barTitle]: [places] ("3 spots") — after
+ * the class ("Barre · 3 spots") when a pass being bought leads the bar. iPhone's `barDetail`.
+ */
+private fun barDetail(s: SessionBookingViewModel.State, places: String?): String? {
+    if (s.buyingPass == null) return places
+    return listOfNotNull(s.detail.title.takeIf { it.isNotBlank() }, places).joinToString(" · ").ifEmpty { null }
+}
+
+/** What one place costs, as the way it is paid counts it: iPhone's `SessionBookingModel.PlaceCost`. */
+sealed interface PlaceCost {
+    /** Credits off the pass or membership paying: held, or bought with this booking. */
+    data class Credits(val count: Int) : PlaceCost
+
+    /** An unlimited membership: nothing more to count. */
+    data object Included : PlaceCost
+
+    /** The class's price, by card. */
+    data class Price(val cents: Int) : PlaceCost
 }

@@ -16,8 +16,16 @@
     <string name="appointments_no_times">No times available</string>
     <string name="appointments_next_available">Next available: %1$s</string>
     <string name="appointments_slots_error">Couldn’t load times. Try again.</string>
-    <string name="appointments_credits_left">%1$s · %2$d left</string>
-    <string name="appointments_credits_uses">%1$s · uses %2$d of %3$d left</string>
+    <!-- What a pass or membership has left, after its name: "3 left". -->
+    <plurals name="appointments_credits_left">
+        <item quantity="one">%1$d left</item>
+        <item quantity="other">%1$d left</item>
+    </plurals>
+    <!-- A pass when the booking spends more than one credit: "uses 3 of 10 left". -->
+    <plurals name="appointments_credits_uses">
+        <item quantity="one">uses %1$d of %2$d left</item>
+        <item quantity="other">uses %1$d of %2$d left</item>
+    </plurals>
     <string name="appointments_tip">Tip</string>
     <string name="appointments_no_tip">No tip</string>
     <string name="appointments_tip_percent">%1$d%%</string>

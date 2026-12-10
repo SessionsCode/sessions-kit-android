@@ -498,13 +498,21 @@ private fun pricingSummary(activity: BookableActivity): String? = when (activity
 
 /** "10-class pack · 10 left", or "· uses 3 of 10 left" — [BookingCreditOption.label], localized. */
 @Composable
-private fun creditLabel(option: BookingCreditOption, units: Int): String {
-    val remaining = option.creditsRemaining
+private fun creditLabel(option: BookingCreditOption, units: Int): String =
+    creditBalance(option, units)?.let { "${option.name} · $it" } ?: option.name
+
+/**
+ * What a pass or membership holds for this booking, on its own: "3 left", "uses 3 of 10 left" when
+ * it spends more than one credit, or null for an unlimited one. iPhone's `creditBalance`.
+ */
+@Composable
+internal fun creditBalance(option: BookingCreditOption, units: Int): String? {
+    val remaining = option.creditsRemaining ?: return null
     val spent = option.credits(units)
-    return when {
-        remaining == null -> option.name
-        spent > 1 -> stringResource(R.string.appointments_credits_uses, option.name, spent, remaining)
-        else -> stringResource(R.string.appointments_credits_left, option.name, remaining)
+    return if (spent > 1) {
+        pluralStringResource(R.plurals.appointments_credits_uses, remaining, spent, remaining)
+    } else {
+        pluralStringResource(R.plurals.appointments_credits_left, remaining, remaining)
     }
 }
 

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="design_accountCard_eyebrow">Cuenta de Sessions</string>
     <string name="design_accountCard_signedIn">Sesión iniciada</string>
     <string name="design_accountCard_signIn_title">Inicia sesión con Sessions</string>
     <string name="design_accountCard_signIn_action">Iniciar sesión</string>

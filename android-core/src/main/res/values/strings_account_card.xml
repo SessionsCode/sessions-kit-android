@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The account card every app draws (SessionsAccountCard). Mirrors SessionsDesignSystem's SignIn.xcstrings `account.card.*`. -->
 <resources>
+    <string name="design_accountCard_eyebrow">Sessions account</string>
     <string name="design_accountCard_signedIn">Signed in</string>
     <string name="design_accountCard_signIn_title">Sign in with Sessions</string>
     <string name="design_accountCard_signIn_action">Sign in</string>

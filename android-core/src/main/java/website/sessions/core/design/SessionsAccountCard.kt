@@ -63,7 +63,7 @@ import website.sessions.core.R
 
 // The one "who's signed in" card every app draws — ScoreKeep, Go, white
 // label, Polls and Business. A condensed card on the page's own plain
-// surface: a "Sessions" eyebrow with the round mark, always there, then the
+// surface: a "Sessions account" eyebrow with the round mark, always there, then the
 // person — their photo, name and email — and a small round menu that holds
 // the account's actions (Account settings, Add a passkey, Sign out last). Signed out, the same shape asks
 // you to sign in. The iPhone twin is `SessionsAccountCard` in
@@ -311,7 +311,7 @@ private fun Eyebrow() {
             SessionsMarkTile(18.dp)
         }
         Text(
-            "Sessions",
+            stringResource(R.string.design_accountCard_eyebrow),
             style = SessionsType.caption.copy(fontWeight = FontWeight.SemiBold),
             color = brand.surfacePrimaryTextSubdued,
         )

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="design_accountCard_eyebrow">Compte Sessions</string>
     <string name="design_accountCard_signedIn">Connecté</string>
     <string name="design_accountCard_signIn_title">Se connecter avec Sessions</string>
     <string name="design_accountCard_signIn_action">Se connecter</string>

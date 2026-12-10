@@ -38,7 +38,6 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -440,7 +439,7 @@ internal fun listedNames(names: List<String>): String {
 
 /** The faces shown before the rest go unshown: two overlap cleanly. */
 private const val STAFF_CHIP_FACES = 2
-private val StaffChipFace = 24.dp
+private val StaffChipFace = 18.dp
 
 /**
  * Who leads a session, as one small chip beside its day: their faces overlapping and their names
@@ -457,8 +456,10 @@ internal fun SessionStaffCompactChip(people: List<SessionStaffPerson>, onClick: 
     val openLabel = stringResource(if (people.size > 1) R.string.session_staff_chip_open_all else R.string.session_staff_chip_hint)
     Row(
         modifier
-            // Drawn ~30dp tall, touched at Material's full 48dp.
-            .minimumInteractiveComponentSize()
+            // Drawn 24dp tall, no taller than the date line beside it, and laid
+            // out at that height so the line stays close under the title. A tap
+            // still lands across Material's 48dp: Compose widens a clickable's
+            // touch bounds to the minimum touch target on its own.
             .clip(CircleShape)
             .background(brand.surfacePrimaryText.copy(alpha = 0.06f))
             .then(if (onClick != null) Modifier.clickable(onClickLabel = openLabel, onClick = onClick) else Modifier)
@@ -468,7 +469,7 @@ internal fun SessionStaffCompactChip(people: List<SessionStaffPerson>, onClick: 
             }
             .padding(start = 3.dp, end = Spacing.sm, top = 3.dp, bottom = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.xs + 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(-StaffChipFace / 3)) {
             people.take(STAFF_CHIP_FACES).forEach { person ->
@@ -493,7 +494,7 @@ internal fun SessionStaffCompactChip(people: List<SessionStaffPerson>, onClick: 
             Icons.AutoMirrored.Filled.KeyboardArrowRight,
             contentDescription = null,
             tint = brand.surfacePrimaryTextSubdued,
-            modifier = Modifier.size(16.dp),
+            modifier = Modifier.size(12.dp),
         )
     }
 }
@@ -505,7 +506,7 @@ internal fun SessionStaffCompactChipPlaceholder() {
     Row(
         Modifier.padding(start = 3.dp, end = Spacing.sm, top = 3.dp, bottom = 3.dp).clearAndSetSemantics {},
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.xs + 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
         SkeletonView(Modifier.size(StaffChipFace), brand.radii.roundShape)
         SkeletonText(11, SessionsType.caption)

@@ -6,11 +6,16 @@
     <string name="checkout_payment_card_next">You\'ll enter your card next. Nothing is charged until you confirm.</string>
     <string name="checkout_payment_test_mode_tag">Test mode</string>
     <string name="checkout_test_card_label">Test card</string>
-    <string name="checkout_test_card_help">No real charge will be made — this lets you preview the payment experience.</string>
     <string name="checkout_test_card_success">Successful payment</string>
     <string name="checkout_test_card_declined">Card declined</string>
     <string name="checkout_test_card_insufficient_funds">Insufficient funds</string>
     <string name="checkout_test_card_authentication_required">Requires authentication</string>
-    <!-- What TalkBack reads for a test card in place of the drawn "Visa •••• 4242"; the argument is its last four digits. -->
-    <string name="checkout_test_card_spoken_card">Visa ending in %1$s</string>
+    <!-- What TalkBack reads for a test card in place of its drawn mark and "•••• 4242": the brand's name, then its last four digits. -->
+    <string name="checkout_test_card_spoken_card">%1$s ending in %2$s</string>
+    <!-- The sheet the Test mode tag opens: what test mode means. -->
+    <string name="checkout_test_mode_help_a11y">Test mode: what this means</string>
+    <string name="checkout_test_mode_help_title">Checkout is in test mode</string>
+    <string name="checkout_test_mode_help_no_charge">No real charge is made. The business hasn’t finished connecting payments, or is previewing its checkout.</string>
+    <string name="checkout_test_mode_help_test_cards">Pick a test card to preview an outcome: a successful payment, a declined card and more.</string>
+    <string name="checkout_test_mode_help_nothing_saved">No card details are kept.</string>
 </resources>

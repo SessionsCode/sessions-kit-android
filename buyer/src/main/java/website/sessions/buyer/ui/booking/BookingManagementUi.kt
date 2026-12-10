@@ -18,6 +18,7 @@ import website.sessions.buyer.ui.sessions.SummaryBlock
 import website.sessions.buyer.ui.sessions.SummaryTotalLine
 import website.sessions.buyer.ui.sessions.whenLine
 import website.sessions.buyer.ui.LocalBusiness
+import website.sessions.core.design.PaymentCardLabel
 import website.sessions.core.util.DateFormatters
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ButtonDefaults
@@ -967,7 +968,7 @@ private fun UpdateBookingSheet(
                     if (addition.charged) {
                         {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.width(40.dp), contentAlignment = Alignment.Center) { CardBrandTile(if (testMode) "visa" else null) }
+                                Box(Modifier.width(40.dp), contentAlignment = Alignment.Center) { CardBrandTile(if (testMode) testCard.brand else null) }
                                 Spacer(Modifier.width(Spacing.sm))
                                 Column(Modifier.weight(1f)) {
                                     if (bill != null) {
@@ -975,7 +976,7 @@ private fun UpdateBookingSheet(
                                     } else {
                                         SummaryTotalLine(stringResource(R.string.manage_update_money_due_now), money(addition.amount, addition.currency))
                                     }
-                                    if (testMode) Text(testCard.cardLine, style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued)
+                                    if (testMode) PaymentCardLabel(testCard.brand, testCard.last4, style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued)
                                 }
                             }
                         }

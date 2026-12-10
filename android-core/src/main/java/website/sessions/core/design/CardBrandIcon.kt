@@ -2,13 +2,19 @@ package website.sessions.core.design
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import website.sessions.core.R
@@ -58,6 +64,31 @@ fun CardBrandIcon(
 }
 
 private const val CARD_ART_RATIO = 780f / 500f
+
+/**
+ * "[VISA] •••• 4242": a card as one quiet line — its brand's mark and the last four. iPhone's
+ * `PaymentCardLabel` and the web's. The mark takes the text's colour, or the brand's own colours
+ * when [colored] (a picker of cards, where the card is what's being chosen). Decorative to
+ * TalkBack: the row it sits in says the card in words ("Visa ending in 4242").
+ */
+@Composable
+fun PaymentCardLabel(
+    brand: String?,
+    last4: String,
+    style: TextStyle,
+    color: Color,
+    modifier: Modifier = Modifier,
+    colored: Boolean = false,
+) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        CardBrandIcon(
+            brand,
+            height = with(LocalDensity.current) { (style.fontSize * 0.8f).toDp() },
+            tone = if (colored) CardBrandTone.Brand else CardBrandTone.Mono(color),
+        )
+        Text("•••• $last4", style = style, color = color)
+    }
+}
 
 /** Stripe's brand string, readable: "Visa", "Interac", "American Express". */
 fun cardBrandLabel(brand: String): String = when (brand.lowercase().replace(' ', '_')) {

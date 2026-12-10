@@ -339,7 +339,7 @@ fun ProductDetailSheet(
         val paysByCard = showsCardPayment(unavailable, preview?.amountDue)
         completed = CompletedProductPurchase(
             amount = preview?.amountDue ?: product.effectivePriceSubunits,
-            cardBrand = if (testMode && paysByCard) "visa" else null,
+            cardBrand = if (testMode && paysByCard) testCard.brand else null,
             cardLast4 = if (testMode && paysByCard) testCard.last4 else null,
             confirmationCode = confirmationCode,
             wasGift = isGift,

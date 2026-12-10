@@ -1,10 +1,10 @@
 package website.sessions.buyer.ui.sessions
 
+import website.sessions.core.design.CardBrandTile
 import website.sessions.core.design.SessionsCloseButton
 import website.sessions.core.design.ProductCardIssuer
 import website.sessions.core.design.ProductCardKind
 import website.sessions.core.design.ProductMiniCard
-import androidx.compose.material.icons.filled.CreditCard
 import website.sessions.core.design.SpotMapStageShape
 import website.sessions.core.design.SpotMapAccessKind
 import website.sessions.core.design.SpotMapAccessSwatch
@@ -4733,6 +4733,7 @@ private fun SessionCheckoutContent(
                                     PayOption(
                                         stringResource(R.string.checkout_payment_card),
                                         s.paysByCard,
+                                        cardBrand = if (testMode) testCard.brand else null,
                                         details = { CardPaymentDetails(testMode, testCard, { testCard = it }, enabled = !s.submitting) },
                                     ) { vm.selectCredit(null) },
                             )
@@ -5349,6 +5350,11 @@ internal class PayOption(
     val passIconUrl: String? = null,
     /** A membership pays: its small card wears the satin sheen. */
     val passMembership: Boolean = false,
+    /**
+     * The card's brand (a Stripe `card.brand`), drawn as its art: in test mode the test card picked, so
+     * choosing the Amex turns the row's card into an Amex. Null draws the plain card.
+     */
+    val cardBrand: String? = null,
     /** The caution Test mode tag after the name: the card's row, on a business in test mode. */
     val tagsTestMode: Boolean = false,
     /** The method's form, held inside its row once chosen: the test card chooser, or the card-next line. */
@@ -5383,9 +5389,10 @@ internal fun PayWithList(options: List<PayOption>) {
                     .fillMaxWidth()
                     .background(if (option.selected) brand.accent.copy(alpha = 0.08f) else androidx.compose.ui.graphics.Color.Transparent),
             ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Row(
                 Modifier
-                    .fillMaxWidth()
+                    .weight(1f)
                     .selectable(
                         selected = option.selected,
                         role = Role.RadioButton,
@@ -5395,7 +5402,7 @@ internal fun PayWithList(options: List<PayOption>) {
                         },
                     )
                     .heightIn(min = 60.dp)
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    .padding(start = 14.dp, end = if (option.tagsTestMode) Spacing.sm else 14.dp, top = 12.dp, bottom = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 // The radio: a ring that takes the accent, with its dot once chosen.
@@ -5410,17 +5417,23 @@ internal fun PayWithList(options: List<PayOption>) {
                     if (option.selected) Box(Modifier.size(11.dp).clip(CircleShape).background(brand.accent))
                 }
                 Spacer(Modifier.width(12.dp))
-                PayMethodTile(option.passOf, option.passIconUrl, option.passMembership)
+                PayMethodTile(option.passOf, option.passIconUrl, option.passMembership, option.cardBrand)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         Text(option.label, style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText, maxLines = 2, modifier = Modifier.weight(1f, fill = false))
-                        if (option.tagsTestMode) TestModeTag()
                     }
                     option.secondary?.let {
                         Text(it, style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued, maxLines = 2)
                     }
                 }
+            }
+            // A button of its own (it opens what test mode means), so it trails the row rather than
+            // sitting in the row's radio — the web's and iPhone's trailing tag.
+            if (option.tagsTestMode) {
+                TestModeTag()
+                Spacer(Modifier.width(14.dp - 4.dp))
+            }
             }
             // The chosen method's form, inside its row, lined up under its name.
             option.details?.let { details ->
@@ -5434,11 +5447,11 @@ internal fun PayWithList(options: List<PayOption>) {
 }
 
 /**
- * A method as a small wallet card, every method the same size: the card in ink, a pass or
+ * A method as a small wallet card, every method the same size: the card as its brand's art, a pass or
  * membership as the business's small card ([ProductMiniCard]) — the web's `PaymentMethodArt`.
  */
 @Composable
-internal fun PayMethodTile(passOf: String?, passIconUrl: String? = null, membership: Boolean = false) {
+internal fun PayMethodTile(passOf: String?, passIconUrl: String? = null, membership: Boolean = false, cardBrand: String? = null) {
     if (passOf != null) {
         ProductMiniCard(
             kind = if (membership) ProductCardKind.Membership else ProductCardKind.Pass,
@@ -5447,17 +5460,8 @@ internal fun PayMethodTile(passOf: String?, passIconUrl: String? = null, members
         )
         return
     }
-    val shape = RoundedCornerShape(6.dp)
-    Box(
-        Modifier
-            .size(width = 44.dp, height = 28.dp)
-            .clip(shape)
-            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0xFF383838), androidx.compose.ui.graphics.Color(0xFF141414))))
-            .padding(5.dp),
-        contentAlignment = Alignment.BottomStart,
-    ) {
-        Icon(Icons.Filled.CreditCard, contentDescription = null, tint = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.85f), modifier = Modifier.size(12.dp))
-    }
+    // The brand's own art, as the web's `PaymentCardTile`; the face fades over when the brand changes.
+    CardBrandTile(cardBrand, width = 44.dp, height = 28.dp)
 }
 
 @Composable

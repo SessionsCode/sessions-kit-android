@@ -1,6 +1,8 @@
 package website.sessions.core.design
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -15,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.CreditCard
@@ -30,12 +31,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 
 /**
@@ -180,27 +180,34 @@ private fun WalletTile(fill: Brush, content: @Composable () -> Unit) {
 }
 
 /**
- * A card as its brand's own little card: Visa's blue with its wordmark, Mastercard's two circles
- * on ink, Amex's blue; any other card in ink with a card glyph. The web's `PaymentCardTile`.
+ * A card as its brand's own little card: the brand's art, edge to edge — the web's
+ * `PaymentCardTile`, drawn from the same art ([cardBrandArt]). Any other card is ink with a card
+ * glyph. 40 × 26 beside a summary line; a checkout's payment row asks for its own 44 × 28. A new
+ * brand fades its face in, as the web's tile turns over.
  */
 @Composable
-fun CardBrandTile(brand: String?) {
-    val ink = Brush.linearGradient(listOf(Color(0xFF383838), Color(0xFF141414)))
-    when (brand?.lowercase()) {
-        "visa" -> WalletTile(Brush.linearGradient(listOf(Color(0xFF1A339E), Color(0xFF0D1C66)))) {
-            Text("VISA", color = Color.White, fontSize = 9.5.sp, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic)
-        }
-        "mastercard" -> WalletTile(ink) {
-            Row(horizontalArrangement = Arrangement.spacedBy((-5).dp)) {
-                Box(Modifier.size(13.dp).clip(CircleShape).background(Color(0xFFEB001B)))
-                Box(Modifier.size(13.dp).clip(CircleShape).background(Color(0xFFF79E1B).copy(alpha = 0.9f)))
+fun CardBrandTile(brand: String?, width: Dp = 40.dp, height: Dp = 26.dp) {
+    val art = cardBrandArt(brand)
+    val shape = LocalBrandTheme.current.radii.nested.xsShape
+    Crossfade(targetState = art, label = "card-brand") { face ->
+        Box(
+            Modifier
+                .size(width = width, height = height)
+                .clip(shape)
+                .background(Brush.linearGradient(listOf(Color(0xFF383838), Color(0xFF141414))))
+                .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)), shape),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (face != null) {
+                Image(
+                    painter = painterResource(face),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Icon(Icons.Filled.CreditCard, contentDescription = null, tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(13.dp))
             }
-        }
-        "amex", "american_express", "american express" -> WalletTile(Brush.linearGradient(listOf(Color(0xFF0070CC), Color(0xFF004F9E)))) {
-            Text("AMEX", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Black)
-        }
-        else -> WalletTile(ink) {
-            Icon(Icons.Filled.CreditCard, contentDescription = null, tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(13.dp))
         }
     }
 }

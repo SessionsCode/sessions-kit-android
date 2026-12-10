@@ -900,7 +900,7 @@ private fun AppointmentCheckoutSheet(vm: AppointmentBookingViewModel, formatters
                     cardSelected = s.creditId == null && s.basePrice > 0,
                 ) {
                     PayWithList(
-                        listOf(PayOption(stringResource(R.string.checkout_payment_card), s.creditId == null) { vm.selectCredit(null) }) +
+                        listOf(PayOption(stringResource(R.string.checkout_payment_card), s.creditId == null, cardBrand = if (testMode) testCard.brand else null) { vm.selectCredit(null) }) +
                             s.creditOptions.map { option ->
                                 // Each pass or membership as the business's small card, as the
                                 // class booking's options draw them — never a bank card's tile.

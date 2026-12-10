@@ -15,14 +15,22 @@ class TestCardTest {
         assertEquals(
             listOf(
                 "pm_card_visa",
+                "pm_card_mastercard",
+                "pm_card_amex",
                 "pm_card_chargeDeclined",
                 "pm_card_chargeDeclinedInsufficientFunds",
                 "pm_card_authenticationRequired",
             ),
             TestCard.entries.map { it.paymentMethod },
         )
-        assertEquals(listOf("4242", "0002", "9995", "3155"), TestCard.entries.map { it.last4 })
-        assertEquals("Visa •••• 0002", TestCard.Declined.cardLine)
+        assertEquals(listOf("4242", "4444", "8431", "0002", "9995", "3155"), TestCard.entries.map { it.last4 })
+    }
+
+    /** Picking the Mastercard or the Amex turns the card row into that brand. */
+    @Test
+    fun eachCardNamesItsBrand() {
+        assertEquals(listOf("visa", "mastercard", "amex", "visa", "visa", "visa"), TestCard.entries.map { it.brand })
+        assertEquals(TestCard.Success.outcome, TestCard.SuccessAmex.outcome)
     }
 
     @Test

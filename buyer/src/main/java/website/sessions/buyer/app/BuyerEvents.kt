@@ -6,8 +6,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
  * What the buyer screens tell their host as it happens: a place booked, a
  * product bought. Sessions Kit hands them to the business's app as
  * `onBooked` / `onPurchased`, as the web embeds fire their `sessions:*`
- * events; the apps listen through `AskForNotificationsAfterPurchase`, which
- * passes each event on to the listener above it.
+ * events.
  */
 interface BuyerEvents {
     /**

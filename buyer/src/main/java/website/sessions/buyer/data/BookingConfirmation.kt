@@ -86,6 +86,13 @@ sealed interface NextStep {
     /** "Confirmation sent · Today" ("Tickets and receipt sent" for a ticket order): only right after booking. */
     data class ConfirmationSent(val tickets: Boolean = false) : NextStep
 
+    /**
+     * "Remind me before class" with Turn on, while the app can still ask for notifications; "Reminders
+     * on for this class" ([on]) once the buyer allowed them there. Only right after booking, and only
+     * for a session still ahead. [event] says "event" for a show, as the About row does.
+     */
+    data class Reminder(val on: Boolean, val event: Boolean = false) : NextStep
+
     /** "Free cancellation closes" at [at], with how to cancel until then. */
     data class FreeCancellationCloses(val at: Instant) : NextStep
 
@@ -111,9 +118,15 @@ object WhatHappensNext {
         startAt: Instant?,
         place: String?,
         ticketed: Boolean,
+        /** The reminder step's state ([ReminderStep]); null when there is nothing to offer. */
+        reminder: ReminderStep? = null,
         now: Instant = Instant.now(),
     ): List<NextStep> = buildList {
         if (justBooked) add(NextStep.ConfirmationSent(tickets = ticketed))
+        // Between the confirmation and the door: a reminder of a session already started reminds no one.
+        if (justBooked && reminder != null && (startAt == null || startAt.isAfter(now))) {
+            add(NextStep.Reminder(on = reminder == ReminderStep.On, event = ticketed))
+        }
         if (freeCancellationUntil != null && freeCancellationUntil.isAfter(now)) {
             add(NextStep.FreeCancellationCloses(freeCancellationUntil))
         }
@@ -124,3 +137,6 @@ object WhatHappensNext {
         }
     }
 }
+
+/** The booked page's reminder step: offered while the system hasn't been asked, then on (allowed) or gone. */
+enum class ReminderStep { Offered, On }

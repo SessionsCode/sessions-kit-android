@@ -60,6 +60,8 @@ import androidx.compose.material.icons.outlined.ConfirmationNumber
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.MailOutline
 import androidx.compose.material.icons.outlined.MeetingRoom
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.runtime.key
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -458,10 +460,19 @@ fun WhatHappensNextTimeline(
     checkInCode: (@Composable () -> Unit)? = null,
     /** The check-in step's heading buttons (`CheckInRowButtons`): the QR button and ⋮. */
     checkInActions: (@Composable () -> Unit)? = null,
+    /** The reminder step's Turn on: the system's prompt, and nothing before it. */
+    onTurnOnReminders: (() -> Unit)? = null,
+    /**
+     * The first step's place in a just-booked page's arrival ([bookingAssemblyStep]), each step after
+     * it the next; the steps above take the places before it.
+     */
+    assemblyOrder: Int = 2,
 ) {
     if (steps.isEmpty()) return
     Column(modifier.fillMaxWidth()) {
         steps.forEachIndexed { index, step ->
+            key(step::class) {
+            Box(Modifier.bookingAssemblyStep(assemblyOrder + index)) {
             when (step) {
                 is NextStep.ConfirmationSent -> TimelineRow(
                     icon = Icons.Outlined.MailOutline,
@@ -469,6 +480,21 @@ fun WhatHappensNextTimeline(
                     inlineTime = stringResource(R.string.booking_next_sent_today),
                     past = true,
                     last = index == steps.lastIndex,
+                )
+                is NextStep.Reminder -> TimelineRow(
+                    icon = Icons.Outlined.Notifications,
+                    title = stringResource(
+                        when {
+                            step.on && step.event -> R.string.booking_next_reminders_on_event
+                            step.on -> R.string.booking_next_reminders_on_class
+                            step.event -> R.string.booking_next_remind_me_event
+                            else -> R.string.booking_next_remind_me_class
+                        },
+                    ),
+                    // On, it is a step done; offered, one still ahead, outlined.
+                    past = step.on,
+                    last = index == steps.lastIndex,
+                    trailing = onTurnOnReminders?.takeIf { !step.on }?.let { turnOn -> { TurnOnRemindersButton(turnOn) } },
                 )
                 is NextStep.FreeCancellationCloses -> TimelineRow(
                     icon = Icons.AutoMirrored.Outlined.Undo,
@@ -500,7 +526,25 @@ fun WhatHappensNextTimeline(
                     place = checkInPlace,
                 )
             }
+            }
+            }
         }
+    }
+}
+
+/** The reminder step's Turn on: a small pill at the step's trailing edge, in the accent. */
+@Composable
+private fun TurnOnRemindersButton(onClick: () -> Unit) {
+    val brand = LocalBrandTheme.current
+    OutlinedButton(
+        onClick = onClick,
+        shape = RoundedCornerShape(50),
+        border = BorderStroke(1.dp, brand.accent.copy(alpha = 0.5f)),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = brand.accentText),
+        contentPadding = PaddingValues(horizontal = Spacing.md, vertical = 0.dp),
+        modifier = Modifier.heightIn(min = 32.dp),
+    ) {
+        Text(stringResource(R.string.booking_next_turn_on), style = SessionsType.captionStrong)
     }
 }
 

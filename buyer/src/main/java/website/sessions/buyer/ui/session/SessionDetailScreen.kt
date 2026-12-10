@@ -20,6 +20,7 @@ import website.sessions.core.design.rememberReduceMotion
 import website.sessions.core.util.businessZone
 import website.sessions.core.util.formatDayAndTime
 import website.sessions.core.util.formatShortDateTime
+import androidx.compose.runtime.CompositionLocalProvider
 import website.sessions.core.vocabulary.Vocabulary
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
@@ -221,6 +222,16 @@ fun SessionDetailScreen(
     // The booking it landed as, once read back: a later booking (or none, after a cancel) isn't it.
     var justBookedFor by remember { mutableStateOf<Id?>(null) }
     val bookedViewReady = remember { mutableStateOf(false) }
+    // The just-booked card assembles (BookingLanding) once the sheets over it start to go, and only
+    // the once: a redraw later shows it as it stands.
+    var bookingRevealed by remember { mutableStateOf(false) }
+    var assemblyPlayed by remember { mutableStateOf(false) }
+    LaunchedEffect(bookingRevealed) {
+        if (bookingRevealed) {
+            delay(ASSEMBLY_PLAYED_MS)
+            assemblyPlayed = true
+        }
+    }
     LaunchedEffect(bookingOpen, bookingArriving) {
         if (bookingArriving && !bookingOpen) {
             delay(BOOKING_ARRIVING_MS)
@@ -607,6 +618,7 @@ fun SessionDetailScreen(
                                     justBooked = landedConfirmation,
                                     zone = formatters.zone,
                                     arriving = bookingArriving,
+                                    assembly = BookingAssembly(plays = !assemblyPlayed, started = bookingRevealed),
                                     actionWorking = actionWorking,
                                     canInviteGuest = detail.startAt.isAfter(Instant.now()),
                                     // One flow reached two ways: a booking that can still grow, at a
@@ -816,9 +828,12 @@ fun SessionDetailScreen(
                 justBooked = confirmation
                 justBookedFor = null
                 bookingArriving = true
+                bookingRevealed = false
+                assemblyPlayed = false
                 vm.reload(id)
             },
             bookedViewReady = { bookedViewReady.value },
+            onLeaving = { bookingRevealed = true },
         ) {
             bookingOpen = false
             vm.reload(id)
@@ -844,6 +859,9 @@ fun SessionDetailScreen(
 
 /** How long a landing booking's parts keep swapping in at once after the sheets start to go. */
 private const val BOOKING_ARRIVING_MS = 500L
+
+/** Past this after the sheets start to go, a just-booked card has arrived: redrawn, it is simply there. */
+private const val ASSEMBLY_PLAYED_MS = 1_500L
 
 /** How long a landing booking waits on its card's actions before the sheets leave anyway. */
 private const val BOOKED_ACTIONS_WAIT_MS = 500L
@@ -888,6 +906,8 @@ private fun BookingStatusCard(
     onOpenUrl: (String) -> Unit,
     management: BookingManagement? = null,
     arriving: Boolean = false,
+    /** Booked from this screen a moment ago: the card's arrival ([BookingLanding]). */
+    assembly: BookingAssembly = BookingAssembly(plays = false),
     /** What cancelling does to the payment, under the menu's Cancel: "Past the refund cutoff — no refund". */
     cancelDetail: String? = null,
     /** A guest's booking changed from its own sheet (the "Added" step's rows): the session reloads. */
@@ -934,6 +954,8 @@ private fun BookingStatusCard(
                     },
                 )
             }
+            // Just booked: "Remind me before class", while the app can still ask.
+            val reminder = rememberReminderStep()
             val steps = if (confirmed) {
                 WhatHappensNext.steps(
                     justBooked = landed != null,
@@ -941,6 +963,7 @@ private fun BookingStatusCard(
                     startAt = detail.startAt,
                     place = detail.location?.name,
                     ticketed = ticketed,
+                    reminder = reminder.step.takeIf { landed != null },
                 )
             } else {
                 emptyList()
@@ -1090,8 +1113,11 @@ private fun BookingStatusCard(
             } else if (confirmed && landed != null) {
                 // Booked from this screen a moment ago: one timeline, as iPhone's and the web's
                 // booked sheet — "You're in" as the filled head, who and where under it, what paid
-                // and the code on its card, then the guests and what happens next on the rail.
+                // and the code on its card, then the guests and what happens next on the rail —
+                // arriving as the sheets go: the head, then each step dropping in.
+                CompositionLocalProvider(LocalBookingAssembly provides assembly) {
                 Column {
+                    Box(Modifier.bookingAssemblyStep(1)) {
                     TimelineRow(
                         icon = Icons.Outlined.Check,
                         title = stringResource(if (ticketed) R.string.session_booking_going else R.string.booking_confirmation_title),
@@ -1109,8 +1135,21 @@ private fun BookingStatusCard(
                             )
                         },
                     )
-                    BookedGuestsStep(detail.guests, continues = steps.isNotEmpty(), saysSeats = ticketed, onChanged = onGuestChanged)
-                    WhatHappensNextTimeline(steps, zone, checkInPlace = checkInPlace, ringsDoor = true, checkInCode = checkInCode, checkInActions = checkInActions)
+                    }
+                    Box(Modifier.bookingAssemblyStep(2)) {
+                        BookedGuestsStep(detail.guests, continues = steps.isNotEmpty(), saysSeats = ticketed, onChanged = onGuestChanged)
+                    }
+                    WhatHappensNextTimeline(
+                        steps,
+                        zone,
+                        checkInPlace = checkInPlace,
+                        ringsDoor = true,
+                        checkInCode = checkInCode,
+                        checkInActions = checkInActions,
+                        onTurnOnReminders = reminder.turnOn,
+                        assemblyOrder = if (detail.guests.isEmpty()) 2 else 3,
+                    )
+                }
                 }
             } else {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = if (landed != null) Alignment.Top else Alignment.CenterVertically) {

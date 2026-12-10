@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The booked page's reminder step: the one place the app asks for notifications. -->
+<resources>
+    <string name="booking_next_remind_me_class">Me le rappeler avant le cours</string>
+    <string name="booking_next_remind_me_event">Me le rappeler avant l’événement</string>
+    <string name="booking_next_reminders_on_class">Rappels activés pour ce cours</string>
+    <string name="booking_next_reminders_on_event">Rappels activés pour cet événement</string>
+    <string name="booking_next_turn_on">Activer</string>
+</resources>

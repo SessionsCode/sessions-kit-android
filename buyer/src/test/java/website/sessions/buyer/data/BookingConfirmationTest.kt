@@ -36,6 +36,30 @@ class BookingConfirmationTest {
         )
     }
 
+    @Test fun theReminderStepSitsAfterTheConfirmationAndBeforeTheDoor() {
+        val closes = Instant.parse("2026-12-01T09:30:00Z")
+        val steps = WhatHappensNext.steps(true, closes, start, "Hall", ticketed = false, reminder = ReminderStep.Offered, now = now)
+        assertEquals(
+            listOf(NextStep.ConfirmationSent(), NextStep.Reminder(on = false), NextStep.FreeCancellationCloses(closes), NextStep.CheckIn(start, "Hall")),
+            steps,
+        )
+        assertEquals(
+            NextStep.Reminder(on = true, event = true),
+            WhatHappensNext.steps(true, null, start, "Hall", ticketed = true, reminder = ReminderStep.On, now = now)[1],
+        )
+    }
+
+    @Test fun noReminderStepReopenedOrForASessionAlreadyStarted() {
+        assertEquals(
+            listOf(NextStep.CheckIn(start, "Hall")),
+            WhatHappensNext.steps(false, null, start, "Hall", ticketed = false, reminder = ReminderStep.Offered, now = now),
+        )
+        assertEquals(
+            listOf(NextStep.ConfirmationSent()),
+            WhatHappensNext.steps(true, null, now.minusSeconds(60), "Hall", ticketed = false, reminder = ReminderStep.Offered, now = now),
+        )
+    }
+
     @Test fun reopenedLaterTheConfirmationIsLongSent() {
         val steps = WhatHappensNext.steps(false, null, start, "Harbour Yoga Downtown", ticketed = false, now = now)
         assertEquals(listOf(NextStep.CheckIn(start, "Harbour Yoga Downtown")), steps)

@@ -17,6 +17,13 @@ import website.sessions.core.design.turned
 import website.sessions.buyer.ui.util.openMaps
 import website.sessions.buyer.ui.appointments.creditBalance
 import website.sessions.buyer.ui.session.CheckInPlace
+import website.sessions.buyer.ui.session.BookingAssembly
+import androidx.compose.runtime.CompositionLocalProvider
+import website.sessions.buyer.ui.session.BookingLanding
+import website.sessions.buyer.ui.session.BookingSuccessDisc
+import website.sessions.buyer.ui.session.LocalBookingAssembly
+import website.sessions.buyer.ui.session.bookingAssemblyStep
+import website.sessions.buyer.ui.session.rememberReminderStep
 import androidx.compose.ui.graphics.toArgb
 import website.sessions.buyer.ui.widget.BookingSurfaces
 import website.sessions.buyer.ui.widget.NextBooking
@@ -2378,6 +2385,8 @@ fun SessionBookingScreen(sessionId: String, navController: NavController) {
                 val checkoutSheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
                 LaunchedEffect(landed) {
                     if (landed) {
+                        // Booked, Pay plays its check before the sheet leaves.
+                        if (s.booked) delay(BookingLanding.DISC_MS)
                         awaitBookedViewPainted()
                         try {
                             checkoutSheet.hide()
@@ -2550,6 +2559,8 @@ fun YourBookingSheet(
     onBooked: (BookingConfirmation?) -> Unit = {},
     /** Whether that view is laid out, read as snapshot state. */
     bookedViewReady: () -> Boolean = { false },
+    /** The sheets have started to go, over the booked view: its arrival may start. */
+    onLeaving: () -> Unit = {},
     onDismiss: (booked: Boolean) -> Unit,
 ) {
     val container = Deps.current
@@ -2584,6 +2595,7 @@ fun YourBookingSheet(
     val booked = current?.booked == true
     val landing = booked && !saysBookedHere
     suspend fun leave() {
+        onLeaving()
         try {
             coroutineScope {
                 launch { sheet.hide() }
@@ -2623,8 +2635,11 @@ fun YourBookingSheet(
             )
         }
         onBooked(current?.takeIf { it.attendee == Attendee.Myself }?.confirmation)
+        val landedAt = System.currentTimeMillis()
         val shown = current?.attendee == Attendee.Myself &&
             withTimeoutOrNull(BOOKING_COVER_LIMIT_MS) { snapshotFlow(bookedViewReady).first { it } } != null
+        // Pay plays its check (BookingSuccessDisc) before the booked page takes over.
+        delay((BookingLanding.DISC_MS - (System.currentTimeMillis() - landedAt)).coerceAtLeast(0L))
         if (shown) {
             awaitBookedViewPainted()
             view.announceForAccessibility(bookedLine)
@@ -4427,9 +4442,14 @@ private fun BookingLanded(
     // ticket order keeps "You’re going", as on iPhone.
     if (s.booked && !s.waitlisted && !s.detail.saysTicketsForPlaces) {
         val detail = s.detail
+        // Drawn only once the booking has landed in front of the buyer: it arrives piece by piece
+        // (BookingLanding), the hero settling, then the head and each step.
+        val reminder = rememberReminderStep()
+        CompositionLocalProvider(LocalBookingAssembly provides BookingAssembly(plays = true)) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
             if (sheet) {
                 val origin = Deps.current.origin
+                Box(Modifier.bookingAssemblyStep(0, settles = true)) {
                 SheetHero(
                     imageUrl = detail.posterUrl?.let { absoluteAssetUrl(origin, it) },
                     title = detail.title,
@@ -4438,6 +4458,7 @@ private fun BookingLanded(
                         ?: formatters.longDateTime(detail.startAt, null),
                     badge = stringResource(R.string.schedule_row_booked),
                 )
+                }
             }
             // Booked only for others: the guests' bookings the checkout made, as the web's booked
             // page has them — the "Added" step with each guest's row and payment card, then their
@@ -4464,6 +4485,7 @@ private fun BookingLanded(
                     startAt = detail.startAt,
                     place = detail.locationName,
                     ticketed = false,
+                    reminder = reminder.step,
                 )
                 // The guests' codes ride the check-in step, as the session page's own code does: a
                 // stub with the spot, else the step's QR button and ⋮.
@@ -4478,6 +4500,7 @@ private fun BookingLanded(
                 // One timeline, as iPhone's and the web's booked sheet: "You're in!" as the filled
                 // first step — who and where under it, what paid and the code on its card, Add to
                 // calendar under its ⋮ — then what happens next, joined by the rail.
+                Box(Modifier.bookingAssemblyStep(1)) {
                 TimelineRow(
                     icon = Icons.Outlined.Check,
                     title = guest?.let { stringResource(R.string.booking_confirmation_title_guest, it) }
@@ -4525,10 +4548,15 @@ private fun BookingLanded(
                         }
                     },
                 )
-                BookedGuestsStep(guests, continues = steps.isNotEmpty(), saysSeats = detail.saysTickets)
+                }
+                Box(Modifier.bookingAssemblyStep(2)) {
+                    BookedGuestsStep(guests, continues = steps.isNotEmpty(), saysSeats = detail.saysTickets)
+                }
                 WhatHappensNextTimeline(
                     steps,
                     formatters.zone,
+                    onTurnOnReminders = reminder.turnOn,
+                    assemblyOrder = if (guests.isEmpty()) 2 else 3,
                     // Under the filled check the door rings in the accent, as on iPhone and the web.
                     ringsDoor = true,
                     checkInCode = checkInCode,
@@ -4567,6 +4595,7 @@ private fun BookingLanded(
             Column(inset.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
                 SessionsButton(stringResource(R.string.common_done), onClick = onDone)
             }
+        }
         }
         return
     }
@@ -4769,6 +4798,9 @@ private fun SessionCheckoutContent(
             LaunchedEffect(lost) {
                 if (lost) runCatching { payFocus.requestFocus() }
             }
+            // Booked, while the sheets wait to go: Pay becomes the check disc, its burst and a tap.
+            val landedHere = landing && s.booked && !s.waitlisted
+            Box(contentAlignment = Alignment.Center) {
             SessionsButton(
                 stringResource(
                     when {
@@ -4801,8 +4833,14 @@ private fun SessionCheckoutContent(
                     .semantics { endingText?.let { stateDescription = it } },
                 variant = if (lostAction == null) ButtonVariant.Primary else ButtonVariant.Secondary,
                 enabled = lostAction != null || s.canSubmit,
-                loading = paying,
+                // Booked, the check disc stands in its place.
+                loading = paying && !landedHere,
             )
+            if (landedHere) {
+                // Hides the button it was, at its size.
+                BookingSuccessDisc(Modifier.matchParentSize())
+            }
+            }
         }
         },
     ) {

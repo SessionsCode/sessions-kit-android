@@ -1,5 +1,6 @@
 package website.sessions.buyer.ui.sessions
 
+import website.sessions.core.design.SessionsCloseButton
 import website.sessions.core.design.ProductCardIssuer
 import website.sessions.core.design.ProductCardKind
 import website.sessions.core.design.ProductMiniCard
@@ -4578,22 +4579,18 @@ private fun SessionCheckoutContent(
             // Its own sheet names itself and the class, as iPhone's "Checkout / Full Body"; the
             // card below says when, how many, which spots and where.
             if (summary) {
-                // One header row: Cancel leading, as iPhone's toolbar Cancel and a Material top
-                // bar's navigation action, then the heading. Cancel goes back to the picker while
+                // One header row: the close X leading, as iPhone's toolbar X and a Material top
+                // bar's navigation action, then the heading. The X goes back to the picker while
                 // the order is still being chosen; it stays put while Pay runs.
-                Row {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     if (onCancel != null) {
-                        TextButton(
+                        SessionsCloseButton(
                             onClick = onCancel,
                             enabled = !s.submitting,
-                            contentPadding = PaddingValues(horizontal = 0.dp),
-                            // On the heading's first baseline, so its words sit on the heading's
-                            // line whatever their sizes; the 48dp target stays.
-                            modifier = Modifier.heightIn(min = 48.dp).alignBy(FirstBaseline),
-                        ) {
-                            Text(stringResource(R.string.common_cancel), style = SessionsType.rowTitle, color = brand.accentText)
-                        }
-                        Spacer(Modifier.width(Spacing.md))
+                            // Its glyph on the content's leading edge, the 48dp target kept.
+                            modifier = Modifier.offset(x = (-12).dp),
+                        )
+                        Spacer(Modifier.width(Spacing.xs))
                     }
                     // A ticket order names itself and the show; a class's heading stands alone, its
                     // summary below naming the class, when, which spot and who runs it.
@@ -4602,7 +4599,7 @@ private fun SessionCheckoutContent(
                         stringResource(R.string.session_booking_checkout_heading),
                         s.detail.takeIf { ticketed },
                         formatters,
-                        Modifier.weight(1f).alignBy(FirstBaseline),
+                        Modifier.weight(1f),
                         line = s.detail.title.takeIf { ticketed },
                     )
                 }

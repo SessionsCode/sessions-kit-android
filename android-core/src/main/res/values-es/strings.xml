@@ -11,6 +11,8 @@
     <!-- The settings chrome every app shares (SettingsChrome.kt). -->
     <string name="design_chrome_settings">Ajustes</string>
     <string name="design_chrome_close">Cerrar</string>
+    <string name="design_chrome_done">Listo</string>
+    <string name="design_chrome_save">Guardar</string>
     <string name="design_chrome_back">Atrás</string>
     <string name="design_chrome_about_version">Versión %1$s</string>
     <string name="design_chrome_about_by">por</string>

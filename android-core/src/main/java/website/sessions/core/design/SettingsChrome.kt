@@ -15,9 +15,11 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -34,6 +36,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -49,9 +52,15 @@ import website.sessions.core.R
 // - `SessionsSettingsButton`: the gear that opens settings, in the top app
 //   bar's actions. A tab that holds settings uses `SessionsIcons.Settings`.
 // - `SessionsCloseButton`: a sheet's or full-screen dialog's X, in the
-//   navigation slot at the start of its top bar. A sheet that commits an edit
-//   keeps its Done or Save; one that only shows something closes with this.
-//   A pushed screen keeps its back arrow.
+//   navigation slot at the start of its top bar (or the start of a sheet's
+//   header row), for Close, Cancel and Dismiss. Never "Cancel" in words. A
+//   pushed screen keeps its back arrow.
+// - `SessionsConfirmButton`: a sheet's or page's checkmark, in the top bar's
+//   actions (the end of a sheet's header row), for Done, Save, Apply and the
+//   like. Never "Done" or "Save" in words: the verb is its TalkBack label
+//   ([SessionsConfirmLabel.Done] when it only closes, [SessionsConfirmLabel.Save]
+//   when it writes). A sheet's full-width primary button at its foot is not
+//   this; it keeps its words.
 // - `SessionsAppAbout`: one row at the foot of its settings: the app's icon,
 //   name, "Version 1.0" with its build code ("rally-5930") and "by Sessions".
 
@@ -62,6 +71,9 @@ object SessionsIcons {
 
     /** A sheet's close. */
     val Close: ImageVector get() = Icons.Filled.Close
+
+    /** A sheet's or page's confirm (Done, Save). */
+    val Confirm: ImageVector get() = Icons.Filled.Check
 }
 
 /** Opens the app's settings: a gear, "Settings" to TalkBack. */
@@ -76,15 +88,66 @@ fun SessionsSettingsButton(onClick: () -> Unit, modifier: Modifier = Modifier, t
     }
 }
 
-/** A sheet's close X, "Close" to TalkBack. */
+/** A sheet's close X, "Close" to TalkBack. It stands for Cancel too: an X, never the word. */
 @Composable
-fun SessionsCloseButton(onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color? = null) {
-    IconButton(onClick = onClick, modifier = modifier) {
+fun SessionsCloseButton(onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color? = null, enabled: Boolean = true) {
+    IconButton(onClick = onClick, modifier = modifier, enabled = enabled) {
         Icon(
             SessionsIcons.Close,
             contentDescription = stringResource(R.string.design_chrome_close),
-            tint = tint ?: LocalBrandTheme.current.surfacePrimaryText,
+            tint = (tint ?: LocalBrandTheme.current.surfacePrimaryText).let { if (enabled) it else it.copy(alpha = 0.38f) },
         )
+    }
+}
+
+/** What a checkmark means, for TalkBack: the verb a text button would have said. */
+sealed interface SessionsConfirmLabel {
+    /** Only closes, or hands a pick back. */
+    data object Done : SessionsConfirmLabel
+
+    /** Writes something. */
+    data object Save : SessionsConfirmLabel
+
+    /** Another plain finishing verb ("Apply", "Add"), already localized. */
+    data class Custom(val text: String) : SessionsConfirmLabel
+}
+
+@Composable
+private fun SessionsConfirmLabel.text(): String = when (this) {
+    SessionsConfirmLabel.Done -> stringResource(R.string.design_chrome_done)
+    SessionsConfirmLabel.Save -> stringResource(R.string.design_chrome_save)
+    is SessionsConfirmLabel.Custom -> text
+}
+
+/**
+ * A sheet's or page's checkmark, in the accent; its verb ("Done", "Save") to TalkBack. [loading] swaps
+ * the glyph for a spinner while a save runs and disables the button, as does [enabled] false.
+ */
+@Composable
+fun SessionsConfirmButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    label: SessionsConfirmLabel = SessionsConfirmLabel.Done,
+    enabled: Boolean = true,
+    loading: Boolean = false,
+    tint: Color? = null,
+) {
+    val brand = LocalBrandTheme.current
+    val description = label.text()
+    IconButton(
+        onClick = onClick,
+        modifier = modifier.semantics { contentDescription = description },
+        enabled = enabled && !loading,
+    ) {
+        if (loading) {
+            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = brand.surfacePrimaryTextSubdued)
+        } else {
+            Icon(
+                SessionsIcons.Confirm,
+                contentDescription = null,
+                tint = (tint ?: brand.accentText).let { if (enabled) it else it.copy(alpha = 0.38f) },
+            )
+        }
     }
 }
 

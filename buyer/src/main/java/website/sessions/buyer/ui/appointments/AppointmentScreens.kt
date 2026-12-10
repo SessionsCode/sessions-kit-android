@@ -49,6 +49,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -104,6 +105,9 @@ import website.sessions.core.util.LoadStatus
 import website.sessions.core.util.UiText
 import website.sessions.core.util.orUiText
 import website.sessions.buyer.data.checkoutTaxRows
+import website.sessions.buyer.ui.checkout.CheckoutTrayBar
+import website.sessions.core.design.SummaryToggleRow
+import website.sessions.core.design.SummaryTrayScaffold
 import website.sessions.buyer.data.AppointmentCheckoutResult
 import website.sessions.buyer.data.AppointmentPricing
 import website.sessions.buyer.data.AppointmentSlots
@@ -843,25 +847,28 @@ private fun AppointmentCheckoutSheet(vm: AppointmentBookingViewModel, formatters
         containerColor = brand.surfacePrimaryBackground,
         shape = brandSheetShape(),
     ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = Spacing.lg)
-                .padding(bottom = Spacing.xl)
-                .animateContentSize(),
-            verticalArrangement = Arrangement.spacedBy(Spacing.lg),
-        ) {
-            val whenLabel = s.slot?.let { formatters.longDateTime(it.startAt, it.endAt) }
-            // The details step names itself, as a class's booking step does; booked, the sheet is
-            // the appointment's own.
+        val whenLabel = s.slot?.let { formatters.longDateTime(it.startAt, it.endAt) }
+        // The details step names itself, as a class's booking step does; booked, the sheet is
+        // the appointment's own.
+        val heading = @Composable {
             Text(
                 if (s.booked) s.activity.name else stringResource(R.string.appointments_your_booking),
                 style = SessionsType.sectionTitle,
                 color = brand.surfacePrimaryText,
                 modifier = Modifier.semantics { heading() },
             )
-            if (s.booked) {
+        }
+        if (s.booked) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = Spacing.lg)
+                    .padding(bottom = Spacing.xl)
+                    .animateContentSize(),
+                verticalArrangement = Arrangement.spacedBy(Spacing.lg),
+            ) {
+                heading()
                 val payment = s.creditId?.let { id -> s.creditOptions.firstOrNull { it.id == id } }
                     ?.let { creditLabel(it, s.increments) }
                     // Nothing paid is not news under "You're booked".
@@ -875,8 +882,86 @@ private fun AppointmentCheckoutSheet(vm: AppointmentBookingViewModel, formatters
                 )
                 // Done is a way out, not the next step: subdued.
                 SessionsButton(stringResource(R.string.common_done), onClick = onDismiss, variant = ButtonVariant.Secondary)
-                return@Column
             }
+            return@SessionsModalBottomSheet
+        }
+
+        // A pass covers it: what it costs on the pass, never a dollar figure the credits cancel out.
+        val quote = s.quote
+        val creditOption = s.creditId?.let { id -> s.creditOptions.firstOrNull { it.id == id } }
+        val credits = creditOption?.let { option ->
+            if (option.creditsRemaining == null) stringResource(R.string.appointments_included)
+            else option.credits(s.increments).let { pluralStringResource(R.plurals.appointments_credit_count, it, it) }
+        }
+        val totalText = when {
+            credits != null -> credits
+            s.creditId != null -> money(0)
+            quote != null -> money(quote.total)
+            else -> money(s.basePrice + (s.tipAmount ?: 0))
+        }
+        var showsSummary by remember { mutableStateOf(false) }
+        // A refusal is said in the sheet under the summary: put it away so the buyer reads it.
+        LaunchedEffect(s.error) { if (s.error != null) showsSummary = false }
+        // Booking: the progress line runs — never while Stripe's own sheet stands over it.
+        val busy = s.submitting && !checkout.isPresentingPayment
+        // Every checkout's bar: the total on one line over a full-width Book, raising what is
+        // booked — the appointment, then its tax and tip — as a tray out of it.
+        SummaryTrayScaffold(
+            open = showsSummary,
+            onOpenChange = { showsSummary = it },
+            trayLabel = stringResource(R.string.session_booking_order_summary),
+            busy = busy,
+            surface = brand.surfacePrimaryBackground,
+            modifier = Modifier.fillMaxWidth().animateContentSize(),
+            tray = {
+                AppointmentOrderSummary(
+                    name = s.activity.name,
+                    whenLabel = whenLabel,
+                    amount = credits ?: money(quote?.subtotal ?: s.basePrice),
+                    // What changes the price under it; the total is the bar's, right under the tray.
+                    adjustments = if (quote != null && s.creditId == null) {
+                        checkoutTaxRows(quote.taxLines, quote.taxTotal, stringResource(R.string.appointments_tax)) +
+                            listOfNotNull((stringResource(R.string.appointments_tip) to quote.tipTotal).takeIf { quote.tipTotal > 0 })
+                    } else {
+                        emptyList()
+                    },
+                )
+            },
+            bar = {
+                CheckoutTrayBar(open = showsSummary, busy = busy, surface = brand.surfacePrimaryBackground) {
+                    SummaryToggleRow(
+                        label = stringResource(R.string.appointments_total),
+                        value = totalText,
+                        open = showsSummary,
+                        onToggle = { showsSummary = !showsSummary },
+                        onClickLabel = stringResource(R.string.session_booking_order_summary),
+                    )
+                    // The summary stays up while it is booked, the progress line running along its top.
+                    SessionsButton(
+                        stringResource(if (s.activity.requiresApproval) R.string.appointments_request else R.string.appointments_book),
+                        onClick = {
+                            vm.submit { clientSecret, stripeAccountId ->
+                                // The activity's own key: a direct charge in the business's Stripe mode.
+                                val key = s.activity.stripePublishableKey
+                                if (key.isNullOrBlank()) CheckoutOutcome.Failed(noPaymentsMessage)
+                                else checkout.awaitPayment(clientSecret, key, chrome?.name ?: s.activity.businessName, stripeAccountId, testCard)
+                            }
+                        },
+                        enabled = s.canSubmit,
+                        loading = s.submitting,
+                    )
+                }
+            },
+        ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = Spacing.lg)
+                .padding(bottom = Spacing.xl),
+            verticalArrangement = Arrangement.spacedBy(Spacing.lg),
+        ) {
+            heading()
 
             // What is booked, as a class's booking step leads.
             AppointmentSummaryCard(s.activity, whenLabel)
@@ -949,51 +1034,38 @@ private fun AppointmentCheckoutSheet(vm: AppointmentBookingViewModel, formatters
             }
 
             InlineError(s.error?.resolve())
-
-            val quote = s.quote
-            val total = stringResource(R.string.appointments_total)
-            when {
-                // A pass covers it: what it costs on the pass, never a dollar figure the credits
-                // cancel out.
-                s.creditId != null -> {
-                    val option = s.creditOptions.firstOrNull { it.id == s.creditId }
-                    val credits = when {
-                        option == null -> null
-                        option.creditsRemaining == null -> stringResource(R.string.appointments_included)
-                        else -> option.credits(s.increments).let { pluralStringResource(R.plurals.appointments_credit_count, it, it) }
-                    }
-                    if (credits != null) CreditsTotalRow(total, credits) else TotalRow(total, 0, strong = true)
-                }
-                quote != null -> {
-                    checkoutTaxRows(quote.taxLines, quote.taxTotal, stringResource(R.string.appointments_tax)).forEach { (label, cents) -> TotalRow(label, cents) }
-                    if (quote.tipTotal > 0) TotalRow(stringResource(R.string.appointments_tip), quote.tipTotal)
-                    TotalRow(total, quote.total, strong = true)
-                }
-                else -> TotalRow(total, s.basePrice + (s.tipAmount ?: 0), strong = true)
-            }
-            SessionsButton(
-                stringResource(if (s.activity.requiresApproval) R.string.appointments_request else R.string.appointments_book),
-                onClick = {
-                    vm.submit { clientSecret, stripeAccountId ->
-                        // The activity's own key: a direct charge in the business's Stripe mode.
-                        val key = s.activity.stripePublishableKey
-                        if (key.isNullOrBlank()) CheckoutOutcome.Failed(noPaymentsMessage)
-                        else checkout.awaitPayment(clientSecret, key, chrome?.name ?: s.activity.businessName, stripeAccountId, testCard)
-                    }
-                },
-                enabled = s.canSubmit,
-                loading = s.submitting,
-            )
+        }
         }
     }
 }
 
+/**
+ * What is booked: the appointment and when, at its price, then what changes the price (each tax,
+ * the tip) under a rule, on one tinted card. The total is the bar's, right under the tray.
+ */
 @Composable
-private fun CreditsTotalRow(label: String, credits: String) {
+private fun AppointmentOrderSummary(name: String, whenLabel: String?, amount: String, adjustments: List<Pair<String, Int>>) {
     val brand = LocalBrandTheme.current
-    Row {
-        Text(label, style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued, modifier = Modifier.weight(1f))
-        Text(credits, style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(brand.radii.cardShape)
+            .background(brand.surfacePrimaryText.copy(alpha = 0.05f))
+            .padding(Spacing.md),
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+    ) {
+        Row(verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(name, style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText)
+                whenLabel?.let { Text(it, style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued) }
+            }
+            Spacer(Modifier.width(Spacing.sm))
+            Text(amount, style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText)
+        }
+        if (adjustments.isNotEmpty()) {
+            HorizontalDivider(color = brand.surfacePrimaryBorder)
+            adjustments.forEach { (label, cents) -> TotalRow(label, cents) }
+        }
     }
 }
 

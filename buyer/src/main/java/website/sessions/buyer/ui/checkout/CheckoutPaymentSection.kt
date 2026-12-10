@@ -1,11 +1,14 @@
 package website.sessions.buyer.ui.checkout
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,6 +27,7 @@ import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,6 +41,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -343,5 +348,29 @@ fun TestCardChooser(selected: TestCard, onSelect: (TestCard) -> Unit, enabled: B
                 )
             }
         }
+    }
+}
+
+/**
+ * A checkout's bar under a [website.sessions.core.design.SummaryTrayScaffold] — the session
+ * checkout's: what it comes to (a [website.sessions.core.design.SummaryToggleRow], which raises the
+ * order summary) over the full-width action, under a hairline that goes while the summary stands on
+ * the bar (the two are one surface) or while the tray's progress line runs along its edge.
+ */
+@Composable
+internal fun CheckoutTrayBar(open: Boolean, busy: Boolean, surface: Color, content: @Composable ColumnScope.() -> Unit) {
+    val brand = LocalBrandTheme.current
+    Box(Modifier.fillMaxWidth().background(surface)) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.lg)
+                .padding(top = Spacing.md, bottom = Spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+            content = content,
+        )
+        // Fades as the tray settles on it, as the tray's own bar's does.
+        val hairline by animateFloatAsState(if (open || busy) 0f else 1f, tween(160), label = "hairline")
+        HorizontalDivider(Modifier.align(Alignment.TopStart).alpha(hairline), color = brand.surfacePrimaryBorder)
     }
 }

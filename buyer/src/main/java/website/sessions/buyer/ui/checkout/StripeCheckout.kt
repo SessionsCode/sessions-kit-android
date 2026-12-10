@@ -78,6 +78,15 @@ class StripeCheckout internal constructor(private val context: Context) {
 
     private var pending: ((CheckoutOutcome) -> Unit)? = null
 
+    /**
+     * True while Stripe's own payment sheet stands over the checkout — never under a test key,
+     * whose test card confirms without one. A checkout's progress line steps aside meanwhile: the
+     * buyer is in Stripe's sheet, choosing, not waiting on ours. iPhone's
+     * `VerticalsHost.isPresentingPayment`.
+     */
+    var isPresentingPayment by mutableStateOf(false)
+        private set
+
     /** A test-card confirm waiting for the launcher keyed on its key and account. */
     internal class TestConfirm(
         val publishableKey: String,
@@ -137,6 +146,7 @@ class StripeCheckout internal constructor(private val context: Context) {
                 ),
             )
         }
+        isPresentingPayment = true
         if (isSetupIntent) {
             sheet.presentWithSetupIntent(clientSecret, config)
         } else {
@@ -145,6 +155,7 @@ class StripeCheckout internal constructor(private val context: Context) {
     }
 
     internal fun deliver(outcome: CheckoutOutcome) {
+        isPresentingPayment = false
         pending?.invoke(outcome)
         pending = null
     }

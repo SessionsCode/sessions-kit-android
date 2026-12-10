@@ -16,7 +16,6 @@ import website.sessions.buyer.ui.sessions.BookingSummaryCard
 import website.sessions.buyer.ui.sessions.TICKET_BAND_SUMMARY_LIMIT
 import website.sessions.buyer.ui.sessions.SummaryAdjustmentLine
 import website.sessions.buyer.ui.sessions.SummaryBlock
-import website.sessions.buyer.ui.sessions.SummaryTotalLine
 import website.sessions.buyer.ui.sessions.whenLine
 import website.sessions.buyer.ui.LocalBusiness
 import website.sessions.core.design.PaymentCardLabel
@@ -648,6 +647,8 @@ private fun BrandSheet(
     bar: (@Composable () -> Unit)? = null,
     trayLabel: String? = null,
     trayEnabled: Boolean = false,
+    /** Something is in flight: the tray's progress line runs along the bar (or the risen tray). */
+    trayBusy: Boolean = false,
     tray: @Composable ColumnScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -687,6 +688,7 @@ private fun BrandSheet(
                     modifier = Modifier.weight(1f, fill = false),
                     enabled = trayEnabled,
                     surface = brand.surfaceSecondaryBackground,
+                    busy = trayBusy,
                 ) {
                     Column(
                         Modifier
@@ -845,14 +847,6 @@ private fun UpdateBookingSheet(
                 val adjustments = buildList {
                     if (release.balanceReleased > 0) add(stringResource(R.string.manage_update_money_released) to money(release.balanceReleased, booking.currency))
                 }
-                val back = when {
-                    release.refundAmount > 0 -> stringResource(R.string.manage_update_back, money(release.refundAmount, booking.currency))
-                    release.restoredCredits > 0 -> stringResource(
-                        R.string.manage_update_back,
-                        pluralStringResource(R.plurals.session_booking_credit_count, release.restoredCredits, release.restoredCredits),
-                    )
-                    else -> stringResource(R.string.manage_update_no_charge)
-                }
                 val removingLabel = stringResource(R.string.manage_update_removing)
                 val unnamed = @Composable { ticket: ManagedTicket ->
                     stringResource(R.string.manage_update_seat_unnamed, ticket.typeName ?: stringResource(R.string.manage_update_guest), ticket.number)
@@ -905,20 +899,20 @@ private fun UpdateBookingSheet(
                         null
                     },
                     adjustmentSection,
-                    {
-                        if (shares.size == 1) {
-                            // It all goes back one way: the total is that way's line, drawn as
-                            // that way is — a card's brand, the gift card, or the cash the
-                            // business hands back — as iPhone's sheet draws it.
-                            val spoken = "${refundSpoken(shares.first())}, $back"
+                    // It all goes back one way: that way, drawn as it is — a card's brand, the gift
+                    // card, or the cash the business hands back. What comes back is the bar's,
+                    // right under the tray: never said twice.
+                    if (shares.size == 1) {
+                        {
+                            val spoken = refundSpoken(shares.first())
                             Row(Modifier.clearAndSetSemantics { contentDescription = spoken }, verticalAlignment = Alignment.CenterVertically) {
                                 SummaryArtTile(refundArt(shares.first()))
                                 Spacer(Modifier.width(Spacing.sm))
-                                Box(Modifier.weight(1f)) { SummaryTotalLine(refundLabel(shares.first()), back) }
+                                Text(refundLabel(shares.first()), style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText)
                             }
-                        } else {
-                            SummaryTotalLine(stringResource(R.string.session_booking_total), back)
                         }
+                    } else {
+                        null
                     },
                 )
                 if (release.collectedAmount > 0) {
@@ -987,11 +981,12 @@ private fun UpdateBookingSheet(
                                 Box(Modifier.width(40.dp), contentAlignment = Alignment.Center) { CardBrandTile(if (testMode) testCard.brand else null) }
                                 Spacer(Modifier.width(Spacing.sm))
                                 Column(Modifier.weight(1f)) {
-                                    if (bill != null) {
-                                        SummaryTotalLine(bill.due.label, money(bill.due.cents, addition.currency))
-                                    } else {
-                                        SummaryTotalLine(stringResource(R.string.manage_update_money_due_now), money(addition.amount, addition.currency))
-                                    }
+                                    // The card that pays; what it comes to is the bar's.
+                                    Text(
+                                        bill?.due?.label ?: stringResource(R.string.manage_update_money_due_now),
+                                        style = SessionsType.rowTitleStrong,
+                                        color = brand.surfacePrimaryText,
+                                    )
                                     if (testMode) PaymentCardLabel(testCard.brand, testCard.last4, style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued)
                                 }
                             }
@@ -1070,8 +1065,10 @@ private fun UpdateBookingSheet(
         }
         else -> ""
     }
+    // Pay (or Add, or Remove) keeps the tray up while it is made, its progress line running along
+    // its top; a refusal puts it away, so the reason under it shows.
+    LaunchedEffect(s.error) { if (s.error != null) showsSummary = false }
     val submit = {
-        showsSummary = false
         vm.submitUpdate(
             pay = { secret, key, account ->
                 when (val outcome = checkout.awaitPayment(secret, key, merchantName, account, testCard)) {
@@ -1094,6 +1091,7 @@ private fun UpdateBookingSheet(
                 label = barLabel,
                 value = barValue,
                 open = showsSummary,
+                busy = s.submitting,
                 enabled = changing,
                 onToggle = { showsSummary = !showsSummary },
             ) {
@@ -1108,6 +1106,8 @@ private fun UpdateBookingSheet(
         },
         trayLabel = stringResource(R.string.session_booking_order_summary),
         trayEnabled = changing,
+        // The change being made, never behind Stripe's own sheet.
+        trayBusy = s.submitting && !checkout.isPresentingPayment,
         tray = { moneyLines() },
         summaryOpen = showsSummary,
         onSummaryOpenChange = { showsSummary = it },
@@ -1396,6 +1396,7 @@ private fun UpdateBar(
     open: Boolean,
     enabled: Boolean,
     onToggle: () -> Unit,
+    busy: Boolean = false,
     action: @Composable () -> Unit,
 ) {
     val brand = LocalBrandTheme.current
@@ -1417,8 +1418,14 @@ private fun UpdateBar(
             )
             action()
         }
-        // Off while the itemization stands on the bar: the two are one surface.
-        if (!open) HorizontalDivider(Modifier.align(Alignment.TopStart), color = brand.surfacePrimaryBorder)
+        // Off while the itemization stands on the bar (the two are one surface), or while the
+        // progress line takes its place.
+        val hairline by androidx.compose.animation.core.animateFloatAsState(
+            if (open || busy) 0f else 1f,
+            androidx.compose.animation.core.tween(160),
+            label = "hairline",
+        )
+        HorizontalDivider(Modifier.align(Alignment.TopStart).alpha(hairline), color = brand.surfacePrimaryBorder)
     }
 }
 

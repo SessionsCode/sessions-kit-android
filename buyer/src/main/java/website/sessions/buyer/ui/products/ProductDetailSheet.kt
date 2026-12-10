@@ -36,7 +36,6 @@ import website.sessions.buyer.data.billingCycleOf
 import website.sessions.buyer.data.shopCommitmentTerm
 import website.sessions.core.vocabulary.vocabularyText
 import androidx.compose.ui.semantics.contentDescription
-import website.sessions.core.design.SkeletonText
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -413,6 +412,8 @@ fun ProductDetailSheet(
     }
 
     BackHandler(enabled = atCheckout) { if (showsSummary) showsSummary = false else atCheckout = false }
+    // A refusal is said in the sheet under the order summary: put it away so the buyer reads it.
+    LaunchedEffect(error) { if (error != null) showsSummary = false }
 
     val books = (product.kind == ProductKind.Pass || product.kind == ProductKind.Membership) && completed?.wasGift != true
     val bookAndClose: (() -> Unit)? = onBook?.let { book -> { onDismiss(); book() } }
@@ -432,6 +433,9 @@ fun ProductDetailSheet(
             enabled = atCheckout,
             tray = { ProductOrderSummary(product, preview, chrome?.name, iconUrl, currency) },
             surface = brand.surfacePrimaryBackground,
+            // Paying: the progress line runs along the bar (or the order summary, which Pay keeps
+            // up) — never while Stripe's own sheet stands over the checkout.
+            busy = atCheckout && working && !checkout.isPresentingPayment,
             modifier = Modifier.fillMaxWidth().semantics { paneTitle = product.name },
             bar = {
                 PinnedActionBar {
@@ -496,8 +500,8 @@ fun ProductDetailSheet(
                                 // A membership's checkout subscribes, as the web's does: "Subscribe | $168.37/month".
                                 val payVerb = stringResource(if (subscribes) R.string.product_subscribe else R.string.product_card_checkout_pay)
                                 val summaryLabel = stringResource(R.string.product_card_checkout_order_summary)
-                                // The session checkout's bar: the total with its chevron beside it, the amount
-                                // alone at the trailing edge, raising the itemized order; Pay full width under it.
+                                // The session checkout's bar: the total on one line, its chevron beside the
+                                // label, raising the itemized order; Pay full width under it.
                                 SummaryToggleRow(
                                     label = stringResource(R.string.session_booking_total),
                                     value = amount ?: stringResource(R.string.common_free),
@@ -858,7 +862,9 @@ private fun ProductOrderSummary(product: Product, preview: ProductPreview?, busi
             }
             Text(Money.format(preview?.subtotal ?: product.effectivePriceSubunits, currency), style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText)
         }
-        if (preview != null) PaymentSummary(preview, currency) else PaymentSummarySkeleton()
+        // What changes the price, under the product's line. The total is the bar's, right under the
+        // tray: never said twice.
+        if (preview != null && (preview.discount > 0 || preview.tax > 0 || preview.giftCard > 0)) PaymentSummary(preview, currency)
     }
 }
 
@@ -878,53 +884,33 @@ internal fun productShowsTaxNote(product: Product, taxAddedAtCheckout: Boolean):
 internal fun showsCardPayment(soldOut: Boolean, previewedAmountDue: Int?): Boolean =
     !soldOut && previewedAmountDue != null && previewedAmountDue > 0
 
-@Composable
-private fun PaymentSummarySkeleton() {
-    val brand = LocalBrandTheme.current
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        HorizontalDivider(color = brand.surfacePrimaryTextSubdued.copy(alpha = 0.16f))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                stringResource(R.string.checkout_amount_due),
-                style = SessionsType.rowTitleStrong,
-                color = brand.surfacePrimaryText,
-                modifier = Modifier.weight(1f),
-            )
-            SkeletonText(7, SessionsType.rowTitleStrong)
-        }
-    }
-}
-
-/** Subtotal, discount, tax and gift card when any applies, then the amount due. */
+/** Subtotal, discount, tax and gift card, under a rule: what changes the price, never the total. */
 @Composable
 private fun PaymentSummary(preview: ProductPreview, currency: String) {
     val brand = LocalBrandTheme.current
     @Composable
-    fun row(label: String, amount: Int, total: Boolean = false) {
+    fun row(label: String, amount: Int) {
         Row(Modifier.fillMaxWidth()) {
             Text(
                 label,
-                style = if (total) SessionsType.rowTitleStrong else SessionsType.rowSubtitle,
-                color = if (total) brand.surfacePrimaryText else brand.surfacePrimaryTextSubdued,
+                style = SessionsType.rowSubtitle,
+                color = brand.surfacePrimaryTextSubdued,
                 modifier = Modifier.weight(1f),
             )
             Text(
                 if (amount < 0) "−" + Money.format(-amount, currency)
                 else Money.formatOrFree(amount, stringResource(R.string.common_free), currency),
-                style = if (total) SessionsType.rowTitleStrong else SessionsType.rowSubtitle,
+                style = SessionsType.rowSubtitle,
                 color = brand.surfacePrimaryText,
             )
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        if (preview.discount > 0 || preview.tax > 0 || preview.giftCard > 0) {
-            row(stringResource(R.string.checkout_subtotal), preview.subtotal)
-        }
+        HorizontalDivider(color = brand.surfacePrimaryTextSubdued.copy(alpha = 0.16f))
+        row(stringResource(R.string.checkout_subtotal), preview.subtotal)
         if (preview.discount > 0) row(stringResource(R.string.checkout_discount), -preview.discount)
         checkoutTaxRows(preview.taxLines, preview.tax, stringResource(R.string.checkout_tax)).forEach { (label, cents) -> row(label, cents) }
         if (preview.giftCard > 0) row(stringResource(R.string.checkout_gift_card), -minOf(preview.giftCard, preview.total))
-        HorizontalDivider(color = brand.surfacePrimaryTextSubdued.copy(alpha = 0.16f))
-        row(stringResource(R.string.checkout_amount_due), preview.amountDue, total = true)
     }
 }
 

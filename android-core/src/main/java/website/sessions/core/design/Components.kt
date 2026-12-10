@@ -74,6 +74,8 @@ import coil.compose.AsyncImage
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.Icons
 
 /** Surface card: brand primary background, hairline border, rounded corners. */
 @Composable
@@ -342,11 +344,13 @@ fun StatusBadge(text: String, tone: StatusTone, icon: ImageVector? = null, iconA
 
 /**
  * "Booked ✓": a held place, quiet, its check after the word — no tone, which a brand's themed
- * surface can't be trusted to carry. The web sheet's and iPhone's booked tag.
+ * surface can't be trusted to carry. The web sheet's and iPhone's booked tag: an outlined circle
+ * with a check (the web's `SuccessIcon`), never a filled disc, which at a caption's size reads as a
+ * grey blot beside the word.
  */
 @Composable
 fun BookedBadge(text: String) {
-    StatusBadge(text, StatusTone.Neutral, androidx.compose.material.icons.Icons.Filled.CheckCircle, iconAtEnd = true)
+    StatusBadge(text, StatusTone.Neutral, Icons.Outlined.CheckCircle, iconAtEnd = true)
 }
 
 /** Section title with an optional trailing text action ("See All"). */

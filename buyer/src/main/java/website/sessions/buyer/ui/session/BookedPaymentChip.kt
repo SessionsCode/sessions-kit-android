@@ -37,6 +37,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import website.sessions.buyer.R
 import website.sessions.buyer.data.BookedPayment
@@ -130,26 +131,50 @@ fun BookedPaymentChip(
                     horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                 ) {
                     Box(Modifier.width(32.dp), contentAlignment = Alignment.Center) { Tile(line.method) }
+                    // The method and its amount on one line, so the amount never sits apart; what it
+                    // has left and the confirmation code under them across the full width, each on a
+                    // single line.
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                        Text(line.label.resolve(), style = SessionsType.rowSubtitle.copy(fontWeight = FontWeight.SemiBold), color = brand.surfacePrimaryText)
+                        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                            Text(
+                                line.label.resolve(),
+                                style = SessionsType.rowSubtitle.copy(fontWeight = FontWeight.SemiBold),
+                                color = brand.surfacePrimaryText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            line.amount?.let {
+                                Text(it, style = SessionsType.rowSubtitle.copy(fontWeight = FontWeight.SemiBold), color = brand.surfacePrimaryText, maxLines = 1, softWrap = false)
+                            }
+                        }
                         if (line.detail.isNotEmpty()) {
                             Text(
                                 line.detail.map { it.resolve() }.joinToString(" · "),
                                 style = SessionsType.rowSubtitle,
                                 color = brand.surfacePrimaryTextSubdued,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                         if (code != null && index == shown.lastIndex) {
-                            Text(
-                                if (lines.isEmpty()) code else "$eyebrow $code",
-                                // A reference, not the news: the card's own type, a step quieter than what paid.
-                                style = SessionsType.caption,
-                                color = brand.surfacePrimaryTextSubdued,
-                            )
+                            // A reference, not the news: the card's own type, a step quieter than what
+                            // paid. The code itself never breaks or truncates; the word before it gives
+                            // way first.
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                if (lines.isNotEmpty()) {
+                                    Text(
+                                        eyebrow,
+                                        style = SessionsType.caption,
+                                        color = brand.surfacePrimaryTextSubdued,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false),
+                                    )
+                                }
+                                Text(code, style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued, maxLines = 1, softWrap = false)
+                            }
                         }
-                    }
-                    line.amount?.let {
-                        Text(it, style = SessionsType.rowSubtitle.copy(fontWeight = FontWeight.SemiBold), color = brand.surfacePrimaryText)
                     }
                 }
             }

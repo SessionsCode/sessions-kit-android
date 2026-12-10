@@ -3,6 +3,9 @@ package website.sessions.buyer.data
 import android.content.Context
 import website.sessions.core.util.rethrowIfCancellation
 import website.sessions.core.model.Id
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Settles what an order still owes: `collectPurchaseBalance` mints the intent
@@ -73,6 +76,14 @@ class BalancePayment(private val steps: Steps, private val store: ConfirmedStore
         data object Canceled : Outcome
     }
 
+    private val presenting = MutableStateFlow(false)
+
+    /**
+     * True while Stripe's own sheet stands over the pay sheet — never for a test-mode business,
+     * whose test card confirms without one: the pay sheet's progress line steps aside meanwhile.
+     */
+    val isPresentingPayment: StateFlow<Boolean> = presenting.asStateFlow()
+
     /** Whether [purchaseId] was paid through Stripe and only needs confirming. */
     fun isAwaitingConfirmation(purchaseId: Id) = synchronized(lock) { purchaseId.raw in store.load() }
 
@@ -119,7 +130,14 @@ class BalancePayment(private val steps: Steps, private val store: ConfirmedStore
             return Outcome.AmountChanged(charge, collection.currency)
         }
         val key = collection.stripePublishableKey ?: publishableKey ?: return Outcome.Failed(null)
-        when (val sheet = steps.present(session.clientSecret, key, session.stripeAccountId, testCard)) {
+        val showsSheet = !TestCard.isTestMode(key)
+        if (showsSheet) presenting.value = true
+        val presented = try {
+            steps.present(session.clientSecret, key, session.stripeAccountId, testCard)
+        } finally {
+            if (showsSheet) presenting.value = false
+        }
+        when (val sheet = presented) {
             PaymentSheetResult.Completed -> remember(purchaseId)
             PaymentSheetResult.Canceled -> return Outcome.Canceled
             is PaymentSheetResult.Failed -> return Outcome.Failed(sheet.message)

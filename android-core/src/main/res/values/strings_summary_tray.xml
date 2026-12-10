@@ -5,4 +5,6 @@
     <string name="summary_tray_collapsed">Collapsed</string>
     <!-- The summary's press while the tray is up, read by TalkBack as "Double-tap to …". -->
     <string name="summary_tray_hide">Hide the summary</string>
+    <!-- The checkout's progress line along the bar's (or the risen tray's) top edge, read by TalkBack while a hold, booking or payment is in flight. -->
+    <string name="summary_tray_busy">Processing</string>
 </resources>

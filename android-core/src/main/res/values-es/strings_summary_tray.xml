@@ -4,4 +4,5 @@
     <string name="summary_tray_expanded">Expandido</string>
     <string name="summary_tray_collapsed">Contraído</string>
     <string name="summary_tray_hide">Ocultar el resumen</string>
+    <string name="summary_tray_busy">Procesando</string>
 </resources>

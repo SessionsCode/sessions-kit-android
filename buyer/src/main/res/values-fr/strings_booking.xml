@@ -181,7 +181,6 @@
     <string name="session_booking_your_booking">Votre réservation</string>
     <string name="session_booking_summary_back">Retour aux détails</string>
     <string name="session_booking_checkout_heading">Paiement</string>
-    <string name="session_booking_step">Étape %1$d sur %2$d</string>
 
     <!-- A class’s places are spots, not tickets: only a performance says tickets. -->
     <string name="session_booking_choose_spots">Choisissez les places</string>

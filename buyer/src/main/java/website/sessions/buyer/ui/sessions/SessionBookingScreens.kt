@@ -2262,6 +2262,8 @@ fun SessionBookingScreen(sessionId: String, navController: NavController) {
                 onOpenChange = { summaryOpen = it },
                 enabled = !landed,
                 fillBody = true,
+                // While Continue holds the places, the progress line runs.
+                busy = hold.holding,
                 bar = {
                     if (!landed) {
                         BookingContinueBar(
@@ -2634,6 +2636,8 @@ fun YourBookingSheet(
                         onOpenChange = { summaryOpen = it },
                         enabled = !checkingOut,
                         fillBody = standsFullHeight,
+                        // While Continue holds the places, the progress line runs.
+                        busy = hold.holding && !checkingOut,
                         modifier = if (standsFullHeight) Modifier.fillMaxHeight() else Modifier,
                         bar = {
                             BookingContinueBar(
@@ -2827,11 +2831,8 @@ private fun BookingContinueBar(
     ) {
         BookingBar(
             modifier,
-            hairline = !summaryOpen,
-            edge = {
-                // Step 1 of 2: Your booking, then Pay. While Continue holds the places, the segment runs.
-                BookingStepMeter(steps = 2, current = 0, busy = hold.holding, Modifier.align(Alignment.TopStart))
-            },
+            // The tray's progress line takes the bar's top edge while Continue holds the places.
+            hairline = !summaryOpen && !hold.holding,
         ) {
             // How many places and what they come to — in credits when a pass covers them —
             // opening the order summary.
@@ -2839,7 +2840,7 @@ private fun BookingContinueBar(
                 val credit = creditTotal(s)
                 // Nothing picked: nothing to itemize, so no tray to raise (and no chevron).
                 val opens = s.opensOrderSummary
-                // The chevron rides beside the label; the amount stands alone at the bar's edge.
+                // The chevron sits beside the label; the amount stands alone at the bar's edge.
                 SummaryToggleRow(
                     label = when {
                         // The class by name, as the web's bar says it, with "3 spots" under it when
@@ -4546,13 +4547,20 @@ private fun SessionCheckoutContent(
     // The bar's total raises the itemized order out of it as a tray, as iPhone's checkout does; the
     // itemization lives there, never drawn a second time in the body.
     var summaryOpen by remember { mutableStateOf(false) }
+    // A refusal is said in the sheet under the order summary: put it away so the buyer reads it.
+    LaunchedEffect(s.error) { if (s.error != null) summaryOpen = false }
+    // The progress line runs while the places are held or the booking is made — never while
+    // Stripe's own sheet stands over it, where the buyer is choosing, not waiting.
+    val progress = (s.submitting && !checkout.isPresentingPayment) || hold.holding
     BookingSummaryTray(
         s,
         formatters,
         open = summaryOpen,
         onOpenChange = { summaryOpen = it },
-        enabled = !s.joinsWaitlist && !s.submitting && !landing,
+        // Pay keeps it up: what is being paid for stays in view through the charge.
+        enabled = !s.joinsWaitlist && !landing,
         fillBody = false,
+        busy = progress,
         modifier = Modifier.fillMaxWidth().animateContentSize(),
         bar = {
         val ending = hold.ending
@@ -4563,17 +4571,11 @@ private fun SessionCheckoutContent(
         val paying = s.submitting || landing
         BookingBar(
             verticalSpacing = Spacing.md,
-            // No hairline while the order summary stands on the bar: the two are one surface.
-            hairline = !summaryOpen,
-            edge = {
-                // Pay is the last step: of two in its own sheet, of one on "Your booking". While the
-                // booking is made, its segment runs. While a hold counts down the edge stays empty until
-                // then, as the web's does: the countdown is the ring in the summary's quiet line, never
-                // a line draining along here.
-                if (lostAction == null && (countdown == null || paying)) {
-                    BookingStepMeter(steps = if (summary) 2 else 1, current = if (summary) 1 else 0, busy = paying, Modifier.align(Alignment.TopStart))
-                }
-            },
+            // No hairline while the order summary stands on the bar (the two are one surface), or
+            // while the progress line takes the bar's top edge.
+            hairline = !summaryOpen && !progress,
+            // Nothing idle runs along its top edge: a hold's countdown is the ring in the summary's
+            // quiet line, and the checkout's progress line is the summary tray's own `busy`.
         ) {
             // What it comes to — tax, the add-ons and the Total — pinned over Pay as iPhone's pay bar
             // pins it, with the hold leading its quiet line; that badge crossfades, not removed, once
@@ -4586,17 +4588,18 @@ private fun SessionCheckoutContent(
                     if (showsHold) PlaceHoldBadge(s, countdown, lost, formatters)
                 } else {
                     // How many places and what they come to — in credits when a pass covers them —
-                    // raising the itemized order. The chevron rides beside the class's name, and the
-                    // amount stands alone at the trailing edge.
+                    // raising the itemized order. The chevron sits beside the label; the amount
+                    // stands alone at the bar's edge.
                     val credit = creditTotal(s)
                     SummaryToggleRow(
-                        // The class by name, as the web's bar says it, with "3 spots" under it.
+                        // The class by name, as the web's bar says it, with "3 spots" under it — or,
+                        // buying a pass to book it with, the pass, which is what the amount pays for.
                         label = s.detail.title,
-                        detail = if (s.places > 1) heldPlacesLabel(s.detail, s.places) else null,
+                        detail = s.buyingPass?.let { "+ ${it.name}" }
+                            ?: if (s.places > 1) heldPlacesLabel(s.detail, s.places) else null,
                         value = credit ?: money(s.amountDue),
                         open = summaryOpen,
                         onToggle = { summaryOpen = !summaryOpen },
-                        enabled = !paying,
                         onClickLabel = stringResource(R.string.session_booking_order_summary),
                         // The hold leads that quiet line, "◔ 6 min · 3 spots", never a row of its own.
                         detailLead = if (showsHold) ({ PlaceHoldBadge(s, countdown, lost, formatters) }) else null,
@@ -5384,6 +5387,7 @@ internal class PayOption(
  * The radio shows on every row, even with only one way to pay, and the chosen row holds that
  * method's form ([PayOption.details]).
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun PayWithList(options: List<PayOption>) {
     val brand = LocalBrandTheme.current
@@ -5452,8 +5456,23 @@ internal fun PayWithList(options: List<PayOption>) {
             }
             // The chosen method's form, inside its row, lined up under its name.
             option.details?.let { details ->
+                // Picked (not merely opened that way), its form is scrolled into view once it has
+                // opened, rather than left under the bar.
+                val reveal = remember { BringIntoViewRequester() }
+                val wasSelected = remember { booleanArrayOf(option.selected) }
+                LaunchedEffect(option.selected) {
+                    if (option.selected && !wasSelected[0]) {
+                        delay(320)
+                        runCatching { reveal.bringIntoView() }
+                    }
+                    wasSelected[0] = option.selected
+                }
                 AnimatedVisibility(visible = option.selected, enter = sessionsEnter(), exit = sessionsExit()) {
-                    Box(Modifier.padding(start = 14.dp + 22.dp + 12.dp, end = 14.dp, bottom = 14.dp)) { details() }
+                    Box(
+                        Modifier
+                            .bringIntoViewRequester(reveal)
+                            .padding(start = 14.dp + 22.dp + 12.dp, end = 14.dp, bottom = 14.dp),
+                    ) { details() }
                 }
             }
             }
@@ -5741,8 +5760,9 @@ private fun summaryLines(s: SessionBookingViewModel.State): List<Pair<String, In
 
 /**
  * A booking step's bottom bar: its content, under a hairline along the top edge, end to end. What runs
- * along that edge — the step meter — is drawn over it in [edge], taking no
- * room from the bar, so the button never moves when it appears.
+ * along that edge is drawn over it in [edge], taking no room from the bar, so the button never moves
+ * when it appears. The checkout's progress line is the summary tray's ([SummaryTrayScaffold]'s
+ * `busy`), which rides the tray when it is up.
  */
 @Composable
 private fun BookingBar(
@@ -5750,7 +5770,7 @@ private fun BookingBar(
     verticalSpacing: Dp = Spacing.sm,
     /** Off while the order summary stands on the bar: the two are one surface. */
     hairline: Boolean = true,
-    edge: @Composable BoxScope.() -> Unit,
+    edge: @Composable BoxScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val brand = LocalBrandTheme.current
@@ -5765,56 +5785,6 @@ private fun BookingBar(
         )
         if (hairline) HorizontalDivider(Modifier.align(Alignment.TopStart), color = brand.surfacePrimaryBorder)
         edge()
-    }
-}
-
-/**
- * How far along the booking is, along the bottom bar's top edge: one segment per step that asks
- * something of the buyer (Your booking, then Pay), filled up to the current one in the accent. While
- * the booking is being made, the current segment runs as a progress bar — still, half filled, when
- * animations are off. One step with nothing happening shows nothing. The web's `BookingProgress`.
- */
-@Composable
-private fun BookingStepMeter(steps: Int, current: Int, busy: Boolean, modifier: Modifier = Modifier) {
-    if (steps <= 1 && !busy) return
-    val brand = LocalBrandTheme.current
-    val reduceMotion = rememberReduceMotion()
-    val label = stringResource(R.string.session_booking_step, current + 1, steps)
-    Row(
-        modifier
-            .fillMaxWidth()
-            .height(2.dp)
-            .clearAndSetSemantics {
-                contentDescription = label
-                progressBarRangeInfo = if (busy) ProgressBarRangeInfo.Indeterminate
-                else ProgressBarRangeInfo((current + 1).toFloat(), 0f..steps.toFloat())
-            },
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        repeat(steps) { index ->
-            Box(Modifier.weight(1f).fillMaxHeight().clipToBounds()) {
-                when {
-                    index < current -> Box(Modifier.fillMaxSize().background(brand.accent))
-                    index == current && busy && reduceMotion -> Box(Modifier.fillMaxSize().background(brand.accent.copy(alpha = 0.6f)))
-                    index == current && busy -> {
-                        // Fills and starts again until the answer comes back.
-                        val run by rememberInfiniteTransition(label = "booking-step-run").animateFloat(
-                            initialValue = -1f,
-                            targetValue = 1f,
-                            animationSpec = infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing)),
-                            label = "booking-step-run-offset",
-                        )
-                        Box(Modifier.fillMaxSize().graphicsLayer { translationX = run * size.width }.background(brand.accent))
-                    }
-                    index == current -> {
-                        // The step just reached fills in from its start.
-                        val fill = remember { Animatable(if (reduceMotion) 1f else 0f) }
-                        LaunchedEffect(Unit) { fill.animateTo(1f, tween(360, easing = FastOutSlowInEasing)) }
-                        Box(Modifier.fillMaxHeight().fillMaxWidth(fill.value).background(brand.accent))
-                    }
-                }
-            }
-        }
     }
 }
 
@@ -5968,6 +5938,7 @@ private fun BookingSummaryTray(
     enabled: Boolean,
     fillBody: Boolean,
     modifier: Modifier = Modifier,
+    busy: Boolean = false,
     bar: @Composable () -> Unit,
     content: @Composable () -> Unit,
 ) {
@@ -5982,6 +5953,7 @@ private fun BookingSummaryTray(
         modifier = modifier,
         fillBody = fillBody,
         surface = brand.surfacePrimaryBackground,
+        busy = busy,
         content = content,
     )
 }
@@ -6000,7 +5972,6 @@ private fun OrderSummaryBlock(s: SessionBookingViewModel.State, formatters: Date
     }
     val origin = Deps.current.origin
     val quote = s.shownQuote
-    val credits = creditTotal(s)
     val option = s.creditOptions.firstOrNull { it.id == s.spendingCreditId }
     val pass = s.buyingPass
     val coveredLabel = stringResource(R.string.session_booking_covered)
@@ -6045,12 +6016,6 @@ private fun OrderSummaryBlock(s: SessionBookingViewModel.State, formatters: Date
     }
     val subtotal = if (pass != null) s.buyingPassQuote?.subtotal else quote?.subtotal
     val adjustments = if (changes.isEmpty() || subtotal == null) changes else listOf(subtotalLabel to subtotal) + changes
-    val due = when {
-        pass != null -> s.amountDue
-        s.creditId != null -> s.creditAmountDue
-        quote != null -> quote.total
-        else -> s.subtotal + (s.tipAmount ?: 0) + (s.donationAmount ?: 0)
-    }
     val adjustmentSection: (@Composable ColumnScope.() -> Unit)? = if (adjustments.isEmpty()) null else {
         { adjustments.forEach { (label, cents) -> SummaryAdjustmentLine(label, money(cents), credit = cents < 0) } }
     }
@@ -6095,7 +6060,7 @@ private fun OrderSummaryBlock(s: SessionBookingViewModel.State, formatters: Date
         },
         adjustmentSection,
         appliedSection,
-        { SummaryTotalLine(stringResource(R.string.checkout_amount_due), credits ?: money(due)) },
+        // The total is the bar's, right under the tray: never said twice.
     )
 }
 

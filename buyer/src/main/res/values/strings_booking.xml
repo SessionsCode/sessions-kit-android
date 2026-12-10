@@ -180,7 +180,6 @@
     <string name="session_booking_your_booking">Your booking</string>
     <string name="session_booking_summary_back">Back to details</string>
     <string name="session_booking_checkout_heading">Checkout</string>
-    <string name="session_booking_step">Step %1$d of %2$d</string>
 
     <!-- A class’s places are spots, not tickets: only a performance says tickets. -->
     <string name="session_booking_choose_spots">Choose spots</string>

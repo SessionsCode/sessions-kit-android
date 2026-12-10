@@ -3,6 +3,13 @@ package website.sessions.buyer.ui.account
 import androidx.compose.runtime.saveable.rememberSaveable
 import website.sessions.buyer.data.TestCard
 import website.sessions.buyer.ui.checkout.CheckoutPaymentSection
+import website.sessions.buyer.ui.checkout.CheckoutTrayBar
+import website.sessions.core.design.SummaryToggleRow
+import website.sessions.core.design.SummaryTrayScaffold
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import website.sessions.core.design.SessionsModalBottomSheet
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
@@ -22,7 +29,6 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -199,6 +205,9 @@ private fun BalancePaySheet(
     var applying by remember { mutableStateOf(false) }
     var paying by remember { mutableStateOf(false) }
     var testCard by rememberSaveable { mutableStateOf(TestCard.Success) }
+    /** The balance's lines, risen from the bar's total. */
+    var showsSummary by remember { mutableStateOf(false) }
+    val presentingPayment by payment.isPresentingPayment.collectAsState()
 
     val currency = collection.currency
     val balance = applied?.balanceCents ?: collection.amountCents
@@ -287,22 +296,64 @@ private fun BalancePaySheet(
         containerColor = brand.surfacePrimaryBackground,
         shape = brandSheetShape(),
     ) {
+        // A refusal is said in the sheet under the lines: put them away so the buyer reads it.
+        LaunchedEffect(error) { if (error != null) showsSummary = false }
+        // Paying: the progress line runs — never while Stripe's own sheet stands over it.
+        val busy = paying && !presentingPayment
+        val giftCardLabel = stringResource(R.string.commerce_balance_giftCard)
+        // Every checkout's bar: what is left to pay on one line over a full-width Pay, raising the
+        // balance's lines as a tray.
+        SummaryTrayScaffold(
+            open = showsSummary,
+            onOpenChange = { showsSummary = it },
+            trayLabel = stringResource(R.string.session_booking_order_summary),
+            busy = busy,
+            surface = brand.surfacePrimaryBackground,
+            modifier = Modifier.fillMaxWidth().animateContentSize(),
+            tray = {
+                // Outstanding balance and the gift card's share. What is left to pay is the bar's,
+                // right under it: never said twice.
+                SessionsCard(modifier = Modifier.fillMaxWidth(), padding = 0.dp) {
+                    Column {
+                        LadderLine(stringResource(R.string.commerce_balance_outstanding), formatMoney(balance, currency), strong = credit == 0)
+                        if (credit > 0) {
+                            LadderLine(giftCardLabel, "−${formatMoney(credit, currency)}")
+                        }
+                    }
+                }
+            },
+            bar = {
+                CheckoutTrayBar(open = showsSummary, busy = busy, surface = brand.surfacePrimaryBackground) {
+                    SummaryToggleRow(
+                        label = stringResource(R.string.commerce_balance_total),
+                        value = formatMoney(due, currency),
+                        open = showsSummary,
+                        onToggle = { showsSummary = !showsSummary },
+                        onClickLabel = stringResource(R.string.session_booking_order_summary),
+                        // A gift card's share, said where the amount is, so the figure explains itself.
+                        detail = if (credit > 0) "$giftCardLabel −${formatMoney(credit, currency)}" else null,
+                    )
+                    // The amount sits on the bar above it: the button is just Pay. The lines stay up
+                    // while it is paid, the progress line running along their top.
+                    SessionsButton(
+                        if (coversAll) stringResource(R.string.commerce_balance_settleWithGiftCard)
+                        else stringResource(R.string.product_card_checkout_pay),
+                        loading = paying,
+                        enabled = !paying && !applying,
+                        onClick = { payNow() },
+                    )
+                }
+            },
+        ) {
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = Spacing.lg).padding(bottom = Spacing.xl).animateContentSize(),
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = Spacing.lg)
+                .padding(bottom = Spacing.xl),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
             Text(stringResource(R.string.commerce_balance_sheetTitle), style = SessionsType.sectionTitle, color = brand.surfacePrimaryText)
-
-            SessionsCard(modifier = Modifier.fillMaxWidth(), padding = 0.dp) {
-                Column {
-                    LadderLine(stringResource(R.string.commerce_balance_outstanding), formatMoney(balance, currency))
-                    if (credit > 0) {
-                        LadderLine(stringResource(R.string.commerce_balance_giftCard), "−${formatMoney(credit, currency)}")
-                    }
-                    HorizontalDivider(Modifier.padding(horizontal = Spacing.md), color = brand.surfacePrimaryBorder.copy(alpha = 0.4f))
-                    LadderLine(stringResource(R.string.commerce_balance_total), formatMoney(due, currency), strong = true)
-                }
-            }
 
             val appliedCode = applied?.giftCardCode
             // A sheet opened for the test cards alone has no gift card to offer.
@@ -379,14 +430,7 @@ private fun BalancePaySheet(
             }
 
             InlineError(error)
-
-            SessionsButton(
-                if (coversAll) stringResource(R.string.commerce_balance_settleWithGiftCard)
-                else stringResource(R.string.commerce_balance_payAmount, formatMoney(due, currency)),
-                loading = paying,
-                enabled = !paying && !applying,
-                onClick = { payNow() },
-            )
+        }
         }
     }
 }

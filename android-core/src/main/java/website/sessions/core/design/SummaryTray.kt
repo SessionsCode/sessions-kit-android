@@ -2,20 +2,25 @@ package website.sessions.core.design
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.verticalDrag
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,14 +31,18 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.HorizontalDivider
@@ -41,12 +50,20 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
@@ -54,31 +71,58 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.paneTitle
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.Constraints
+import android.view.accessibility.AccessibilityManager
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.expand
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import website.sessions.core.R
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 /**
  * What a [SummaryTrayScaffold]'s bar says and does: the item's name, a quiet second line only
@@ -101,22 +145,47 @@ class SummaryTray(
     val action: @Composable () -> Unit,
 )
 
-/** The tray rising from the bar: a light spring that overshoots a touch, settling in ~460 ms. */
-private fun <T> trayRise() = spring<T>(dampingRatio = 0.7f, stiffness = 300f)
+/**
+ * The tray rising from the bar: a spring that settles quickly with barely an overshoot, as a sheet
+ * does (iPhone's `spring(duration: 0.42, bounce: 0.12)`).
+ */
+private fun <T> trayRise() = spring<T>(dampingRatio = 0.88f, stiffness = 224f)
 
-/** The tray dropping back into the bar: quick, accelerating away. */
-private fun <T> trayFall() = tween<T>(240, easing = FastOutLinearInEasing)
+/** The tray dropping back into the bar: a quick spring with no bounce (`duration: 0.32`). */
+private fun <T> trayFall() = spring<T>(dampingRatio = 1f, stiffness = 385f)
+
+/** The checkout's progress line, along the bar's top edge or the risen tray's. */
+private val ProgressHeight = 2.dp
+
+/** How far ahead a finger's speed carries where it was headed, in seconds of travel. */
+private const val TRAY_PROJECTION = 0.2f
+
+/** A flick this fast (dp a second) goes the way it was headed, wherever the tray is. */
+private const val TRAY_FLING_DP = 500f
+
+/** A pull past open gives less and less, as a sheet's does: at most about this far. */
+private val RubberBandLimit = 60.dp
 
 /**
  * A checkout's bottom bar with its itemization folded into it — the web's `CheckoutBarSummary`
  * over `BookingTotalsDrawer`, and the Swift `sessionsSummaryTray`. At the bar's leading edge the
  * item's name with a small chevron (and [SummaryTray.detail] under it), at its trailing edge the
  * action; a tap on the summary raises the full itemization — each place, the booking fee, each
- * tax, the total — as a tray that is the bar growing upward: the same surface, no rule between
- * them, a grabber at its top. Nothing dims: the [content] above stays as it is, and a tap anywhere
- * on it, the summary again, a swipe down on the tray, Back, or the action (whose handler should
- * close it) puts it away. It rises on a light spring as its surface fades in, and drops quickly as
- * it fades out; with animations off it only fades.
+ * tax — as a tray that is the bar growing upward: the same surface, no rule between them, a
+ * grabber at its top. The total is the bar's, never said again in the tray.
+ *
+ * It moves as a sheet does: a finger on the bar or the tray carries it up and down 1:1, and on
+ * letting go it springs open or away by where it was headed (past halfway, or flicked); a pull past
+ * open gives less and less. While a finger has it, neither the sheet it sits on nor the page under
+ * it moves. A downward drag on the bar while the tray is away is left to the sheet. Nothing dims:
+ * the [content] above stays as it is, and a tap anywhere on it (unless [busy]), the summary again,
+ * Back, or the action (whose handler decides) puts it away. Away and settled, the tray isn't
+ * composed at all, so TalkBack never finds a closed drawer's lines. With animations off a tap only
+ * fades it.
+ *
+ * [busy] runs the checkout's progress — one full-width line — along the bar's top edge, or the
+ * tray's while it is up, riding it as it moves: only while something is in flight, and never while
+ * Stripe's own sheet stands over the checkout.
  *
  * Give it the sheet column's leftover height (`Modifier.weight(1f, fill = false)`); [content] is
  * the sheet's scrolling body. With [summary] null the bar leaves and only [content] shows, so a
@@ -142,30 +211,35 @@ fun SummaryTrayScaffold(
      * app's Charge). By default it goes, and the tray and the bar read as one surface.
      */
     keepsHairline: Boolean = false,
+    /** Something is in flight (a hold, the booking, the payment): the progress line runs. */
+    busy: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val reduceMotion = rememberReduceMotion()
     // The last summary, so the bar's words stay while it leaves.
     val held = remember { arrayOf<SummaryTray?>(null) }
     if (summary != null) held[0] = summary
-    val shown = summary != null && summary.enabled && open
-    LaunchedEffect(summary != null && summary.enabled) {
+    val canOpen = summary != null && summary.enabled
+    val shown = canOpen && open
+    LaunchedEffect(canOpen) {
         // Nothing left to itemize closes it, so it isn't up again the next time there is.
-        if (!(summary != null && summary.enabled) && open) onOpenChange(false)
+        if (!canOpen && open) onOpenChange(false)
     }
     BackHandler(enabled = shown) { onOpenChange(false) }
     val haptics = LocalHapticFeedback.current
     LaunchedEffect(shown) { if (shown) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+    val motion = rememberTrayMotion(shown, onOpenChange, reduceMotion)
 
     Column(modifier) {
         TrayLayer(
+            motion = motion,
             shown = shown,
+            busy = busy,
             trayLabel = held[0]?.trayLabel,
             tray = held[0]?.tray,
             onClose = { onOpenChange(false) },
             surface = surface,
             horizontalPadding = horizontalPadding,
-            reduceMotion = reduceMotion,
             modifier = Modifier.weight(1f, fill = false),
             content = content,
         )
@@ -174,17 +248,20 @@ fun SummaryTrayScaffold(
             enter = if (reduceMotion) fadeIn(tween(120)) else fadeIn(tween(SessionsMotion.SWAP_MS)) + expandVertically(SessionsMotion.reveal(), expandFrom = Alignment.Top),
             exit = if (reduceMotion) fadeOut(tween(120)) else fadeOut(tween(SessionsMotion.SWAP_MS)) + shrinkVertically(tween(SessionsMotion.LEAVE_ANIMATION_MS), shrinkTowards = Alignment.Top),
         ) {
-            held[0]?.let { SummaryBar(it, open = shown, onToggle = { onOpenChange(!open) }, surface, hairline, keepsHairline, horizontalPadding, reduceMotion) }
+            TrayBarFrame(motion, enabled = canOpen, busy = busy) {
+                held[0]?.let { SummaryBar(it, open = shown, busy = busy, onToggle = { onOpenChange(!open) }, surface, hairline, keepsHairline, horizontalPadding, reduceMotion) }
+            }
         }
     }
 }
 
 /**
  * The same tray under a bar the caller draws itself — a checkout whose bar carries more than a name
- * and one action (a step meter, a hold's countdown, a hint under Pay). The bar's own summary calls
- * [onOpenChange]; the itemization ([tray]) rises out of the bar's top edge, and a tap on the
- * [content] above puts it away, exactly as the [SummaryTray] form. [enabled] false (nothing to
- * itemize) keeps it down.
+ * and one action (a hold's countdown, a hint under Pay). The bar's own summary calls
+ * [onOpenChange]; the itemization ([tray]) rises out of the bar's top edge, a finger on the bar or
+ * the tray carries it, and a tap on the [content] above puts it away, exactly as the [SummaryTray]
+ * form. [enabled] false (nothing to itemize) keeps it down. [busy] runs the progress line along the
+ * bar's top edge (or the tray's): the caller's bar drops its own hairline meanwhile.
  *
  * [fillBody] lets the body take all the leftover height (a sheet that stands full height) rather
  * than only what it needs.
@@ -201,6 +278,7 @@ fun SummaryTrayScaffold(
     fillBody: Boolean = false,
     surface: Color = LocalBrandTheme.current.surfaceSecondaryBackground,
     horizontalPadding: Dp = Spacing.lg,
+    busy: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val reduceMotion = rememberReduceMotion()
@@ -211,29 +289,31 @@ fun SummaryTrayScaffold(
     BackHandler(enabled = shown) { onOpenChange(false) }
     val haptics = LocalHapticFeedback.current
     LaunchedEffect(shown) { if (shown) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+    val motion = rememberTrayMotion(shown, onOpenChange, reduceMotion)
     Column(modifier) {
         TrayLayer(
+            motion = motion,
             shown = shown,
+            busy = busy,
             trayLabel = trayLabel,
             tray = tray,
             onClose = { onOpenChange(false) },
             surface = surface,
             horizontalPadding = horizontalPadding,
-            reduceMotion = reduceMotion,
             modifier = Modifier.weight(1f, fill = fillBody),
             content = content,
         )
-        bar()
+        TrayBarFrame(motion, enabled = enabled, busy = busy) { bar() }
     }
 }
 
 /**
- * The summary line of a checkout's bar, over its full-width Pay: what the order comes to ("Total",
- * "Vinyasa Flow") at the leading edge with the chevron beside it and an optional quiet line under it
- * ("3 spots", led by a hold's countdown when there is one), and the amount ("$59.00", "1 credit")
- * alone at the trailing edge, flush with the bar's. A tap raises the order summary
- * ([SummaryTrayScaffold]'s bar form). The session checkout and the product checkout both use it;
- * iPhone's `SessionsSummaryToggle`.
+ * The summary line of a checkout's bar, over its full-width Pay: what the order comes to ("Vinyasa
+ * Flow", "Total") at the leading edge with the chevron right beside it — beside what it opens, not
+ * the amount — and an optional quiet line under it ("3 spots", "+ 10-class pass", led by a hold's
+ * countdown when there is one), and the amount ("$59.00", "1 credit") alone at the trailing edge,
+ * flush with the bar's. A tap raises the order summary ([SummaryTrayScaffold]'s bar form). The
+ * session checkout and the product checkout both use it; iPhone's `SessionsSummaryToggle`.
  */
 @Composable
 fun SummaryToggleRow(
@@ -263,9 +343,10 @@ fun SummaryToggleRow(
     val hide = stringResource(R.string.summary_tray_hide)
     Row(
         modifier
+            .then(refocusOnClose(open))
             .fillMaxWidth()
             // A pill would cut into a two-line label's first letters; the press only needs soft corners.
-            .clip(androidx.compose.foundation.shape.RoundedCornerShape(brand.radii.sm))
+            .clip(RoundedCornerShape(brand.radii.sm))
             .clickable(enabled = enabled, onClickLabel = if (open) hide else onClickLabel, role = Role.Button, onClick = onToggle)
             .semantics(mergeDescendants = true) {
                 if (enabled) {
@@ -313,7 +394,7 @@ fun SummaryToggleRow(
                             detail,
                             style = SessionsType.caption,
                             color = brand.surfacePrimaryTextSubdued,
-                            maxLines = if (detailLead != null) 1 else Int.MAX_VALUE,
+                            maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
@@ -326,30 +407,295 @@ fun SummaryToggleRow(
     }
 }
 
+/**
+ * TalkBack's focus comes back to the summary as the tray it raised goes away — by the summary, Back,
+ * a finger, a tap behind it or a refusal — rather than being left on lines no longer there. Only
+ * while TalkBack runs: a finger's close leaves no focus ring behind.
+ */
+@Composable
+private fun refocusOnClose(open: Boolean): Modifier {
+    val context = LocalContext.current
+    val focus = remember { FocusRequester() }
+    val was = remember { booleanArrayOf(open) }
+    LaunchedEffect(open) {
+        if (was[0] && !open) {
+            val talkBack = context.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
+            if (talkBack) runCatching { focus.requestFocus() }
+        }
+        was[0] = open
+    }
+    return Modifier.focusRequester(focus)
+}
+
+/** A pull past where the tray can go gives less and less. */
+private fun rubberBand(overshoot: Float, limit: Float): Float = limit * (1 - 1 / (overshoot / limit * 0.55f + 1))
+
+/**
+ * Where the tray stands, shared by the bar and the tray: how far below open it is ([offset]: 0 up,
+ * [away] under the bar), or wherever a finger has it ([drag]).
+ */
+@Stable
+private class TrayMotion(
+    private val scope: CoroutineScope,
+    private val density: Density,
+) {
+    /** The tray's own height, measured; 0 until it has been drawn once. */
+    var panelHeight by mutableFloatStateOf(0f)
+
+    /** Settled or springing: 0 open, [away] under the bar. Starts far below, unmeasured. */
+    val offset = Animatable(UNSET)
+
+    /** Under reduce motion a tap fades the tray rather than moving it. */
+    val alpha = Animatable(1f)
+
+    /** How far a finger has moved the tray from where it stood, while one is on it. */
+    var drag by mutableStateOf<Float?>(null)
+
+    /** Where the finger found it: up, or under the bar. */
+    private var dragFromOpen = false
+
+    var open = false
+    var reduceMotion = false
+    var onOpenChange: (Boolean) -> Unit = {}
+
+    private val lineHeight = with(density) { ProgressHeight.toPx() }
+    private val limit = with(density) { RubberBandLimit.toPx() }
+    private val flingSpeed = with(density) { TRAY_FLING_DP.dp.toPx() }
+
+    /** Where it stands away: past the bar's edge by the progress line's height too. */
+    val away: Float get() = panelHeight + lineHeight
+
+    /** How far below open the tray is now, a finger's pull past open given back as a rubber band. */
+    fun position(): Float {
+        val a = away
+        drag?.let { d ->
+            val at = (if (dragFromOpen) 0f else a) + d
+            return if (at < 0) -rubberBand(-at, limit) else min(at, a)
+        }
+        return min(offset.value, a)
+    }
+
+    /** How much of the tray stands above the bar: where its top edge is. */
+    fun risen(): Float = if (panelHeight <= 0f) 0f else max(0f, panelHeight - position())
+
+    /** Up, or on its way up or down: composed. Away and settled, it isn't there at all. */
+    val composed: Boolean get() = open || drag != null || offset.value < away - 0.5f
+
+    fun startDrag(initial: Float) {
+        dragFromOpen = open
+        drag = initial
+        if (alpha.value < 1f) scope.launch { alpha.snapTo(1f) }
+    }
+
+    /** Where the finger left the tray, and where it was headed, decide it. */
+    fun release(translation: Float, velocity: Float) {
+        val a = away
+        val start = if (dragFromOpen) 0f else a
+        val headed = (start + translation + velocity * TRAY_PROJECTION).coerceIn(0f, a)
+        val opens = if (abs(velocity) > flingSpeed) velocity < 0 else headed < a / 2
+        val at = position()
+        scope.launch {
+            offset.snapTo(at)
+            drag = null
+            if (opens != open) onOpenChange(opens)
+            offset.animateTo(
+                if (opens) 0f else a,
+                if (reduceMotion) tween(120) else if (opens) trayRise() else trayFall(),
+                // The spring carries on at the speed the finger let go at.
+                initialVelocity = velocity,
+            )
+        }
+    }
+
+    /** A tap (or anything other than a finger) opened or closed it. */
+    suspend fun settle() {
+        if (drag != null || panelHeight <= 0f) return
+        val target = if (open) 0f else away
+        if (reduceMotion) {
+            if (open) {
+                if (offset.value >= away - 0.5f) alpha.snapTo(0f)
+                offset.snapTo(0f)
+                alpha.animateTo(1f, tween(120))
+            } else {
+                alpha.animateTo(0f, tween(120))
+                offset.snapTo(target)
+            }
+            return
+        }
+        alpha.snapTo(1f)
+        if (offset.value > away) offset.snapTo(away)
+        // Let go by a finger: that spring already carries it there.
+        if (offset.isRunning && offset.targetValue == target) return
+        offset.animateTo(target, if (open) trayRise() else trayFall())
+    }
+
+    companion object {
+        const val UNSET = 1_000_000f
+    }
+}
+
+@Composable
+private fun rememberTrayMotion(open: Boolean, onOpenChange: (Boolean) -> Unit, reduceMotion: Boolean): TrayMotion {
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val motion = remember(density) { TrayMotion(scope, density) }
+    val change by rememberUpdatedState(onOpenChange)
+    motion.open = open
+    motion.reduceMotion = reduceMotion
+    motion.onOpenChange = { change(it) }
+    LaunchedEffect(motion, open, motion.panelHeight > 0f, reduceMotion) { motion.settle() }
+    // The tray's height changing while it drops still lands it under the bar.
+    LaunchedEffect(motion, motion.panelHeight) { if (!open) motion.settle() }
+    return motion
+}
+
+/**
+ * A vertical drag that carries the tray: claimed once it has moved past the touch slop, if
+ * [claims] takes its direction (up is true) — else left to whatever is under it (the sheet). Once
+ * claimed every move is consumed, so neither the sheet nor the page moves with it.
+ */
+private fun Modifier.trayDrag(
+    motion: TrayMotion,
+    enabled: Boolean,
+    claims: (up: Boolean) -> Boolean,
+): Modifier = if (!enabled) this else pointerInput(motion) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        val tracker = VelocityTracker()
+        tracker.addPointerInputChange(down)
+        var total = 0f
+        var claimed = false
+        var declined = false
+        val past = awaitVerticalTouchSlopOrCancellation(down.id) { change, over ->
+            if (declined) return@awaitVerticalTouchSlopOrCancellation
+            if (claims(over < 0)) {
+                change.consume()
+                claimed = true
+                total = over
+            } else {
+                // Its direction belongs to something else (a sheet pulled down): stop judging.
+                declined = true
+            }
+        }
+        if (past == null || !claimed) return@awaitEachGesture
+        tracker.addPointerInputChange(past)
+        motion.startDrag(total)
+        val ended = verticalDrag(past.id) { change ->
+            total += change.positionChange().y
+            change.consume()
+            tracker.addPointerInputChange(change)
+            motion.drag = total
+        }
+        motion.release(total, if (ended) tracker.calculateVelocity().y else 0f)
+    }
+}
+
+/**
+ * The bar's frame: a finger on it carries the tray (up from away, either way while it is up), and
+ * the progress line runs along its top edge — or the tray's, riding it — while [busy].
+ */
+@Composable
+private fun TrayBarFrame(motion: TrayMotion, enabled: Boolean, busy: Boolean, bar: @Composable () -> Unit) {
+    val canClaim by rememberUpdatedState(enabled)
+    Box(
+        Modifier.trayDrag(
+            motion,
+            enabled = true,
+            // While the tray is away, a drag down is the sheet's.
+            claims = { up -> canClaim && (motion.open || up) },
+        ),
+    ) {
+        bar()
+        TrayProgress(motion, busy, Modifier.align(Alignment.TopStart))
+    }
+}
+
+/**
+ * A checkout's progress while it is busy: a bar sweeping across the full width, end to end, along
+ * the bar's top edge in place of its hairline — or, while the tray is up, along the tray's, moving
+ * with it and inset to stay inside its rounded corners. A still, dimmer fill with animations off.
+ * Never a step count: nothing is ever drawn half done.
+ */
+@Composable
+private fun TrayProgress(motion: TrayMotion, busy: Boolean, modifier: Modifier) {
+    val visibility by animateFloatAsState(if (busy) 1f else 0f, tween(200), label = "tray-progress")
+    if (visibility == 0f && !busy) return
+    val brand = LocalBrandTheme.current
+    val reduceMotion = rememberReduceMotion()
+    val label = stringResource(R.string.summary_tray_busy)
+    val density = LocalDensity.current
+    val radius = with(density) { brand.radii.sheet.toPx() }
+    val line = with(density) { ProgressHeight.toPx() }
+    // Where the line meets the tray's rounded top corners, at its middle.
+    val cornerInset = remember(radius, line) {
+        val y = line / 2
+        if (radius > y) radius - sqrt(radius * radius - (radius - y) * (radius - y)) else 0f
+    }
+    val onTray by remember(motion) { derivedStateOf { motion.composed && motion.risen() > line } }
+    // Said once as it starts — not each time the line sweeps; its node leaves the moment it's done,
+    // not after the fade.
+    val view = LocalView.current
+    LaunchedEffect(busy) { if (busy) view.announceForAccessibility(label) }
+    val run = if (reduceMotion) null else rememberInfiniteTransition(label = "tray-progress-run").animateFloat(
+        initialValue = -1f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing)),
+        label = "tray-progress-offset",
+    )
+    Box(
+        modifier
+            .offset { IntOffset(0, -motion.risen().roundToInt()) }
+            .fillMaxWidth()
+            .padding(horizontal = with(density) { (if (onTray) cornerInset else 0f).toDp() })
+            .height(ProgressHeight)
+            .alpha(visibility)
+            .clipToBounds()
+            .background(brand.surfacePrimaryBorder)
+            .clearAndSetSemantics {
+                if (busy) {
+                    contentDescription = label
+                    progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
+                }
+            },
+    ) {
+        if (run == null) {
+            Box(Modifier.fillMaxSize().background(brand.accent.copy(alpha = 0.6f)))
+        } else {
+            Box(Modifier.fillMaxSize().graphicsLayer { translationX = run.value * size.width }.background(brand.accent))
+        }
+    }
+}
+
 /** The sheet's body with the risen tray over it, anchored on the bar's top edge. */
 @Composable
 private fun TrayLayer(
+    motion: TrayMotion,
     shown: Boolean,
+    busy: Boolean,
     trayLabel: String?,
     tray: (@Composable ColumnScope.() -> Unit)?,
     onClose: () -> Unit,
     surface: Color,
     horizontalPadding: Dp,
-    reduceMotion: Boolean,
     modifier: Modifier,
     content: @Composable () -> Unit,
 ) {
-    Box(modifier) {
+    val isBusy by rememberUpdatedState(busy)
+    // The body's height: the tray takes most of it at most, so its grabber always stays in the sheet.
+    var room by remember { mutableFloatStateOf(0f) }
+    val density = LocalDensity.current
+    val maxTray = with(density) { if (room > 0f) max(160.dp.toPx(), room * 0.85f).toDp() else (LocalConfiguration.current.screenHeightDp * 0.6f).dp }
+    Box(modifier.onSizeChanged { room = it.height.toFloat() }) {
         // While the tray stands on it, the sheet under it is out of reach for TalkBack as it is for a
         // finger.
         Box(if (shown) Modifier.clearAndSetSemantics {} else Modifier) { content() }
         if (shown) {
             // No dimming: an invisible layer that takes a tap anywhere on the sheet as "put the tray
-            // away", as a menu does.
+            // away", as a menu does — never mid-charge: what is being paid for stays up until done.
             Box(
                 Modifier
                     .matchParentSize()
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onClose() }
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { if (!isBusy) onClose() }
                     .clearAndSetSemantics {},
             )
         }
@@ -364,18 +710,20 @@ private fun TrayLayer(
                 },
             contentAlignment = Alignment.BottomCenter,
         ) {
-            AnimatedVisibility(
-                visible = shown,
-                modifier = Modifier.wrapContentHeight(align = Alignment.Bottom, unbounded = true),
-                // Its surface fades in as it rises, and out as it drops.
-                enter = if (reduceMotion) {
-                    fadeIn(tween(120))
-                } else {
-                    slideInVertically(trayRise<IntOffset>()) { it } + fadeIn(tween(220, easing = LinearOutSlowInEasing))
-                },
-                exit = if (reduceMotion) fadeOut(tween(120)) else slideOutVertically(trayFall<IntOffset>()) { it } + fadeOut(trayFall()),
-            ) {
-                tray?.let { TrayPanel(trayLabel, it, surface, horizontalPadding, onClose) }
+            // Away and settled, the tray isn't there at all — not merely hidden — so TalkBack never
+            // finds a closed drawer's lines. It is composed from the moment a finger or a tap raises
+            // it, and kept until it is under the bar.
+            if (motion.composed && tray != null) {
+                Box(
+                    Modifier
+                        .wrapContentHeight(align = Alignment.Bottom, unbounded = true)
+                        .offset { IntOffset(0, motion.position().roundToInt()) }
+                        // Unmeasured, it would stand up for a frame before it knows how far down to go.
+                        .graphicsLayer { alpha = if (motion.panelHeight <= 0f) 0f else motion.alpha.value }
+                        .onSizeChanged { motion.panelHeight = it.height.toFloat() },
+                ) {
+                    TrayPanel(motion, open = shown, trayLabel, tray, surface, horizontalPadding, maxTray)
+                }
             }
         }
     }
@@ -385,6 +733,7 @@ private fun TrayLayer(
 private fun SummaryBar(
     summary: SummaryTray,
     open: Boolean,
+    busy: Boolean,
     onToggle: () -> Unit,
     surface: Color,
     hairlineColor: Color,
@@ -399,11 +748,12 @@ private fun SummaryBar(
         label = "chevron",
     )
     // The bar's hairline, gone while the tray stands on it (the two are one surface) unless the
-    // caller keeps it.
-    val hairline by animateFloatAsState(if (open && !keepsHairline) 0f else 1f, tween(160), label = "hairline")
+    // caller keeps it, and while the progress line takes its place.
+    val hairline by animateFloatAsState(if ((open && !keepsHairline) || busy) 0f else 1f, tween(160), label = "hairline")
     val expanded = stringResource(R.string.summary_tray_expanded)
     val collapsed = stringResource(R.string.summary_tray_collapsed)
     val hide = stringResource(R.string.summary_tray_hide)
+    val refocus = refocusOnClose(open)
     Column(Modifier.fillMaxWidth().background(surface)) {
         HorizontalDivider(color = hairlineColor, modifier = Modifier.alpha(hairline))
         // At the largest font scales the name gets the bar's width, with the action under it.
@@ -412,6 +762,7 @@ private fun SummaryBar(
             // The whole leading part of the bar, out to its edges, is the press.
             Column(
                 modifier
+                    .then(refocus)
                     .heightIn(min = 56.dp)
                     .clickable(
                         enabled = summary.enabled,
@@ -475,66 +826,148 @@ private fun SummaryBar(
     }
 }
 
+/**
+ * The tray's own scroll, as a sheet's list: pulled down past its top it carries the tray down (and
+ * back up, before it scrolls again), and let go it settles as a drag on the tray does. Whatever is
+ * left over stays in the tray: its end never pulls the sheet under it down.
+ */
+private class TrayScrollCarry(private val motion: TrayMotion) : NestedScrollConnection {
+    /** How far the scroll has carried the tray down since it took it. */
+    private var carried = 0f
+
+    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+        if (source != NestedScrollSource.UserInput || motion.drag == null || available.y >= 0f) return Offset.Zero
+        // Back up first: the tray returns before the list scrolls again.
+        val take = max(available.y, -carried)
+        carried += take
+        motion.drag = carried
+        return Offset(0f, take)
+    }
+
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+        if (source == NestedScrollSource.UserInput && available.y > 0f && motion.open) {
+            if (motion.drag == null) {
+                carried = 0f
+                motion.startDrag(0f)
+            }
+            carried += available.y
+            motion.drag = carried
+        }
+        return available
+    }
+
+    override suspend fun onPreFling(available: Velocity): Velocity {
+        if (motion.drag == null) return Velocity.Zero
+        motion.release(carried, available.y)
+        carried = 0f
+        return available
+    }
+
+    override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity = available
+}
+
+/** The tray's shadow along its top, as iPhone's: black at 12%, a 16dp blur, cast upward. */
+private val TrayShadowBlur = 16.dp
+private val TrayShadowLift = 6.dp
+
+/**
+ * The risen itemization: a grabber, the tray's content, on the bar's surface reaching on under the
+ * bar. It stands whole — the whole tray moves under the finger, never its content on its own — and
+ * only an itemization taller than the room it has scrolls; the tray is then carried by its grabber
+ * alone, as a sheet with a scrolling list is.
+ */
 @Composable
 private fun TrayPanel(
+    motion: TrayMotion,
+    open: Boolean,
     trayLabel: String?,
     tray: @Composable ColumnScope.() -> Unit,
     surface: Color,
     horizontalPadding: Dp,
-    onClose: () -> Unit,
+    maxHeight: Dp,
 ) {
     val brand = LocalBrandTheme.current
     val radius = brand.radii.sheet
     val shape = RoundedCornerShape(topStart = radius, topEnd = radius)
-    // TalkBack follows the tray up, as VoiceOver does on iPhone: it lands on the tray, named by
-    // [trayLabel], and the next swipe reads its first line — not Pay, past the amounts.
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    val scroll = rememberScrollState()
+    val overflows = scroll.maxValue > 0
+    val canDrag by rememberUpdatedState(open)
+    val carry: Modifier.(Boolean) -> Modifier = { enabled -> trayDrag(motion, enabled = enabled, claims = { canDrag }) }
+    val scrollCarry = remember(motion) { TrayScrollCarry(motion) }
+    val edge = brand.surfacePrimaryBorder
+    // TalkBack is told of the tray by its pane title as it rises, as VoiceOver lands on it on iPhone.
     Column(
         Modifier
             .fillMaxWidth()
-            .shadow(16.dp, shape, clip = false, ambientColor = Color.Black.copy(alpha = 0.2f), spotColor = Color.Black.copy(alpha = 0.2f))
+            .heightIn(max = maxHeight)
             .drawBehind {
-                // Reaches on under the bar, so the spring's overshoot never opens a gap between
-                // the two; the bar, drawn after, covers what lies beneath its edge.
+                // Reaches on under the bar, so a pull past open never opens a gap between the two;
+                // only what stands above the bar's edge is drawn. Its shadow, cast upward, sets it
+                // apart from the list it stands over.
                 val r = radius.toPx()
-                drawRoundRect(surface, size = Size(size.width, size.height + 48.dp.toPx()), cornerRadius = CornerRadius(r, r))
-            }
-            // A swipe down on it puts it away, as its grabber promises.
-            .pointerInput(Unit) {
-                var pulled = 0f
-                detectVerticalDragGestures(
-                    onDragStart = { pulled = 0f },
-                    onDragEnd = { if (pulled > 40.dp.toPx()) onClose() },
-                ) { _, amount -> pulled += amount }
-            }
-            .semantics {
-                trayLabel?.let {
-                    paneTitle = it
-                    contentDescription = it
+                val reach = Size(size.width, size.height + 120.dp.toPx())
+                drawIntoCanvas { canvas ->
+                    val paint = Paint().apply { color = surface }
+                    paint.asFrameworkPaint().setShadowLayer(
+                        TrayShadowBlur.toPx(),
+                        0f,
+                        -TrayShadowLift.toPx(),
+                        Color.Black.copy(alpha = 0.12f).toArgb(),
+                    )
+                    canvas.drawRoundRect(0f, 0f, reach.width, reach.height, r, r, paint)
+                }
+                // On a dark surface a shadow barely shows: a hairline traces its edge instead.
+                if (surface.luminance() < 0.5f) {
+                    drawRoundRect(edge, size = reach, cornerRadius = CornerRadius(r, r), style = Stroke(1.dp.toPx()))
                 }
             }
-            .focusRequester(focus)
-            .focusable()
+            .carry(!overflows)
+            // Dropping away, it is out of TalkBack's reach already.
+            .then(
+                if (open) {
+                    Modifier.semantics {
+                        trayLabel?.let {
+                            paneTitle = it
+                            contentDescription = it
+                        }
+                    }
+                } else {
+                    Modifier.clearAndSetSemantics {}
+                },
+            )
             .padding(PaddingValues(start = horizontalPadding, end = horizontalPadding, top = Spacing.sm, bottom = Spacing.md)),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
-        // A grabber, as on a sheet, so it reads as something that rose.
+        // A grabber, as on a sheet, so it reads as something that moves. Drawn 12dp tall, it takes a
+        // finger over 48dp: the only handle a scrolling summary has.
         Box(
             Modifier
                 .align(Alignment.CenterHorizontally)
-                .padding(bottom = Spacing.xs)
-                .size(width = 32.dp, height = 4.dp)
-                .background(brand.surfacePrimaryTextSubdued.copy(alpha = 0.4f), RoundedCornerShape(2.dp))
+                .layout { measurable, constraints ->
+                    val drawn = (Spacing.xs * 2 + 4.dp).roundToPx()
+                    val placeable = measurable.measure(constraints.copy(minHeight = max(constraints.minHeight, 48.dp.roundToPx()), maxHeight = Constraints.Infinity))
+                    layout(placeable.width, drawn) { placeable.place(0, (drawn - placeable.height) / 2) }
+                }
+                .carry(overflows)
+                .padding(horizontal = Spacing.xl)
                 .clearAndSetSemantics {},
-        )
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                Modifier
+                    .size(width = 32.dp, height = 4.dp)
+                    .background(brand.surfacePrimaryTextSubdued.copy(alpha = 0.4f), RoundedCornerShape(2.dp)),
+            )
+        }
         // Short enough, the itemization stands whole; longer, it scrolls in the room the tray has.
         Column(
             Modifier
-                .heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.6f).dp)
-                .verticalScroll(rememberScrollState()),
+                .weight(1f, fill = false)
+                .nestedScroll(scrollCarry)
+                .verticalScroll(scroll, enabled = overflows),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm),
             content = tray,
         )
     }
 }
+

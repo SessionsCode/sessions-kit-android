@@ -56,6 +56,11 @@ import website.sessions.core.design.ButtonVariant
 import website.sessions.core.design.LocalBrandTheme
 import website.sessions.core.design.SessionsButton
 import website.sessions.core.design.SessionsCard
+import website.sessions.core.design.SummaryToggleRow
+import website.sessions.core.design.SummaryTrayScaffold
+import website.sessions.buyer.ui.checkout.CheckoutTrayBar
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import website.sessions.core.design.SessionsType
 import website.sessions.core.design.Spacing
 import website.sessions.core.design.brandFieldShape
@@ -96,6 +101,84 @@ fun LeagueSignUpSheet(detail: LeagueDetail, onDismiss: () -> Unit, onFinished: (
         containerColor = brand.surfacePrimaryBackground,
         shape = brandSheetShape(),
     ) {
+        if (state.completed) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = Spacing.lg)
+                    .padding(bottom = Spacing.xl)
+                    .animateContentSize(),
+                verticalArrangement = Arrangement.spacedBy(Spacing.xl),
+            ) {
+                Text(detail.name, style = SessionsType.sectionTitle, color = brand.surfacePrimaryText)
+                SignUpConfirmation(
+                    divisionName = vm.division(state)?.name,
+                    teamId = state.completedTeamId,
+                    onDone = onFinished,
+                )
+            }
+            return@SessionsModalBottomSheet
+        }
+        val price = vm.price(state)
+        var showsSummary by remember { mutableStateOf(false) }
+        // A refusal is said in the sheet under the summary: put it away so the buyer reads it.
+        LaunchedEffect(state.error) { if (state.error != null) showsSummary = false }
+        // Signing up: the progress line runs — never while Stripe's own sheet stands over it.
+        val busy = state.submitting && !checkout.isPresentingPayment
+        // Every checkout's bar: the total on one line over a full-width Pay, the total raising what
+        // is being bought as a tray out of it.
+        SummaryTrayScaffold(
+            open = showsSummary,
+            onOpenChange = { showsSummary = it },
+            trayLabel = stringResource(R.string.session_booking_order_summary),
+            enabled = price != null,
+            busy = busy,
+            surface = brand.surfacePrimaryBackground,
+            modifier = Modifier.fillMaxWidth().animateContentSize(),
+            tray = {
+                LeagueOrderSummary(
+                    name = detail.name,
+                    line = listOfNotNull(
+                        vm.division(state)?.name,
+                        stringResource(
+                            if (state.mode == LeagueSignUpViewModel.Mode.Team) R.string.leagues_signup_mode_team
+                            else R.string.leagues_signup_mode_individual,
+                        ),
+                    ).joinToString(" · "),
+                    price = price?.let { money(it) }.orEmpty(),
+                )
+            },
+            bar = {
+                CheckoutTrayBar(open = showsSummary, busy = busy, surface = brand.surfacePrimaryBackground) {
+                    price?.let {
+                        SummaryToggleRow(
+                            label = stringResource(R.string.leagues_signup_total),
+                            value = money(it),
+                            open = showsSummary,
+                            onToggle = { showsSummary = !showsSummary },
+                            onClickLabel = stringResource(R.string.session_booking_order_summary),
+                        )
+                    }
+                    // The summary stays up while it is paid for, the progress line running along
+                    // its top.
+                    SessionsButton(
+                        text = stringResource(if ((price ?: 0) > 0) R.string.leagues_signup_pay else R.string.leagues_sign_up),
+                        onClick = {
+                            vm.submit { clientSecret, stripeAccountId ->
+                                // The key carried on the league, never the platform
+                                // key: a direct charge in the business's Stripe mode.
+                                val key = detail.stripePublishableKey
+                                if (key.isNullOrBlank()) CheckoutOutcome.Failed(noPaymentsMessage)
+                                else checkout.awaitPayment(clientSecret, key, chrome?.name ?: detail.name, stripeAccountId, testCard)
+                            }
+                        },
+                        enabled = vm.canSubmit(state),
+                        loading = state.submitting,
+                    )
+                }
+            },
+        ) {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -106,15 +189,6 @@ fun LeagueSignUpSheet(detail: LeagueDetail, onDismiss: () -> Unit, onFinished: (
             verticalArrangement = Arrangement.spacedBy(Spacing.xl),
         ) {
             Text(detail.name, style = SessionsType.sectionTitle, color = brand.surfacePrimaryText)
-
-            if (state.completed) {
-                SignUpConfirmation(
-                    divisionName = vm.division(state)?.name,
-                    teamId = state.completedTeamId,
-                    onDone = onFinished,
-                )
-                return@Column
-            }
 
             if (vm.openDivisions.size > 1) {
                 Section(stringResource(R.string.leagues_signup_division)) {
@@ -212,7 +286,6 @@ fun LeagueSignUpSheet(detail: LeagueDetail, onDismiss: () -> Unit, onFinished: (
                 }
             }
 
-            val price = vm.price(state)
             if ((price ?: 0) > 0) {
                 CheckoutPaymentSection(
                     testMode = TestCard.isTestMode(detail.stripePublishableKey),
@@ -223,28 +296,32 @@ fun LeagueSignUpSheet(detail: LeagueDetail, onDismiss: () -> Unit, onFinished: (
             }
 
             InlineError(state.error?.resolve())
-
-            price?.let {
-                Row {
-                    Text(stringResource(R.string.leagues_signup_total), style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued, modifier = Modifier.weight(1f))
-                    Text(money(it), style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText)
-                }
-            }
-            SessionsButton(
-                text = stringResource(if ((price ?: 0) > 0) R.string.leagues_signup_pay else R.string.leagues_sign_up),
-                onClick = {
-                    vm.submit { clientSecret, stripeAccountId ->
-                        // The key carried on the league, never the platform
-                        // key: a direct charge in the business's Stripe mode.
-                        val key = detail.stripePublishableKey
-                        if (key.isNullOrBlank()) CheckoutOutcome.Failed(noPaymentsMessage)
-                        else checkout.awaitPayment(clientSecret, key, chrome?.name ?: detail.name, stripeAccountId, testCard)
-                    }
-                },
-                enabled = vm.canSubmit(state),
-                loading = state.submitting,
-            )
         }
+        }
+    }
+}
+
+/**
+ * What is being bought: the league, the division and how they join, at its price, on one tinted
+ * card. The total is the bar's, right under it.
+ */
+@Composable
+private fun LeagueOrderSummary(name: String, line: String, price: String) {
+    val brand = LocalBrandTheme.current
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(brand.radii.cardShape)
+            .background(brand.surfacePrimaryText.copy(alpha = 0.05f))
+            .padding(Spacing.md),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(name, style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText)
+            if (line.isNotEmpty()) Text(line, style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued)
+        }
+        Spacer(Modifier.width(Spacing.sm))
+        Text(price, style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText)
     }
 }
 

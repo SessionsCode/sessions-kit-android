@@ -64,4 +64,28 @@ class BookingConfirmationTest {
     @Test fun aStartedClassHasNothingLeftToCheckInTo() {
         assertEquals(emptyList<NextStep>(), WhatHappensNext.steps(false, null, now.minusSeconds(60), "Hall", ticketed = false, now = now))
     }
+
+    @Test fun aGuestOnlyCheckoutNamesEachBookingItMadeInOrder() {
+        val guests = BookingConfirmation.guestsBooked(
+            bookings = listOf(CheckoutBooking(Id("b1"), Id("s6"), "6"), CheckoutBooking(Id("b2"), Id("s7"), "7")),
+            names = listOf(" Goo Bar ", ""),
+            payment = BookedPayment.Card(4000),
+            confirmationCode = "ABC123",
+            receiptUrl = "/receipts/r1",
+        )
+        assertEquals(listOf(Id("b1"), Id("b2")), guests.map { it.id })
+        assertEquals(listOf("Goo Bar", null), guests.map { it.name })
+        assertEquals(listOf("6", "7"), guests.map { it.spotLabel })
+        assertEquals(listOf("ABC123", "ABC123"), guests.map { it.confirmationCode })
+        // The order's one payment is said once, on the first guest's card.
+        assertEquals(BookedPayment.Card(4000), guests[0].landedPayment)
+        assertEquals("/receipts/r1", guests[0].receiptUrl)
+        assertNull(guests[1].landedPayment)
+        assertNull(guests[1].receiptUrl)
+    }
+
+    @Test fun aCheckoutWithMoreBookingsThanNamesLeavesTheRestUnnamed() {
+        val guests = BookingConfirmation.guestsBooked(listOf(CheckoutBooking(Id("b1")), CheckoutBooking(Id("b2"))), listOf("Goo Bar"), null, null, null)
+        assertEquals(listOf("Goo Bar", null), guests.map { it.name })
+    }
 }

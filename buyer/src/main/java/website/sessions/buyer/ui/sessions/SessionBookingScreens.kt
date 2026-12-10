@@ -269,6 +269,13 @@ import website.sessions.buyer.data.BuyablePass
 import website.sessions.buyer.data.CheckoutResult
 import website.sessions.buyer.data.BookedPayment
 import website.sessions.buyer.data.BookingConfirmation
+import website.sessions.buyer.data.CheckoutBooking
+import website.sessions.buyer.data.NextStep
+import website.sessions.buyer.ui.booking.BookingManagementSheets
+import website.sessions.buyer.ui.booking.CheckInRowButtons
+import website.sessions.buyer.ui.booking.CheckInStub
+import website.sessions.buyer.ui.booking.rememberBookingManagement
+import website.sessions.buyer.ui.session.BookedGuestsStep
 import website.sessions.buyer.data.WhatHappensNext
 import website.sessions.buyer.ui.session.AboutSessionRow
 import website.sessions.buyer.ui.session.AddToCalendarButton
@@ -2051,7 +2058,7 @@ class SessionBookingViewModel(
                         rejoinIfAdmissionLapsed()
                         loadSeats(seatedSections(s))
                     }
-                    is AppointmentCheckoutResult.Completed -> finish(s, result.confirmationCode, result.receiptUrl)
+                    is AppointmentCheckoutResult.Completed -> finish(s, result.confirmationCode, result.receiptUrl, result.bookings)
                     // The order holds the places now, for a full payment window; a checkout that
                     // failed before it existed keeps counting down.
                     is AppointmentCheckoutResult.NeedsPayment -> when (val outcome = placeHold.settle().let { pay(result.clientSecret, result.stripeAccountId) }) {
@@ -2152,7 +2159,7 @@ class SessionBookingViewModel(
         try {
             val completed = repository.complete(purchaseId)
             paidPurchaseId = null
-            finish(s, completed.confirmationCode ?: confirmationCode, completed.receiptUrl)
+            finish(s, completed.confirmationCode ?: confirmationCode, completed.receiptUrl, completed.bookings)
         } catch (e: Exception) {
             e.rethrowIfCancellation()
             paidPurchaseId = purchaseId
@@ -2160,15 +2167,28 @@ class SessionBookingViewModel(
         }
     }
 
-    private fun finish(s: State, confirmationCode: String? = null, receiptUrl: String? = null) = _state.update {
+    private fun finish(
+        s: State,
+        confirmationCode: String? = null,
+        receiptUrl: String? = null,
+        bookings: List<CheckoutBooking> = emptyList(),
+    ) = _state.update {
         // What paid, read before the booking spends it: the credit and what is left on it after.
         val payment = BookedPayment.of(s.creditOptions.firstOrNull { c -> c.id == s.spendingCreditId }, s.places, s.amountDue)
+        val code = confirmationCode?.takeIf { code -> code.isNotBlank() }
+        // Booked only for others: each booking the order made is a guest's, named in the order the
+        // checkout sent them — the "Added" step's rows and the check-in step's codes.
+        val guests = if (s.attendee == Attendee.Guest) {
+            BookingConfirmation.guestsBooked(bookings, listOf(s.guestName) + s.partyGuests.map { g -> g.name }, payment, code, receiptUrl)
+        } else {
+            emptyList()
+        }
         it?.copy(
             submitting = false,
             booked = true,
             bookedAdmissions = s.places,
             bookedSeatLabels = s.heldSeatLabels,
-            confirmation = BookingConfirmation(payment, confirmationCode?.takeIf { code -> code.isNotBlank() }, spots = s.heldSeatLabels, receiptUrl = receiptUrl),
+            confirmation = BookingConfirmation(payment, code, spots = s.heldSeatLabels, receiptUrl = receiptUrl, guests = guests),
         )
     }
 
@@ -4303,10 +4323,23 @@ private fun BookingLanded(
                     badge = stringResource(R.string.schedule_row_booked),
                 )
             }
+            // Booked only for others: the guests' bookings the checkout made, as the web's booked
+            // page has them — the "Added" step with each guest's row and payment card, then their
+            // check-in code(s) on the check-in step, the first guest's booking holding the others'.
+            val guests = s.confirmation?.guests.orEmpty()
+            val guestCodes = guests.firstOrNull()?.let { first ->
+                rememberBookingManagement(first.id, onChanged = {}).also { m ->
+                    SideEffect {
+                        m.holder = first
+                        m.guests = guests.drop(1)
+                    }
+                }
+            }
+            BookingManagementSheets(guestCodes, merchantName = LocalBusiness.current.chrome?.name ?: detail.title)
             Column(inset.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
                 // The room with only the party's spots lit, their faces on its corner: drawn from the
                 // booking itself, so it is there from the moment the booking lands.
-                if (s.seats.isNotEmpty() && s.bookedSeatLabels.isNotEmpty()) BookedMapCard(s)
+                if (s.seats.isNotEmpty() && s.bookedSeatLabels.isNotEmpty()) BookedMapCard(s, guestCodes)
                 val guest = s.guestName.trim().takeIf { s.attendee == Attendee.Guest && it.isNotEmpty() }
                 val landedContext = LocalContext.current
                 val steps = WhatHappensNext.steps(
@@ -4316,6 +4349,14 @@ private fun BookingLanded(
                     place = detail.locationName,
                     ticketed = false,
                 )
+                // The guests' codes ride the check-in step, as the session page's own code does: a
+                // stub with the spot, else the step's QR button and ⋮.
+                val codesBooking = guestCodes?.vm?.booking?.collectAsState()?.value
+                val stepCarriesCode = steps.any { it is NextStep.CheckIn } && codesBooking?.showsDoorCode == true
+                val checkInCode: (@Composable () -> Unit)? = guestCodes
+                    ?.takeIf { stepCarriesCode && codesBooking?.showsTickets == false && codesBooking.spotLabel != null }
+                    ?.let { m -> { CheckInStub(m) } }
+                val checkInActions: (@Composable () -> Unit)? = guestCodes?.takeIf { stepCarriesCode }?.let { m -> { CheckInRowButtons(m) } }
                 // The rail runs unbroken from the head into what happens next.
                 Column {
                 // One timeline, as iPhone's and the web's booked sheet: "You're in!" as the filled
@@ -4326,15 +4367,19 @@ private fun BookingLanded(
                     title = guest?.let { stringResource(R.string.booking_confirmation_title_guest, it) }
                         ?: stringResource(R.string.booking_confirmation_title),
                     titleStyle = SessionsType.sectionTitle,
-                    // A place booked for someone else says whose guest it is, as the session
-                    // page's guest step does: "Your guest · Spot 6".
-                    detail = listOfNotNull(
-                        guest?.let { stringResource(R.string.booking_your_guest) },
-                        bookedPartyLine(s.bookedAdmissions, s.bookedSeatLabels, tickets = false),
-                    ).joinToString(" · ").ifEmpty { null },
+                    // A place booked for someone else says whose guest it is: "Your guest · Spot 6"
+                    // — unless the "Added" step under it names them and their spots.
+                    detail = if (guests.isNotEmpty()) {
+                        null
+                    } else {
+                        listOfNotNull(
+                            guest?.let { stringResource(R.string.booking_your_guest) },
+                            bookedPartyLine(s.bookedAdmissions, s.bookedSeatLabels, tickets = false),
+                        ).joinToString(" · ").ifEmpty { null }
+                    },
                     past = true,
                     strong = true,
-                    last = steps.isEmpty(),
+                    last = steps.isEmpty() && guests.isEmpty(),
                     trailing = if (detail.calendarUrl != null || detail.googleCalendarUrl != null) {
                         {
                             var menuOpen by remember { mutableStateOf(false) }
@@ -4350,18 +4395,26 @@ private fun BookingLanded(
                     } else {
                         null
                     },
-                    // What paid and the code, on one card with its own ⋮, as the session page's.
-                    extra = {
-                        BookedPaymentChip(
-                            lines = landedChipLines(s.confirmation?.payment, businessCurrency()),
-                            code = s.confirmation?.confirmationCode,
-                            receiptUrl = s.confirmation?.receiptUrl,
-                        )
+                    // What paid and the code, on one card with its own ⋮, as the session page's —
+                    // or, booked only for others, under the guests' rows on the "Added" step.
+                    extra = if (guests.isNotEmpty()) {
+                        null
+                    } else {
+                        {
+                            BookedPaymentChip(
+                                lines = landedChipLines(s.confirmation?.payment, businessCurrency()),
+                                code = s.confirmation?.confirmationCode,
+                                receiptUrl = s.confirmation?.receiptUrl,
+                            )
+                        }
                     },
                 )
+                BookedGuestsStep(guests, continues = steps.isNotEmpty(), saysSeats = detail.saysTickets)
                 WhatHappensNextTimeline(
                     steps,
                     formatters.zone,
+                    checkInCode = checkInCode,
+                    checkInActions = checkInActions,
                     checkInPlace = detail.locationName?.let { name ->
                         CheckInPlace(
                             address = detail.locationAddress,
@@ -6146,7 +6199,11 @@ internal fun BookingSummaryCard(
  * "Spots 3 and 4" capsule in the corner away from them.
  */
 @Composable
-private fun BookedMapCard(s: SessionBookingViewModel.State) {
+private fun BookedMapCard(
+    s: SessionBookingViewModel.State,
+    /** The guests' codes on the check-in step, whose Spot map opens the whole room here. */
+    codes: website.sessions.buyer.ui.booking.BookingManagement? = null,
+) {
     val origin = Deps.current.origin
     val fallback = (s.seatRadius * 2 / SPOT_ICON_FILL).toFloat()
     val mine = s.bookedSeatLabels.toSet()
@@ -6218,9 +6275,12 @@ private fun BookedMapCard(s: SessionBookingViewModel.State) {
         openLabel = places?.let { stringResource(R.string.session_booked_map_open_places, it) }
             ?: stringResource(R.string.session_booked_map_open),
     )
-    if (showsWholeMap) {
+    if (showsWholeMap || codes?.showsSpotMap == true) {
         website.sessions.buyer.ui.session.WholeMapSheet(
-            onDismiss = { showsWholeMap = false },
+            onDismiss = {
+                showsWholeMap = false
+                codes?.showsSpotMap = false
+            },
             title = places ?: stringResource(R.string.session_booked_map_heading),
         ) {
             website.sessions.core.design.BookedMapCard(

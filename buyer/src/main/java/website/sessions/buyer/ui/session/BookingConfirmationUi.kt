@@ -374,8 +374,6 @@ internal fun BookedGuestsStep(
 private fun BookedGuestRow(guest: BookedGuest, name: String, saysSeats: Boolean, onOpen: () -> Unit) {
     val brand = LocalBrandTheme.current
     val origin = website.sessions.buyer.app.Deps.current.origin
-    val currency = businessCurrency()
-    val money = { cents: Int -> Money.format(cents, currency) }
     val spot = guest.spotLabel?.let { stringResource(if (saysSeats) R.string.session_booking_seat else R.string.session_booking_spot, it) }
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         Row(
@@ -407,14 +405,26 @@ private fun BookedGuestRow(guest: BookedGuest, name: String, saysSeats: Boolean,
                 tint = brand.surfacePrimaryTextSubdued,
             )
         }
-        if (guest.payment != null || guest.confirmationCode != null) {
-            BookedPaymentChip(
-                lines = guest.payment?.chipLines(money).orEmpty(),
-                code = guest.confirmationCode,
-                receiptUrl = guest.payment?.receiptUrl,
-            )
-        }
+        GuestPaymentChip(guest)
     }
+}
+
+/**
+ * A guest booking's payment card — what paid, its code and ⋯ View receipt — under its row on the
+ * "Added" step and on its own sheet ([GuestBookingSheet]). Just booked, before the session's read
+ * has the guest's payment, it says what the checkout knew paid.
+ */
+@Composable
+internal fun GuestPaymentChip(guest: BookedGuest, modifier: Modifier = Modifier) {
+    val currency = businessCurrency()
+    val money = { cents: Int -> Money.format(cents, currency) }
+    val lines = guest.payment?.chipLines(money) ?: landedChipLines(guest.landedPayment, currency)
+    BookedPaymentChip(
+        lines = lines,
+        code = guest.confirmationCode,
+        receiptUrl = guest.receiptUrl,
+        modifier = modifier,
+    )
 }
 
 /**

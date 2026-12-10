@@ -57,4 +57,25 @@ class AddedGuestsTest {
         assertEquals(listOf("Goo Bar", "Guest 1", "Sam Lee", "Guest 2"), AddedGuests.rowNames(names, words))
         assertEquals(listOf("Goo", "Guest 1", "Sam", "Guest 2"), AddedGuests.firstNames(names, words))
     }
+
+    @Test
+    fun captionsAGuestHeldBookingsCodesWithoutYou() {
+        assertEquals("Goo Bar and Sam Lee · 2 codes", AddedGuests.codesCaption(listOf("Goo Bar", "Sam Lee"), words, heldByGuest = true))
+        assertEquals("Goo Bar and 1 guest · 2 codes", AddedGuests.codesCaption(listOf("Goo Bar", null), words, heldByGuest = true))
+        // A guest's lone code needs no caption of whose.
+        assertNull(AddedGuests.codesCaption(listOf("Goo Bar"), words, heldByGuest = true))
+    }
+
+    @Test
+    fun listsWhoseCodesTheSheetSwitchesBetween() {
+        assertEquals(
+            listOf("You" to "You", "Goo Bar" to "Goo", "Guest 1" to "Guest 1"),
+            AddedGuests.codeOwners(listOf("Goo Bar", null), words),
+        )
+        // Held by a guest: only the guests, numbered together with the holder.
+        assertEquals(
+            listOf("Guest 1" to "Guest 1", "Sam Lee" to "Sam"),
+            AddedGuests.codeOwners(listOf(null, "Sam Lee"), words, heldByGuest = true),
+        )
+    }
 }

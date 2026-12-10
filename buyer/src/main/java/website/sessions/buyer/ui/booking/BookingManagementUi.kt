@@ -3,6 +3,7 @@ package website.sessions.buyer.ui.booking
 import website.sessions.buyer.data.BookedGuest
 import website.sessions.buyer.data.AddedGuests
 import website.sessions.buyer.ui.session.addedGuestsWords
+import website.sessions.buyer.ui.session.GuestPaymentChip
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -226,6 +227,13 @@ class BookingManagement internal constructor(internal val vm: BookingManagementV
      */
     var guests: List<BookedGuest> by mutableStateOf(emptyList())
 
+    /**
+     * Whose booking this is when it isn't the viewer's — a guest's, on the just-booked view of a
+     * place booked only for others, holding the other guests' codes in [guests]: the code switcher
+     * and the stub name them where they'd say "You". Null for the viewer's own.
+     */
+    var holder: BookedGuest? by mutableStateOf(null)
+
     /** Opens Update booking; [addingGuest] stages one new place as it opens — the web's `addOnOpen`. */
     fun openUpdate(addingGuest: Boolean = false) {
         vm.prepareUpdate(addingGuest)
@@ -365,7 +373,15 @@ fun CheckInStub(management: BookingManagement) {
     val guests = management.guests
     val words = addedGuestsWords()
     val heading = stringResource(if (guests.isEmpty()) R.string.check_in_heading else R.string.check_in_heading_many)
-    val caption = AddedGuests.codesCaption(guests.map { it.name }, words) ?: stringResource(R.string.check_in_subheading)
+    // Held by a guest, every code is a guest's, theirs first.
+    val holder = management.holder
+    val caption = (
+        if (holder != null) {
+            AddedGuests.codesCaption(listOf(holder.name) + guests.map { it.name }, words, heldByGuest = true)
+        } else {
+            AddedGuests.codesCaption(guests.map { it.name }, words)
+        }
+        ) ?: stringResource(R.string.check_in_subheading)
     Row(
         Modifier
             .widthIn(min = CheckInStubMinWidth)
@@ -568,7 +584,7 @@ fun BookingManagementSheets(management: BookingManagement?, merchantName: String
         BookingSheet.Update -> UpdateBookingSheet(vm, b, merchantName, close) { management.sheet = it }
         BookingSheet.Reschedule -> RescheduleSheet(vm, b, close)
         BookingSheet.ChangeSpot -> ChangeSpotSheet(vm, b, close)
-        BookingSheet.CheckIn -> CheckInCodeSheet(b, management.guests, close)
+        BookingSheet.CheckIn -> CheckInCodeSheet(b, management.guests, close, holder = management.holder)
         BookingSheet.Tickets -> TicketsSheet(vm, b, close)
         null -> Unit
     }
@@ -1826,23 +1842,24 @@ private fun GoogleWalletButton(url: String?) {
 }
 
 @Composable
-private fun CheckInCodeSheet(booking: ManagedBooking, guests: List<BookedGuest>, onDismiss: () -> Unit) {
+private fun CheckInCodeSheet(booking: ManagedBooking, guests: List<BookedGuest>, onDismiss: () -> Unit, holder: BookedGuest? = null) {
     val container = Deps.current
     val brand = LocalBrandTheme.current
     val words = addedGuestsWords()
     FullBrightness()
     // The viewer's own code first, then each guest's: "You", then their first names ("Guest 1"…).
-    // A guest's booking is checked in with its own code, as the viewer's is.
+    // A guest's booking is checked in with its own code, as the viewer's is. Held by a guest (a
+    // place booked only for others), every code is a guest's, the holder's first.
     var shown by remember { mutableStateOf(0) }
     val guest = guests.getOrNull(shown - 1)
-    val rowNames = AddedGuests.rowNames(guests.map { it.name }, words)
+    val owners = AddedGuests.codeOwners(listOfNotNull(holder).map { it.name } + guests.map { it.name }, words, heldByGuest = holder != null)
     BrandSheet(
         title = stringResource(if (guests.isEmpty()) R.string.check_in_menu else R.string.check_in_menu_many),
         onDismiss = onDismiss,
     ) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
             if (guests.isNotEmpty()) {
-                val labels = listOf(words.you) + AddedGuests.firstNames(guests.map { it.name }, words)
+                val labels = owners.map { it.second }
                 val whose = stringResource(R.string.check_in_whose_code)
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().semantics { contentDescription = whose }) {
                     labels.forEachIndexed { index, label ->
@@ -1857,7 +1874,7 @@ private fun CheckInCodeSheet(booking: ManagedBooking, guests: List<BookedGuest>,
                 }
                 // Whose code is showing.
                 Text(
-                    if (guest == null) words.you else rowNames[shown - 1],
+                    owners[shown].first,
                     style = SessionsType.sectionTitle,
                     color = brand.surfacePrimaryText,
                     textAlign = TextAlign.Center,
@@ -1865,10 +1882,11 @@ private fun CheckInCodeSheet(booking: ManagedBooking, guests: List<BookedGuest>,
             }
             Text(stringResource(R.string.check_in_subheading), style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued, textAlign = TextAlign.Center)
             if (guest == null) {
-                booking.checkInUrl(container.environment.host)?.let { CheckInQr(it, stringResource(R.string.check_in_qr_label), booking) }
+                val label = if (holder != null) stringResource(R.string.check_in_qr_label_guest, owners[0].first) else stringResource(R.string.check_in_qr_label)
+                booking.checkInUrl(container.environment.host)?.let { CheckInQr(it, label, booking) }
             } else {
                 booking.checkInUrl(container.environment.host, bookingId = guest.id)?.let {
-                    CheckInQr(it, stringResource(R.string.check_in_qr_label_guest, rowNames[shown - 1]), booking)
+                    CheckInQr(it, stringResource(R.string.check_in_qr_label_guest, owners[shown].first), booking)
                 }
             }
             (if (guest == null) booking.spotLabel else guest.spotLabel)?.let { label ->
@@ -1878,15 +1896,15 @@ private fun CheckInCodeSheet(booking: ManagedBooking, guests: List<BookedGuest>,
                     Text(label, style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText)
                 }
             }
-            if (guest == null) GoogleWalletButton(booking.googleWalletUrl)
+            if (guest == null && holder == null) GoogleWalletButton(booking.googleWalletUrl)
         }
     }
 }
 
 /**
  * A guest's own booking — a child of the viewer's, booked for someone else — opened from its row on
- * the booked timeline's "Added" step: who and where, its check-in code, and what can be changed on
- * it (Update, Change spot), each opening the same sheet the viewer's own booking does. The session
+ * the booked timeline's "Added" step: who and where, its check-in code, what paid for it (its
+ * payment card, with View receipt), and what can be changed on it (Update, Change spot), each opening the same sheet the viewer's own booking does. The session
  * screen's booking card is the app's booking screen, so a guest's booking opens here, over it.
  */
 @Composable
@@ -1914,6 +1932,8 @@ fun GuestBookingSheet(guest: BookedGuest, title: String, onChanged: () -> Unit, 
                     Text(label, style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText)
                 }
             }
+            // What paid for their place, its code and ⋯ View receipt, as under their row.
+            GuestPaymentChip(guest)
             if (b.showsDoorCode && b.showsTickets) {
                 SessionsButton(
                     text = stringResource(R.string.tickets_show_tickets),

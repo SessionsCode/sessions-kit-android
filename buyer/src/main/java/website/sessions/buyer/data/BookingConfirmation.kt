@@ -1,5 +1,6 @@
 package website.sessions.buyer.data
 
+import website.sessions.core.model.Id
 import java.time.Instant
 
 /**
@@ -41,7 +42,41 @@ data class BookingConfirmation(
     val spots: List<String> = emptyList(),
     /** The order's receipt, host-relative, for the payment card's View receipt. */
     val receiptUrl: String? = null,
-)
+    /**
+     * Booked only for others: each guest's booking, as the "Added" step's rows and the check-in
+     * step's codes read them — built from the checkout's own answer ([guestsBooked]), no read.
+     */
+    val guests: List<BookedGuest> = emptyList(),
+) {
+    companion object {
+        /**
+         * The guests a guest-only checkout just booked, one per booking the order made, in item
+         * order: [names] are the people the checkout named in that order (blank for an unnamed
+         * one). What paid and the receipt are the order's, so they go on the first row, where
+         * one card says them once; every row carries the order's code.
+         */
+        fun guestsBooked(
+            bookings: List<CheckoutBooking>,
+            names: List<String>,
+            payment: BookedPayment?,
+            confirmationCode: String?,
+            receiptUrl: String?,
+        ): List<BookedGuest> = bookings.mapIndexed { index, booking ->
+            BookedGuest(
+                id = booking.id,
+                name = names.getOrNull(index)?.trim()?.takeIf { it.isNotEmpty() },
+                spotId = booking.spotId,
+                spotLabel = booking.spotLabel,
+                confirmationCode = confirmationCode,
+                landedPayment = payment.takeIf { index == 0 },
+                landedReceiptUrl = receiptUrl.takeIf { index == 0 },
+            )
+        }
+    }
+}
+
+/** One booking a checkout made (`purchase.bookings`): its id and the spot it holds. */
+data class CheckoutBooking(val id: Id, val spotId: Id? = null, val spotLabel: String? = null)
 
 /**
  * One step of a confirmed booking's "what happens next", in the order they happen — the web's

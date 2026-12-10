@@ -1451,8 +1451,12 @@ data class SpotHoldResult(val held: Set<String>, val error: String?, val expires
 
 @Serializable internal data class ReleaseData(val releaseSpots: ReleasePayload)
 
-/** A fulfilled session order: its confirmation code and receipt, when the server read them back. */
-data class CompletedSessionPurchase(val confirmationCode: String?, val receiptUrl: String?)
+/** A fulfilled session order: its confirmation code and receipt, when the server read them back, and its bookings. */
+data class CompletedSessionPurchase(
+    val confirmationCode: String?,
+    val receiptUrl: String?,
+    val bookings: List<CheckoutBooking> = emptyList(),
+)
 
 @Serializable internal data class SessionCheckoutData(val checkout: EntryCheckoutPayload)
 
@@ -1933,7 +1937,7 @@ class SessionBookingRepository(
         // Blank: the screen shows its own localized fallback.
         val purchaseId = payload.purchase?.id ?: return AppointmentCheckoutResult.Failed("")
         val code = payload.purchase?.confirmationCode
-        val session = payload.checkoutSession ?: return AppointmentCheckoutResult.Completed(code, payload.purchase?.receiptUrl)
+        val session = payload.checkoutSession ?: return AppointmentCheckoutResult.Completed(code, payload.purchase?.receiptUrl, payload.purchase?.checkoutBookings.orEmpty())
         return AppointmentCheckoutResult.NeedsPayment(session.clientSecret, session.stripeAccountId, purchaseId, code)
     }
 
@@ -1943,7 +1947,8 @@ class SessionBookingRepository(
             SessionBookingDocuments.COMPLETE_NAME, SessionBookingDocuments.COMPLETE, SessionPurchaseVars(purchaseId.raw),
         )
         if (data.completePurchase.errors.isNotEmpty()) throw OperationException(data.completePurchase.errors)
-        return CompletedSessionPurchase(data.completePurchase.purchase?.confirmationCode, data.completePurchase.purchase?.receiptUrl)
+        val purchase = data.completePurchase.purchase
+        return CompletedSessionPurchase(purchase?.confirmationCode, purchase?.receiptUrl, purchase?.checkoutBookings.orEmpty())
     }
 
     // The pass a buyer buys to book with ("Buy a pass"): its own product order,

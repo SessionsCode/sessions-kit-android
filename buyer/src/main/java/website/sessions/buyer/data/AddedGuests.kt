@@ -43,10 +43,28 @@ object AddedGuests {
     fun heading(names: List<String?>, words: AddedGuestsWords): String? =
         items(names, words).takeIf { it.isNotEmpty() }?.let { words.added(words.join(it)) }
 
-    /** The check-in stub's caption with guests: "You and Goo Bar · 2 codes"; null with none. */
-    fun codesCaption(names: List<String?>, words: AddedGuestsWords): String? {
+    /**
+     * The check-in stub's caption with guests: "You and Goo Bar · 2 codes"; null with none. With
+     * [heldByGuest] the codes are all guests' — a place booked only for others, [names] holding the
+     * booking's own guest first — and nobody is "You": "Goo Bar and Sam Lee · 2 codes".
+     */
+    fun codesCaption(names: List<String?>, words: AddedGuestsWords, heldByGuest: Boolean = false): String? {
+        if (heldByGuest) {
+            if (names.size < 2) return null
+            return words.join(items(names, words)) + " · " + words.codes(names.size)
+        }
         if (names.isEmpty()) return null
         return words.join(listOf(words.you) + items(names, words)) + " · " + words.codes(names.size + 1)
+    }
+
+    /**
+     * Whose codes the check-in sheet switches between, in order, each as (who, the switcher's short
+     * label): the viewer ("You") and then each guest — or, [heldByGuest], only the guests in [names],
+     * the booking's own first, numbered together so "Guest 1" is the same guest as on their row.
+     */
+    fun codeOwners(names: List<String?>, words: AddedGuestsWords, heldByGuest: Boolean = false): List<Pair<String, String>> {
+        val guests = rowNames(names, words).zip(firstNames(names, words))
+        return if (heldByGuest) guests else listOf(words.you to words.you) + guests
     }
 
     /** Each guest's own row name: theirs, or "Guest 1", "Guest 2"… counting the unnamed in order. */

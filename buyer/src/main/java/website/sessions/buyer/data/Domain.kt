@@ -453,7 +453,17 @@ data class BookedGuest(
     val spotLabel: String? = null,
     val payment: BookingPayment? = null,
     val confirmationCode: String? = null,
-)
+    /**
+     * Just booked, before the session's read has [payment]: what the checkout knew paid, for the
+     * same payment card ("Card $20", "10-class pass · 3 left").
+     */
+    val landedPayment: BookedPayment? = null,
+    /** Just booked: the order's receipt, for that card's View receipt. */
+    val landedReceiptUrl: String? = null,
+) {
+    /** The receipt the payment card's View receipt opens. */
+    val receiptUrl: String? get() = payment?.receiptUrl ?: landedReceiptUrl
+}
 
 /**
  * The viewer's own pass or membership that pays for a session: its name, and the credits it has

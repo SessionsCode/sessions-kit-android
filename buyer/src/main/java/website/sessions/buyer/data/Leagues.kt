@@ -877,10 +877,17 @@ internal object LeagueFormat {
     val confirmationCode: String? = null,
     /** The order's receipt, for the booked payment card's View receipt; the session checkout asks. */
     val receipt: ReceiptUrlDto? = null,
+    /** The bookings the order made, in item order; the session checkout asks, for a guest's just-booked row. */
+    val bookings: List<EntryBookingDto> = emptyList(),
 ) {
     /** The receipt to open, once the order is no longer pending. */
     val receiptUrl: String? get() = receipt?.url?.takeIf { status != "pending" }
+
+    /** Those bookings as the booked view reads them. */
+    val checkoutBookings: List<CheckoutBooking> get() = bookings.map { CheckoutBooking(it.id, it.spot?.id, it.spot?.label) }
 }
+@Serializable internal data class EntryBookingDto(val id: Id, val spot: EntryBookingSpotDto? = null)
+@Serializable internal data class EntryBookingSpotDto(val id: Id? = null, val label: String? = null)
 @Serializable internal data class EntryCheckoutData(val checkout: EntryCheckoutPayload)
 @Serializable internal data class EntryCheckoutPayload(
     val purchase: EntryPurchaseDto? = null,

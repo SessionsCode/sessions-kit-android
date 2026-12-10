@@ -639,7 +639,8 @@ data class SeatReleaseQuote(
 )
 
 /** A share of a refund: to a card (by its last four), a gift card, or elsewhere. */
-data class RefundShare(val amount: Int, val source: String, val cardBrand: String?, val cardLast4: String?)
+/** [giftCardCode] is the gift card the money goes back to, shown by its last four. */
+data class RefundShare(val amount: Int, val source: String, val cardBrand: String?, val cardLast4: String?, val giftCardCode: String? = null)
 
 sealed interface SeatAddition {
     data object Added : SeatAddition
@@ -856,7 +857,7 @@ sealed interface AlertSave {
         val restoredCredits: Int,
         val refundBreakdown: List<Refund> = emptyList(),
     )
-    @Serializable data class Refund(val amount: Int, val source: String, val card: Card? = null)
+    @Serializable data class Refund(val amount: Int, val source: String, val card: Card? = null, val giftCardCode: String? = null)
     @Serializable data class Card(val brand: String? = null, val last4: String? = null)
 }
 
@@ -1085,7 +1086,7 @@ class BookingManagementRepository(private val client: GraphQlClient) {
             p.balanceReleased,
             p.collectedAmount,
             p.restoredCredits,
-            p.refundBreakdown.map { RefundShare(it.amount, it.source, it.card?.brand, it.card?.last4) },
+            p.refundBreakdown.map { RefundShare(it.amount, it.source, it.card?.brand, it.card?.last4, it.giftCardCode) },
         )
     }
 

@@ -39,6 +39,8 @@
     <string name="manage_update_money_refund_none">La politique d’annulation ne les rembourse pas à ce stade</string>
     <string name="manage_update_money_refund_to">Remboursement sur %1$s</string>
     <string name="manage_update_money_refund_gift_card">Remboursement sur la carte-cadeau</string>
+    <string name="manage_update_money_refund_gift_card_code">Remboursement sur la carte-cadeau %1$s</string>
+    <string name="manage_update_money_refund_external">Rendu comme vous avez payé</string>
     <string name="manage_update_money_refund_policy">Selon la politique d’annulation, sur %1$s payés</string>
     <string name="manage_update_money_released">N’est plus dû</string>
     <string name="manage_update_money_due_now">À payer maintenant</string>

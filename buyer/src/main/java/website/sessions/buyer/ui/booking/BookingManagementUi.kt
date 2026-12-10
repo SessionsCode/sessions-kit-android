@@ -106,6 +106,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -123,6 +124,8 @@ import website.sessions.buyer.R
 import website.sessions.buyer.ui.session.AgeRuleConfirmRow
 import website.sessions.buyer.app.Deps
 import website.sessions.core.design.Avatar
+import website.sessions.core.design.cardBrandLabel
+import website.sessions.core.R as CoreR
 import website.sessions.core.design.ButtonVariant
 import website.sessions.core.design.LocalBrandTheme
 import website.sessions.core.design.SessionsButton
@@ -159,6 +162,7 @@ import website.sessions.buyer.data.RemainingCount
 import website.sessions.buyer.data.of
 import website.sessions.core.model.SeatAdditionBill
 import website.sessions.core.design.SummaryArt
+import website.sessions.core.design.SummaryArtTile
 import website.sessions.core.design.SummaryLine
 import website.sessions.core.design.SummaryPerson
 import website.sessions.core.design.SummaryTray
@@ -698,7 +702,17 @@ private fun UpdateBookingSheet(
                     if (release.collectedAmount > 0 && shares.size > 1 || creditsLabel != null) {
                         {
                             if (release.collectedAmount > 0 && shares.size > 1) {
-                                shares.forEach { SummaryLine(refundLabel(it), money(it.amount, booking.currency), refundArt(it), credit = true) }
+                                shares.forEach {
+                                    val amount = money(it.amount, booking.currency)
+                                    val spoken = "${refundSpoken(it)}, $amount"
+                                    SummaryLine(
+                                        refundLabel(it),
+                                        amount,
+                                        refundArt(it),
+                                        Modifier.clearAndSetSemantics { contentDescription = spoken },
+                                        credit = true,
+                                    )
+                                }
                             }
                             creditsLabel?.let { SummaryLine(it, null, SummaryArt.Product(booking.businessName.orEmpty(), booking.businessIconUrl)) }
                         }
@@ -708,9 +722,12 @@ private fun UpdateBookingSheet(
                     adjustmentSection,
                     {
                         if (shares.size == 1) {
-                            // One card takes it all back: the total is that card's line.
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.width(40.dp), contentAlignment = Alignment.Center) { CardBrandTile(shares.first().cardBrand) }
+                            // It all goes back one way: the total is that way's line, drawn as
+                            // that way is — a card's brand, the gift card, or the cash the
+                            // business hands back — as iPhone's sheet draws it.
+                            val spoken = "${refundSpoken(shares.first())}, $back"
+                            Row(Modifier.clearAndSetSemantics { contentDescription = spoken }, verticalAlignment = Alignment.CenterVertically) {
+                                SummaryArtTile(refundArt(shares.first()))
                                 Spacer(Modifier.width(Spacing.sm))
                                 Box(Modifier.weight(1f)) { SummaryTotalLine(refundLabel(shares.first()), back) }
                             }
@@ -1292,16 +1309,40 @@ private fun StepperRow(name: String, price: String?, value: Int, enabled: Boolea
 /** An amount in [currency]; there is no default, so a currency is always named. */
 private fun money(subunits: Int, currency: String): String = Money.format(subunits, currency)
 
-/** "Refund to Visa •••• 4242", "Refund to gift card", or "Refund". */
+/**
+ * "Refund to •••• 4242" beside the card's own little card (its picture names
+ * the brand), "Refund to gift card •••• ABCD", "Returned the way you paid"
+ * (money the business took outside Sessions and hands back itself), or
+ * "Refund".
+ */
 @Composable
 private fun refundLabel(share: RefundShare): String = when {
-    share.cardLast4 != null -> stringResource(
-        R.string.manage_update_money_refund_to,
-        listOfNotNull(share.cardBrand?.replaceFirstChar { it.uppercase() }, "•••• ${share.cardLast4}").joinToString(" "),
-    )
-    share.source == "giftCard" -> stringResource(R.string.manage_update_money_refund_gift_card)
+    share.cardLast4 != null -> stringResource(R.string.manage_update_money_refund_to, "•••• ${share.cardLast4}")
+    share.source == "giftCard" -> giftCardLast4(share)
+        ?.let { stringResource(R.string.manage_update_money_refund_gift_card_code, "•••• $it") }
+        ?: stringResource(R.string.manage_update_money_refund_gift_card)
+    share.source == "external" -> stringResource(R.string.manage_update_money_refund_external)
     else -> stringResource(R.string.manage_update_money_refund)
 }
+
+/** A refund line read aloud, the card's brand in words since its picture says nothing: "Refund to Visa ending 4242". */
+@Composable
+private fun refundSpoken(share: RefundShare): String {
+    val last4 = share.cardLast4
+    val giftLast4 = giftCardLast4(share)
+    return when {
+        last4 != null -> stringResource(
+            R.string.manage_update_money_refund_to,
+            share.cardBrand?.let { stringResource(CoreR.string.orders_card, cardBrandLabel(it), last4) } ?: "•••• $last4",
+        )
+        share.source == "giftCard" && giftLast4 != null ->
+            stringResource(R.string.manage_update_money_refund_to, stringResource(CoreR.string.orders_gift_card, giftLast4))
+        else -> refundLabel(share)
+    }
+}
+
+/** The last four of the gift card's code, as every client shows a gift card. */
+private fun giftCardLast4(share: RefundShare): String? = share.giftCardCode?.trim()?.takeIf { it.isNotEmpty() }?.takeLast(4)
 
 /** A refund's picture: the card it goes back to, the gift card, or the money the business hands back itself. */
 private fun refundArt(share: RefundShare): SummaryArt = when {

@@ -39,6 +39,8 @@
     <string name="manage_update_money_refund_none">La política de cancelación no los reembolsa en este momento</string>
     <string name="manage_update_money_refund_to">Reembolso a %1$s</string>
     <string name="manage_update_money_refund_gift_card">Reembolso a la tarjeta de regalo</string>
+    <string name="manage_update_money_refund_gift_card_code">Reembolso a la tarjeta de regalo %1$s</string>
+    <string name="manage_update_money_refund_external">Devuelto como pagaste</string>
     <string name="manage_update_money_refund_policy">Según la política de cancelación, de %1$s pagados</string>
     <string name="manage_update_money_released">Ya no se debe</string>
     <string name="manage_update_money_due_now">A pagar ahora</string>

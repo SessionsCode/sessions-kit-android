@@ -38,6 +38,8 @@
     <string name="manage_update_money_refund_none">The cancellation policy doesn’t refund them at this point</string>
     <string name="manage_update_money_refund_to">Refund to %1$s</string>
     <string name="manage_update_money_refund_gift_card">Refund to gift card</string>
+    <string name="manage_update_money_refund_gift_card_code">Refund to gift card %1$s</string>
+    <string name="manage_update_money_refund_external">Returned the way you paid</string>
     <string name="manage_update_money_refund_policy">Under the cancellation policy, of %1$s paid</string>
     <string name="manage_update_money_released">No longer owed</string>
     <string name="manage_update_money_due_now">Due now</string>

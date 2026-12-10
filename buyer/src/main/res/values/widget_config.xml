@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        Whether the next-booking widget is Sessions Go's, which spans businesses: Sessions's own
+        with nothing booked, and signed "Sessions" under a business's booking. Sessions Go sets it;
+        a white-label app wears its own business throughout.
+    -->
+    <bool name="next_booking_widget_sessions">false</bool>
+</resources>

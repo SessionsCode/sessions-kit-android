@@ -1,5 +1,6 @@
 package website.sessions.buyer.app
 
+import androidx.compose.ui.graphics.toArgb
 import website.sessions.core.push.PushAudience
 import website.sessions.core.util.rethrowIfCancellation
 import android.content.Context
@@ -258,6 +259,17 @@ class AppSession(
     private suspend fun loadChrome(handle: String) {
         runCatching { container.repository.businessChrome(handle) }.getOrNull()?.let {
             _chrome.value = it
+            // The widget wears the business with nothing booked too.
+            runCatching {
+                website.sessions.buyer.ui.widget.BookingSurfaces.appBrand(
+                    appContext,
+                    name = it.name,
+                    handle = it.handle,
+                    accent = it.brand.accent.toArgb(),
+                    onAccent = it.brand.accentOn.toArgb(),
+                    iconUrl = it.iconUrl?.let { url -> if (url.startsWith("/")) container.origin + url else url },
+                )
+            }.onFailure { e -> e.rethrowIfCancellation() }
         }
     }
 

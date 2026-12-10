@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The next-booking widget (NextBookingWidget): 2 × 2 the class, when and the spot; 4 × 2 adds the
-     business and how many more are booked. The app pushes a redraw whenever a booking lands, is
+     business and how many more are booked; 4 × 4 lists the bookings after it. In a white-label app,
+     nothing booked wears the business's accent and icon. The app pushes a redraw whenever a booking lands, is
      cancelled or the schedule loads; a 1-hour period moves it on once a session is over. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"

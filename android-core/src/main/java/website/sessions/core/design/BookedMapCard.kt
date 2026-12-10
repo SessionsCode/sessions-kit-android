@@ -147,7 +147,7 @@ object SpotMapPartyLayout {
     /** Spot pitches of the room shown around the party on each side: the web's `AROUND_PITCHES`. */
     private const val AROUND_PITCHES = 0.5f
     private const val MIN_ACROSS_PITCHES = 3f
-    private const val MIN_DOWN_PITCHES = 2f
+    private const val MIN_DOWN_PITCHES = 3f
 
     /** How much larger the spots must draw before the card zooms in: the web's `MIN_GAIN`. */
     private const val MIN_GAIN = 1.15f

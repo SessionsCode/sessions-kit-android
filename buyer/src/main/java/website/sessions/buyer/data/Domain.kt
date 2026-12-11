@@ -1,6 +1,7 @@
 package website.sessions.buyer.data
 
 import website.sessions.core.design.SessionCoverImage
+import website.sessions.core.design.SessionLinkCardData
 import website.sessions.core.model.AdmissionAge
 import website.sessions.core.social.SocialLink
 import website.sessions.core.design.BrandTheme
@@ -327,8 +328,8 @@ data class SessionDetail(
     val costSubunits: Int,
     val covered: Boolean,
     val goUrl: String?,
-    /** `Session.linkPreviewImage`: what a messaging app shows for [goUrl]. */
-    val linkPreviewImageUrl: String? = null,
+    /** The card a messaging app unfurls [goUrl] as, for the Share sheet to draw live. */
+    val shareCard: SessionLinkCardData? = null,
     /** The way from this one date to the rest of them, when there are others to go to. */
     val otherDates: SessionOtherDates? = null,
     val location: LocationDetail?,

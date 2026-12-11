@@ -557,7 +557,7 @@ fun BrandMonogram.Fill.brush(): Brush {
  * [angle] (0° points up, clockwise), and is long enough that 0% and 100% land
  * on the corners the line points away from and toward.
  */
-private class CssLinearGradientBrush(
+internal class CssLinearGradientBrush(
     private val colors: List<Color>,
     private val offsets: List<Float>,
     private val angle: Double,

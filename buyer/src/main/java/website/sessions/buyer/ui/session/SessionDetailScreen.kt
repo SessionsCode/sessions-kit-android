@@ -16,6 +16,7 @@ import website.sessions.buyer.ui.LocalScreenChrome
 import website.sessions.buyer.ui.ScreenChrome
 import website.sessions.buyer.ui.sessionZoomDestination
 import website.sessions.buyer.ui.home.UnderStatusBar
+import website.sessions.core.design.prefetchSessionLinkCard
 import website.sessions.core.design.rememberReduceMotion
 import website.sessions.core.util.businessZone
 import website.sessions.core.util.formatDayAndTime
@@ -246,12 +247,17 @@ fun SessionDetailScreen(
     // Several people lead it: the staff chip opens them all.
     var showsStaffList by remember { mutableStateOf(false) }
     val shareable = status.valueOrNull?.takeIf { it.goUrl != null }
+    // The card's pictures load with the page, so the card is whole the moment Share opens it.
+    val shareCard = shareable?.shareCard
+    LaunchedEffect(shareCard) {
+        if (shareCard != null) prefetchSessionLinkCard(context, shareCard)
+    }
     if (sharing && shareable != null) {
         LinkShareSheet(
             url = shareable.goUrl!!,
             preview = LinkSharePreview(
-                imageUrl = shareable.linkPreviewImageUrl,
                 title = shareable.title,
+                card = shareCard,
                 photoUrl = shareable.coverImageUrl?.let { absoluteAssetUrl(container.origin, it) },
             ),
             onDismiss = { sharing = false },

@@ -2078,7 +2078,7 @@ private fun TicketsSheet(vm: BookingManagementViewModel, booking: ManagedBooking
                 },
             ),
             onDismiss = { sharing = null },
-            preview = { LinkPreviewBubble(imageUrl = null, title = "$shareText · $title", url = ticket.shareUrl) },
+            preview = { LinkPreviewBubble(title = "$shareText · $title", url = ticket.shareUrl) },
         )
     }
     emailing?.let { ticket ->

@@ -6,15 +6,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import coil.compose.AsyncImage
 import website.sessions.core.design.LinkPreviewBubble
+import website.sessions.core.design.SessionLinkCard
+import website.sessions.core.design.SessionLinkCardData
 import website.sessions.core.design.SessionsShareSheet
 import website.sessions.core.design.rememberLinkShareWays
 import website.sessions.core.design.sessionsImageLoader
 
-/** What a public link's share sheet shows: the link's own preview image (its page's `og:image`) and title. */
+/**
+ * What a public link's share sheet shows: the link's card, drawn live (the
+ * same card a messaging app unfurls the link as), and its title.
+ */
 data class LinkSharePreview(
-    val imageUrl: String?,
     val title: String,
-    /** Shown while the preview renders, or if it fails: the page's own photo. */
+    val card: SessionLinkCardData?,
+    /** Shown when there is no card to draw: the page's own photo. */
     val photoUrl: String? = null,
 )
 
@@ -30,10 +35,11 @@ fun LinkShareSheet(url: String, preview: LinkSharePreview, onDismiss: () -> Unit
         ways = rememberLinkShareWays(url, preview.title),
         onDismiss = onDismiss,
         preview = {
-            LinkPreviewBubble(preview.imageUrl, preview.title, url) {
-                preview.photoUrl?.let {
-                    AsyncImage(
-                        model = it,
+            LinkPreviewBubble(preview.title, url) {
+                when {
+                    preview.card != null -> SessionLinkCard(preview.card)
+                    preview.photoUrl != null -> AsyncImage(
+                        model = preview.photoUrl,
                         imageLoader = sessionsImageLoader(),
                         contentDescription = null,
                         contentScale = ContentScale.Crop,

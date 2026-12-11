@@ -117,8 +117,6 @@ internal object GraphQlDocuments {
             id name status startAt endAt cost: price
             prices { selection onSale effectiveAmount quantityStep }
             url { go }
-            # The card a messaging app shows for that link: the Share sheet's preview.
-            linkPreviewImage
             registrationCount waitlistCount
             availability
             # When cancelling stops being free: the booked card's "Free cancellation closes" step.
@@ -139,13 +137,24 @@ internal object GraphQlDocuments {
               id name description price type isRecurring showtimeCount
               # With the type, what one admission is called: the price row's "Per person".
               structure
-              # The class photo the page leads with, as the web's session sheet does.
-              coverImage { url(width: 1200) thumbhash }
+              # The class photo the page leads with, as the web's session sheet does; the Share
+              # sheet's card draws this same file, so warming it costs no second download. The
+              # page never shows the portrait key art, so the card's is sized for the card.
+              coverImage { url(width: 1200) thumbhash width height }
+              posterImage { width height cardUrl: url(width: 400) }
               url { go }
               individualRegistrationPriceTiers { priceCents }
-              business { taxAddedAtCheckout localization { currency } }
+              # The Share sheet's card is the business's: on its clock and in its brand,
+              # whichever business's page the session was opened from (its `defaultLocale` is
+              # staff-only, so the card is set in the reader's language, as the web's is). The
+              # icon is the same file the page's chrome draws.
+              business {
+                name handle taxAddedAtCheckout
+                localization { currency timezone }
+                brand { colorScheme theming { name value } icon { url } }
+              }
             }
-            location { id name address latitude longitude }
+            location { id name address addressCity addressRegion latitude longitude }
             staff {
               id role
               staffMember {

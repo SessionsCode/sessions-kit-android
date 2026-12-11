@@ -44,9 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -63,7 +61,6 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -74,7 +71,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
 import website.sessions.core.R
 
 /** What a share sheet's glyph is: a Material icon in the sheet's ink, or a brand's own mark on white. */
@@ -145,47 +141,40 @@ fun SessionsShareSheet(
 
 /**
  * The share as it will arrive: a sent message's link preview — the card on
- * top, the title and the host under it — in a bubble on a quiet chat stage.
- * [imageUrl] is the link's own preview (its page's `og:image`); [media]
- * stands in for it (a live drawing of the same card).
+ * top, the title and the host under it — in a bubble centred on a quiet chat
+ * stage. [media] is the card (a session's [SessionLinkCard], drawn live, or a
+ * plan's page); with none, the card's place stays an empty tile.
  */
 @Composable
-fun LinkPreviewBubble(imageUrl: String?, title: String, url: String?, media: (@Composable () -> Unit)? = null) {
+fun LinkPreviewBubble(title: String, url: String?, media: (@Composable () -> Unit)? = null) {
     val brand = LocalBrandTheme.current
     val dark = brand.colorScheme == BrandColorScheme.Dark
-    val bubble = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomEnd = 6.dp, bottomStart = 18.dp)
-    var failed by remember(imageUrl) { mutableStateOf(false) }
+    val bubble = RoundedCornerShape(18.dp)
     Box(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(24.dp))
             .background(brand.surfacePrimaryText.copy(alpha = 0.04f))
             .padding(Spacing.lg),
-        contentAlignment = Alignment.CenterEnd,
+        contentAlignment = Alignment.Center,
     ) {
         Column(
             Modifier
                 .widthIn(max = 360.dp)
-                .padding(start = Spacing.xxl)
                 .shadow(if (dark) 0.dp else 8.dp, bubble)
                 .clip(bubble)
                 .background(brand.surfaceSecondaryBackground),
         ) {
             Box(Modifier.fillMaxWidth().aspectRatio(1200f / 630f).background(brand.surfacePrimaryText.copy(alpha = 0.06f))) {
-                if (imageUrl != null && !failed) {
-                    AsyncImage(
-                        model = imageUrl,
-                        imageLoader = sessionsImageLoader(),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        onError = { failed = true },
-                        modifier = Modifier.fillMaxWidth().aspectRatio(1200f / 630f),
-                    )
-                } else {
-                    media?.invoke()
-                }
+                media?.invoke()
             }
-            Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            // One stop for TalkBack: "title, host", as VoiceOver reads the iPhone's.
+            Column(
+                Modifier
+                    .semantics(mergeDescendants = true) {}
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
                 Text(
                     title,
                     style = SessionsType.rowSubtitle.copy(fontWeight = FontWeight.SemiBold),

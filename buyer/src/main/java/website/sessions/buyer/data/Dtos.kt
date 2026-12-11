@@ -1,6 +1,9 @@
 package website.sessions.buyer.data
 
 import website.sessions.core.design.SessionCoverImage
+import website.sessions.core.design.SessionLinkCardData
+import website.sessions.core.design.SessionLinkCardImage
+import website.sessions.core.design.SessionLinkCardInstructor
 import website.sessions.core.design.initials
 import kotlinx.serialization.Contextual
 import kotlinx.serialization.SerialName
@@ -371,7 +374,6 @@ internal fun ProductDto.toProduct(): Product {
     /** The admission bands on sale, for the price row's "From $25". */
     val prices: List<DetailPriceDto> = emptyList(),
     val url: GoUrlDto? = null,
-    val linkPreviewImage: String? = null,
     val activity: DetailActivityDto? = null,
     val location: DetailLocationDto? = null,
     val staff: List<DetailStaffDto> = emptyList(),
@@ -438,7 +440,25 @@ internal fun BillingLineupDto.toBillingLineup() = Lineup(
     val url: GoUrlDto? = null,
     val individualRegistrationPriceTiers: List<DetailPriceTierDto> = emptyList(),
     val business: DetailBusinessDto? = null,
-    val coverImage: ImageUrlDto? = null,
+    val coverImage: DetailArtworkDto? = null,
+    /** Portrait key art, which the Share sheet's card shows whole. */
+    val posterImage: DetailArtworkDto? = null,
+)
+
+/** An activity picture with its pixel size; [cardUrl] is sized for the Share sheet's card where the page doesn't load it. */
+@Serializable internal data class DetailArtworkDto(
+    val url: String? = null,
+    val thumbhash: String? = null,
+    val width: Int = 0,
+    val height: Int = 0,
+    val cardUrl: String? = null,
+)
+
+/** The business's brand, for the Share sheet's card: its scheme, its `--sessions-*` tokens and its icon. */
+@Serializable internal data class DetailBrandDto(
+    val colorScheme: String? = null,
+    val theming: List<BrandToken> = emptyList(),
+    val icon: ImageUrlDto? = null,
 )
 @Serializable internal data class DetailPriceDto(
     val selection: String,
@@ -449,14 +469,19 @@ internal fun BillingLineupDto.toBillingLineup() = Lineup(
 )
 @Serializable internal data class DetailPriceTierDto(val priceCents: Int)
 @Serializable internal data class DetailBusinessDto(
+    val name: String? = null,
+    val handle: String? = null,
     val taxAddedAtCheckout: Boolean = false,
     val localization: DetailLocalizationDto? = null,
+    val brand: DetailBrandDto? = null,
 )
-@Serializable internal data class DetailLocalizationDto(val currency: String)
+@Serializable internal data class DetailLocalizationDto(val currency: String, val timezone: String? = null)
 @Serializable internal data class DetailLocationDto(
     val id: Id,
     val name: String,
     val address: String? = null,
+    val addressCity: String? = null,
+    val addressRegion: String? = null,
     val latitude: Double? = null,
     val longitude: Double? = null,
 )
@@ -668,7 +693,7 @@ internal fun SessionDetailDto.toDetail(): SessionDetail {
         costSubunits = paymentResolution?.cost ?: cost,
         covered = paymentResolution?.covered ?: false,
         goUrl = url?.go,
-        linkPreviewImageUrl = linkPreviewImage,
+        shareCard = shareCard(),
         otherDates = activity?.otherDates(),
         location = location?.let { LocationDetail(it.id, it.name, it.address, it.latitude, it.longitude) },
         instructors = staff.mapNotNull { assignment -> assignment.staffMember?.toStaffDetail(assignment.role) },
@@ -718,6 +743,41 @@ internal fun SessionDetailDto.toDetail(): SessionDetail {
         passesForSale = paymentResolution?.sellsPasses() ?: false,
         cardPublishableKey = paymentResolution?.options.orEmpty()
             .firstOrNull { it.typename == "CardPaymentOption" }?.stripePublishableKey,
+    )
+}
+
+/**
+ * The session's link-preview card, worked out as the og-image worker works it
+ * out: the business's brand icon, name and handle, the session's name (else
+ * its activity's), its date, time and venue in the business's language and on
+ * its clock, its staff, and the activity's artwork. Null until the business is
+ * known.
+ */
+private fun SessionDetailDto.shareCard(): SessionLinkCardData? {
+    val business = activity?.business ?: return null
+    val businessName = business.name ?: return null
+    // The cover, staff photos and icon are the files the page itself loads, so the card's are cache hits.
+    fun DetailArtworkDto.cardImage(url: String?) = url?.let { SessionLinkCardImage(it, width, height) }
+    return SessionLinkCardData.of(
+        businessName = businessName,
+        handle = business.handle,
+        iconUrl = business.brand?.icon?.url,
+        brandTokens = business.brand?.theming.orEmpty(),
+        brandDark = business.brand?.colorScheme == "dark",
+        title = name?.trim()?.takeIf { it.isNotEmpty() } ?: activity.name?.trim().orEmpty(),
+        startAt = startAt,
+        endAt = endAt,
+        timeZone = business.localization?.timezone,
+        // The reader's language: a business's own is staff-only.
+        locale = java.util.Locale.getDefault().language,
+        locationName = location?.name,
+        locationCity = location?.addressCity,
+        locationRegion = location?.addressRegion,
+        instructors = staff.mapNotNull { assignment ->
+            assignment.staffMember?.let { SessionLinkCardInstructor(it.name.full, it.profileImage?.url) }
+        },
+        poster = activity.posterImage?.let { it.cardImage(it.cardUrl) },
+        cover = activity.coverImage?.let { it.cardImage(it.url) },
     )
 }
 

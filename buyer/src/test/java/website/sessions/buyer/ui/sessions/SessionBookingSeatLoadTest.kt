@@ -53,7 +53,7 @@ class SessionBookingSeatLoadTest {
     }
 
     /** How the section's seats answer. */
-    private enum class Seats { Fail, NoMap, Load }
+    private enum class Seats { Fail, NoMap, Empty, Load }
 
     /** One seated show with one section, whose seats answer as [seats] says at the time. */
     private class FakeServer(@Volatile var seats: Seats) : Interceptor {
@@ -90,6 +90,13 @@ class SessionBookingSeatLoadTest {
               "unavailable":[],"viewerHeldSpotIds":[],"viewerSpotIds":[],"pairedCompanionSpots":[]}}}}
         """.trimIndent()
 
+        /** The section's map, answered with no spots on it. */
+        private val emptySectionSeats = """
+            {"data":{"session":{"id":"s1","spotMap":{
+              "map":{"id":"m1","blocks":[],"spots":[]},
+              "unavailable":[],"viewerHeldSpotIds":[],"viewerSpotIds":[],"pairedCompanionSpots":[]}}}}
+        """.trimIndent()
+
         override fun intercept(chain: Interceptor.Chain): Response {
             val body = Buffer().also { chain.request().body?.writeTo(it) }.readUtf8()
             val name = (Json.parseToJsonElement(body).jsonObject["operationName"])?.jsonPrimitive?.content.orEmpty()
@@ -100,6 +107,7 @@ class SessionBookingSeatLoadTest {
                     when (seats) {
                         Seats.Fail -> 503 to """{"errors":[{"message":"unavailable"}]}"""
                         Seats.NoMap -> 200 to """{"data":{"session":{"id":"s1","spotMap":null}}}"""
+                        Seats.Empty -> 200 to emptySectionSeats
                         Seats.Load -> 200 to sectionSeats
                     }.also { seatAnswers.incrementAndGet() }
                 }
@@ -192,8 +200,78 @@ class SessionBookingSeatLoadTest {
     }
 
     /** A section the session seats, answered with no map, is a map that didn't load — not a room with no seats. */
+    /**
+     * Try again keeps the error and its button on screen, spinning, while the seats are fetched
+     * again, rather than swapping them for the skeleton: the swap dropped TalkBack's focus off the
+     * button the buyer had just pressed. The map takes its place once the seats land.
+     */
+    @Test fun tryAgainKeepsTheErrorInPlaceWhileItFetches() {
+        val server = FakeServer(Seats.Fail)
+        val vm = model(server)
+        eventually("the seats fail") { onMain { vm.s.seatsFailed } }
+        val answered = server.seatAnswers.get()
+
+        server.seats = Seats.Load
+        server.hold = CountDownLatch(1)
+        onMain { vm.retrySeats() }
+        onMain {
+            assertTrue(vm.s.retryingSeats)
+            assertTrue(vm.s.seatsFailed)
+            assertFalse(vm.s.loadingSeats)
+        }
+        never("the error gives way to the skeleton mid-try", 200) { onMain { vm.s.loadingSeats || !vm.s.seatsFailed } }
+
+        server.hold?.countDown()
+        eventually("the retry answers") { server.seatAnswers.get() > answered }
+        eventually("the seats load") { onMain { vm.s.seats.isNotEmpty() } }
+        onMain {
+            assertFalse(vm.s.retryingSeats)
+            assertFalse(vm.s.seatsFailed)
+            assertFalse(vm.s.loadingSeats)
+        }
+    }
+
+    /** A Try again that fails again leaves the error up and stops spinning. */
+    @Test fun aTryAgainThatFailsAgainStopsSpinning() {
+        val server = FakeServer(Seats.Fail)
+        val vm = model(server)
+        eventually("the seats fail") { onMain { vm.s.seatsFailed } }
+        val answered = server.seatAnswers.get()
+
+        onMain { vm.retrySeats() }
+        eventually("the retry answers") { server.seatAnswers.get() > answered }
+        eventually("the try ends") { onMain { !vm.s.retryingSeats } }
+        onMain {
+            assertTrue(vm.s.seatsFailed)
+            assertFalse(vm.s.loadingSeats)
+        }
+    }
+
     @Test fun aSectionAnsweredWithNoMapIsAFailedLoad() {
         val vm = model(FakeServer(Seats.NoMap))
+        eventually("the seats fail") { onMain { vm.s.seatsFailed } }
+        onMain { assertTrue(vm.s.seats.isEmpty()) }
+    }
+
+    /**
+     * A section the session seats, answered with a map but no spots on it, is a map that didn't load
+     * too — not a room of no height with Continue held back — and Try again draws it once it comes.
+     */
+    @Test fun aSectionAnsweredWithNoSpotsIsAFailedLoad() {
+        val server = FakeServer(Seats.Empty)
+        val vm = model(server)
+        eventually("the seats fail") { onMain { vm.s.seatsFailed } }
+        onMain { assertTrue(vm.s.seats.isEmpty()) }
+
+        server.seats = Seats.Load
+        onMain { vm.retrySeats() }
+        eventually("the seats load") { onMain { vm.s.seats.isNotEmpty() } }
+        onMain { assertFalse(vm.s.seatsFailed) }
+    }
+
+    /** Adding seats to a booking reads an empty section the same way. */
+    @Test fun addingSeatsFromASectionWithNoSpotsIsAFailedLoad() {
+        val vm = model(FakeServer(Seats.Empty), multiPick = true)
         eventually("the seats fail") { onMain { vm.s.seatsFailed } }
         onMain { assertTrue(vm.s.seats.isEmpty()) }
     }

@@ -106,6 +106,9 @@ internal data class BookedParty(
                     if (people.none { it.key == face.key }) people += face
                     ticket.spotId?.let { occupants[SpotIds.bare(it.raw)] = face }
                 }
+                // Unnamed places still count in the capsule's +N, as on iPhone.
+                val unnamed = tickets.size - people.size
+                repeat(unnamed.coerceAtLeast(0)) { people += SpotOccupant("place-$it", "", null, null) }
             } else {
                 val face = viewerFace(managed?.bookerName, managed?.bookerAvatarUrl, managed?.bookerAvatarThumbhash)
                 people += face
@@ -152,14 +155,19 @@ internal fun BookedPartyMapArea(
     guests: List<BookedGuest> = emptyList(),
 ) {
     val managed = management?.vm?.booking?.collectAsState()?.value
-    val onMap = booking.spotLabel != null || managed?.onSpotMap == true
-    if (!onMap) return
+    // On the map once the booking itself says so (iPhone's `holdsSpots`), never on a spot label
+    // alone: a label can land before the booking confirms its spot is on the map.
+    val holdsSpots = managed?.onSpotMap == true
     val container = Deps.current
     // The room this session last drew, handed on from the booking sheet or an earlier visit: no
     // skeleton while the fresh read lands.
     var map by remember(sessionId) { mutableStateOf(BookedPartyMapCache[sessionId.raw]) }
     var settled by remember(sessionId) { mutableStateOf(false) }
-    LaunchedEffect(sessionId, booking.id) {
+    // While the booking is still read, the room this session last drew stands in, as on iPhone;
+    // once it says its spot isn't on the map, there is no room to show.
+    if (!holdsSpots && (managed != null || map == null)) return
+    LaunchedEffect(sessionId, booking.id, holdsSpots) {
+        if (!holdsSpots) return@LaunchedEffect
         map = try {
             container.sessionBooking.bookedPartyMap(sessionId)?.also { BookedPartyMapCache[sessionId.raw] = it }
         } catch (e: Exception) {

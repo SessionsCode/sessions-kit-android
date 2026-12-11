@@ -20,10 +20,10 @@
     <string name="session_staff_role_score_keeper">Marqueur</string>
     <string name="session_staff_role_score_keeper_feminine">Marqueuse</string>
 
-    <string name="session_status_confirmed">Votre réservation est confirmée.</string>
-    <string name="session_status_waitlisted">Vous êtes sur la liste d’attente.</string>
-    <string name="session_status_waitlisted_at">Sur la liste d’attente, position nº %1$d.</string>
-    <string name="session_status_offered">Une place vous a été proposée.</string>
+    <string name="session_status_confirmed">Votre réservation est confirmée</string>
+    <string name="session_status_waitlisted">Vous êtes sur la liste d’attente</string>
+    <string name="session_status_waitlisted_at">Sur la liste d’attente, position %1$d</string>
+    <string name="session_status_offered">Une place vous a été proposée</string>
     <string name="session_status_cancelled">Annulée</string>
     <string name="session_invite_guest">Inviter un invité</string>
     <string name="session_accept_offer">Accepter la place</string>

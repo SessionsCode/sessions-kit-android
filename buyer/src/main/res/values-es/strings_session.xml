@@ -22,10 +22,10 @@
     <string name="session_staff_role_score_keeper_feminine">Anotadora</string>
 
     <!-- Booking-status card -->
-    <string name="session_status_confirmed">Tu reserva está confirmada.</string>
-    <string name="session_status_waitlisted">Estás en la lista de espera.</string>
-    <string name="session_status_waitlisted_at">En la lista de espera, posición n.º %1$d.</string>
-    <string name="session_status_offered">Se te ofreció un lugar.</string>
+    <string name="session_status_confirmed">Tu reserva está confirmada</string>
+    <string name="session_status_waitlisted">Estás en la lista de espera</string>
+    <string name="session_status_waitlisted_at">En la lista de espera, posición %1$d</string>
+    <string name="session_status_offered">Se te ofreció un lugar</string>
     <string name="session_status_cancelled">Cancelada</string>
     <string name="session_invite_guest">Invitar a alguien</string>
     <string name="session_accept_offer">Aceptar lugar</string>

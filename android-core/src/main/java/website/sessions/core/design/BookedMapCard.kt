@@ -380,7 +380,8 @@ fun BookedMapCard(
 @Composable
 private fun PartyCapsule(people: List<SpotOccupant>, places: String?, modifier: Modifier = Modifier) {
     val brand = LocalBrandTheme.current
-    val faces = people.take(MAX_FACES)
+    // A place that names nobody has no face to show: it counts in "+N" only.
+    val faces = people.filter { it.name.isNotBlank() || it.imageUrl != null }.take(MAX_FACES)
     val more = people.size - faces.size
     if (faces.isEmpty() && places == null) return
     Row(

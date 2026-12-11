@@ -95,7 +95,9 @@ private fun phaseOf(status: LoadStatus<*>): Int = when (status) {
  * The designed "couldn't load" state: an icon, a friendly title and line, and
  * a Try again button when the screen can retry. Leave [title] and [message]
  * null for the standard load-failure copy. Fills its container so a failure
- * keeps the content's footprint.
+ * keeps the content's footprint. [retrying] keeps the state in place with
+ * Try again spinning while the next try runs, so TalkBack's focus stays on
+ * the button the user pressed rather than falling off a swapped-out view.
  */
 @Composable
 fun ErrorState(
@@ -103,6 +105,7 @@ fun ErrorState(
     modifier: Modifier = Modifier,
     title: String? = null,
     message: String? = null,
+    retrying: Boolean = false,
 ) {
     EmptyState(
         title = title ?: stringResource(R.string.design_load_error_title),
@@ -115,6 +118,7 @@ fun ErrorState(
                 stringResource(R.string.design_load_error_retry),
                 onRetry,
                 variant = ButtonVariant.Primary,
+                loading = retrying,
                 fullWidth = false,
             )
         }

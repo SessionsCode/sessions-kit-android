@@ -338,7 +338,7 @@ fun CheckInRowButtons(management: BookingManagement) {
                 }
                 if (b.canChangeSpot) {
                     DropdownMenuItem(
-                        text = { Text(stringResource(R.string.manage_change_spot), color = brand.surfacePrimaryText) },
+                        text = { Text(stringResource(if (b.spotIsSeat) R.string.manage_change_seat else R.string.manage_change_spot), color = brand.surfacePrimaryText) },
                         leadingIcon = { Icon(Icons.Outlined.SwapHoriz, contentDescription = null, tint = brand.surfacePrimaryText) },
                         onClick = {
                             open = false

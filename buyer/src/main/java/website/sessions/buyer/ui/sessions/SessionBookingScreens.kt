@@ -74,7 +74,6 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.alpha
@@ -215,7 +214,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -284,7 +282,6 @@ import website.sessions.buyer.ui.booking.rememberBookingManagement
 import website.sessions.buyer.ui.session.BookedGuestsStep
 import website.sessions.buyer.data.WhatHappensNext
 import website.sessions.buyer.ui.session.AboutSessionRow
-import website.sessions.buyer.ui.session.AddToCalendarButton
 import website.sessions.buyer.ui.session.AddToCalendarMenuItem
 import website.sessions.buyer.ui.SheetHero
 import website.sessions.core.design.BookingSummaryPerson
@@ -466,6 +463,11 @@ class SessionBookingViewModel(
          * that fails over seats already drawn keeps them.
          */
         val seatsFailed: Boolean = false,
+        /**
+         * Try again is fetching the seats: [seatsFailed] stays true, the error and its button in
+         * place, until the try lands, so TalkBack's focus isn't dropped by a swap to the skeleton.
+         */
+        val retryingSeats: Boolean = false,
         /** Bare ids of the seats this buyer holds, in the order held: one seat, or a wheelchair space and its companion seat. */
         val heldSeatIds: List<String> = emptyList(),
         /** Whether a pick can be more than one seat. */
@@ -1100,7 +1102,8 @@ class SessionBookingViewModel(
 
     /** Fetches the seats again after they failed to load. */
     fun retrySeats() {
-        _state.update { it?.copy(loadingSeats = it.seats.isEmpty(), seatsFailed = false) }
+        if (_state.value?.retryingSeats == true) return
+        _state.update { it?.copy(retryingSeats = it.seatsFailed, loadingSeats = it.seats.isEmpty() && !it.seatsFailed) }
         viewModelScope.launch { _state.value?.let { loadSeats(seatedSections(it)) } }
     }
 
@@ -1115,7 +1118,7 @@ class SessionBookingViewModel(
     private suspend fun loadSeats(sections: List<SeatSection>) {
         // Seats on their way to an empty map show its skeleton, never an empty room — the
         // sheet's first load included, as on iPhone.
-        _state.update { st -> if (st != null && st.seats.isEmpty()) st.copy(loadingSeats = true, seatsFailed = false) else st }
+        _state.update { st -> if (st != null && st.seats.isEmpty() && !st.retryingSeats) st.copy(loadingSeats = true, seatsFailed = false) else st }
         val s = _state.value ?: return
         if (s.multiPick) return loadPickSeats(sections)
         try {
@@ -1127,6 +1130,9 @@ class SessionBookingViewModel(
                 held = held ?: result.heldSpotIds.map { SpotIds.bare(it.raw) }.filter { it !in pendingReleaseIds }.ifEmpty { null }
                 result.seats
             }
+            // Sections the session seats, answered with no seats at all, are a map that didn't come,
+            // not an empty room: drawn, it was a map of no height with Continue held back.
+            if (sections.isNotEmpty() && seats.isEmpty()) throw SeatMapMissing()
             _state.update { current ->
                 current ?: return@update null
                 // Spaces before their companion seats, as the checkout deals them.
@@ -1139,17 +1145,21 @@ class SessionBookingViewModel(
                     heldSeatIds = pick,
                     loadingSeats = false,
                     seatsFailed = false,
+                    retryingSeats = false,
                 ).fittingTicketsToPick(before = current.heldSeatIds.size).withCoveringCredit()
             }
         } catch (e: Exception) {
             e.rethrowIfCancellation()
             // A section the buyer has since left fails quietly: the one on screen is still loading.
-            if (_state.value?.selectedSectionId != s.selectedSectionId) return
-            _state.update { it?.copy(loadingSeats = false, seatsFailed = it.seats.isEmpty()) }
+            if (_state.value?.selectedSectionId != s.selectedSectionId) return _state.update { it?.copy(retryingSeats = false) }
+            _state.update { it?.copy(loadingSeats = false, seatsFailed = it.seats.isEmpty(), retryingSeats = false) }
         }
     }
 
-    /** A section the session seats, answered with no map: a map that didn't load, not a room with no seats. */
+    /**
+     * A section the session seats, answered with no map or with no seats on it: a map that didn't load,
+     * not a room with no seats.
+     */
     private class SeatMapMissing : IllegalStateException("section seat map missing")
 
     // region Several seats, for an addition to a booking
@@ -1167,6 +1177,7 @@ class SessionBookingViewModel(
                 held += result.heldSpotIds.map { SpotIds.bare(it.raw) }
                 result.seats
             }
+            if (sections.isNotEmpty() && seats.isEmpty()) throw SeatMapMissing()
             _state.update { st ->
                 st ?: return@update null
                 // Spaces before their companion seats, as the checkout deals them.
@@ -1178,13 +1189,14 @@ class SessionBookingViewModel(
                     seatRadius = SeatLayout.seatRadius(seats),
                     loadingSeats = false,
                     seatsFailed = false,
+                    retryingSeats = false,
                 ).withPick(pick)
             }
         } catch (e: Exception) {
             e.rethrowIfCancellation()
             // A section the buyer has since left fails quietly: the one on screen is still loading.
-            if (_state.value?.selectedSectionId != s.selectedSectionId) return
-            _state.update { it?.copy(loadingSeats = false, seatsFailed = it.seats.isEmpty()) }
+            if (_state.value?.selectedSectionId != s.selectedSectionId) return _state.update { it?.copy(retryingSeats = false) }
+            _state.update { it?.copy(loadingSeats = false, seatsFailed = it.seats.isEmpty(), retryingSeats = false) }
         }
     }
 
@@ -2411,12 +2423,6 @@ fun SessionBookingScreen(sessionId: String, navController: NavController) {
     }
 }
 
-/**
- * The longest the sheets stay over a booking that has just landed, waiting on the session under them.
- * Past it they say "Booked" themselves, rather than reveal "Book" on a session still loading.
- */
-private const val BOOKING_COVER_LIMIT_MS = 5_000L
-
 /** How long to wait before asking again for a "Buy a pass" quote that failed, one entry per retry: the web's `QUOTE_RETRY_DELAYS_MS` (SessionSheetModel.ts). */
 private val PASS_QUOTE_RETRY_DELAYS_MS = listOf(1_000L, 3_000L, 8_000L)
 
@@ -2542,25 +2548,16 @@ private fun QuoteGuestNames(vm: SessionBookingViewModel) {
  * The sheet owns its booking: closing it lets go of any seats and places it held. [onDismiss] says
  * whether the viewer now holds a place (booked, or on the waitlist), so the session can reload.
  *
- * Paying, the sheets stay up, Pay still pressed, while the session under them lays out the booking
- * ([onBooked], [bookedViewReady]), and leave only once it is drawn: what they reveal is settled, with
- * nothing growing or swapping as they go. A booking the session can't show — for someone else, or
- * still loading past [BOOKING_COVER_LIMIT_MS] — is said here instead, with Done. The web's
- * `#bookingCover`.
+ * Paying, Pay plays its check, then the booking is confirmed here — "You’re in!", what paid, the
+ * code and what happens next — with Done, as on iPhone; the session under the sheets rereads
+ * meanwhile ([onBooked]), so Done goes back to it booked.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun YourBookingSheet(
     sessionId: String,
-    /**
-     * The viewer now holds a place: lay out the booked view under the sheets. Booked for themselves,
-     * it carries what paid and the code, for the page's "You’re in!"; null for a waitlist place.
-     */
-    onBooked: (BookingConfirmation?) -> Unit = {},
-    /** Whether that view is laid out, read as snapshot state. */
-    bookedViewReady: () -> Boolean = { false },
-    /** The sheets have started to go, over the booked view: its arrival may start. */
-    onLeaving: () -> Unit = {},
+    /** The viewer now holds a place (booked, or on the waitlist): the session under the sheets rereads. */
+    onBooked: () -> Unit = {},
     onDismiss: (booked: Boolean) -> Unit,
 ) {
     val container = Deps.current
@@ -2588,14 +2585,16 @@ fun YourBookingSheet(
     val checkoutSheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     val view = LocalView.current
-    val bookedLine = stringResource(R.string.session_booking_booked)
-    // Booked, and the sheets still waiting on the session under them. Worked out here rather than
-    // set from an effect, so no frame draws anything else first.
+    // TalkBack hears the title the confirmation shows.
+    val bookedLine = stringResource(
+        if (current?.detail?.saysTickets == true) R.string.session_booking_going else R.string.booking_confirmation_title,
+    )
+    // Booked, once Pay has played its check: the confirmation is this sheet's. Worked out here rather
+    // than set from an effect, so no frame draws anything else first.
     var saysBookedHere by remember { mutableStateOf(false) }
     val booked = current?.booked == true
     val landing = booked && !saysBookedHere
     suspend fun leave() {
-        onLeaving()
         try {
             coroutineScope {
                 launch { sheet.hide() }
@@ -2634,23 +2633,15 @@ fun YourBookingSheet(
                 ),
             )
         }
-        onBooked(current?.takeIf { it.attendee == Attendee.Myself }?.confirmation)
-        val landedAt = System.currentTimeMillis()
-        val shown = current?.attendee == Attendee.Myself &&
-            withTimeoutOrNull(BOOKING_COVER_LIMIT_MS) { snapshotFlow(bookedViewReady).first { it } } != null
-        // Pay plays its check (BookingSuccessDisc) before the booked page takes over.
-        delay((BookingLanding.DISC_MS - (System.currentTimeMillis() - landedAt)).coerceAtLeast(0L))
-        if (shown) {
-            awaitBookedViewPainted()
-            view.announceForAccessibility(bookedLine)
-            leave()
-        } else {
-            saysBookedHere = true
-        }
+        onBooked()
+        // Pay plays its check (BookingSuccessDisc) before the confirmation takes the sheet.
+        delay(BookingLanding.DISC_MS)
+        saysBookedHere = true
+        view.announceForAccessibility(bookedLine)
     }
     // A waitlist join says what it means here, with Done; the session lays out beneath meanwhile.
     LaunchedEffect(current?.waitlisted == true) {
-        if (current?.waitlisted == true) onBooked(null)
+        if (current?.waitlisted == true) onBooked()
     }
     // Nothing to choose: Pay sits on this sheet. Its places are held as it opens, as Continue would.
     val inline = current != null && !current.hasChoices
@@ -3929,8 +3920,18 @@ private fun SeatsCard(
             } else if (s.seatsFailed) {
                 // Never an empty room with nothing to pick: the seats didn't come, so say so and
                 // offer them again, in the map's footprint.
+                // Kept in place while Try again runs, its button spinning, so TalkBack's focus stays on
+                // what the buyer pressed; a try that fails again is said aloud once more.
+                val retryFailed = stringResource(website.sessions.core.R.string.design_load_error_title)
+                val view = LocalView.current
+                var wasRetrying by remember { mutableStateOf(false) }
+                LaunchedEffect(s.retryingSeats) {
+                    if (wasRetrying && !s.retryingSeats) view.announceForAccessibility(retryFailed)
+                    wasRetrying = s.retryingSeats
+                }
                 ErrorState(
                     onRetry = vm::retrySeats,
+                    retrying = s.retryingSeats,
                     // Said aloud as it replaces the skeleton, so a screen-reader user hears the seats didn't come.
                     modifier = Modifier.fillMaxWidth().heightIn(min = 240.dp).semantics { liveRegion = LiveRegionMode.Polite },
                 )
@@ -4438,9 +4439,10 @@ private fun BookingLanded(
     val inset = Modifier.padding(horizontal = horizontalPadding)
     val openUrl: (String) -> Unit = { openCustomTab(context, it) }
     // A confirmed place reads as the web's booked row: "You’re in!", what paid, the code, then what
-    // happens next — left-aligned, as on the session page. A seated class too; only a performance's
-    // ticket order keeps "You’re going", as on iPhone.
-    if (s.booked && !s.waitlisted && !s.detail.saysTicketsForPlaces) {
+    // happens next — left-aligned, as on the session page. A seated class too, and a performance's
+    // ticket order, which keeps its own words ("You’re going", show your tickets at the door), as
+    // on iPhone.
+    if (s.booked && !s.waitlisted) {
         val detail = s.detail
         // Drawn only once the booking has landed in front of the buyer: it arrives piece by piece
         // (BookingLanding), the hero settling, then the head and each step.
@@ -4484,13 +4486,14 @@ private fun BookingLanded(
                     freeCancellationUntil = detail.freeCancellationUntil,
                     startAt = detail.startAt,
                     place = detail.locationName,
-                    ticketed = false,
+                    // A show is entered on its tickets, whatever it sells; a class is checked in to.
+                    ticketed = detail.saysTickets,
                     reminder = reminder.step,
                 )
                 // The guests' codes ride the check-in step, as the session page's own code does: a
                 // stub with the spot, else the step's QR button and ⋮.
                 val codesBooking = guestCodes?.vm?.booking?.collectAsState()?.value
-                val stepCarriesCode = steps.any { it is NextStep.CheckIn } && codesBooking?.showsDoorCode == true
+                val stepCarriesCode = steps.any { it is NextStep.CheckIn || it is NextStep.ShowTickets } && codesBooking?.showsDoorCode == true
                 val checkInCode: (@Composable () -> Unit)? = guestCodes
                     ?.takeIf { stepCarriesCode && codesBooking?.showsTickets == false && codesBooking.spotLabel != null }
                     ?.let { m -> { CheckInStub(m) } }
@@ -4503,8 +4506,13 @@ private fun BookingLanded(
                 Box(Modifier.bookingAssemblyStep(1)) {
                 TimelineRow(
                     icon = Icons.Outlined.Check,
-                    title = guest?.let { stringResource(R.string.booking_confirmation_title_guest, it) }
-                        ?: stringResource(R.string.booking_confirmation_title),
+                    // A performance keeps its own words; a place booked for a guest is theirs.
+                    title = if (detail.saysTickets) {
+                        stringResource(R.string.session_booking_going)
+                    } else {
+                        guest?.let { stringResource(R.string.booking_confirmation_title_guest, it) }
+                            ?: stringResource(R.string.booking_confirmation_title)
+                    },
                     lead = true,
                     // A place booked for someone else says whose guest it is: "Your guest · Spot 6"
                     // — unless the "Added" step under it names them and their spots.
@@ -4513,7 +4521,7 @@ private fun BookingLanded(
                     } else {
                         listOfNotNull(
                             guest?.let { stringResource(R.string.booking_your_guest) },
-                            bookedPartyLine(s.bookedAdmissions, s.bookedSeatLabels, tickets = false),
+                            bookedPartyLine(s.bookedAdmissions, s.bookedSeatLabels, tickets = detail.saysTicketsForPlaces),
                         ).joinToString(" · ").ifEmpty { null }
                     },
                     past = true,
@@ -4557,6 +4565,8 @@ private fun BookingLanded(
                     formatters.zone,
                     onTurnOnReminders = reminder.turnOn,
                     assemblyOrder = if (guests.isEmpty()) 2 else 3,
+                    // This sheet's ⋮ only adds to the calendar: no "Cancel from the ⋮ menu", as on iPhone.
+                    cancelsFromMenu = false,
                     // Under the filled check the door rings in the accent, as on iPhone and the web.
                     ringsDoor = true,
                     checkInCode = checkInCode,
@@ -4601,39 +4611,19 @@ private fun BookingLanded(
     }
     Column(inset, verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            if (s.waitlisted) {
-                Icon(Icons.Filled.HourglassTop, contentDescription = null, tint = brand.accentText, modifier = Modifier.size(56.dp))
-                Text(stringResource(R.string.session_booking_on_waitlist), style = SessionsType.sectionTitle, color = brand.surfacePrimaryText)
-                s.waitlistPosition?.let {
-                    Text(stringResource(R.string.session_booking_waitlist_position, it), style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText)
-                }
-                Text(
-                    stringResource(
-                        if (s.detail.waitlistAutomatic) R.string.session_booking_joined_automatic else R.string.session_booking_joined_hint,
-                    ),
-                    style = SessionsType.rowSubtitle,
-                    color = brand.surfacePrimaryTextSubdued,
-                )
-            } else {
-                Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = brand.accentText, modifier = Modifier.size(56.dp))
-                Text(
-                    stringResource(if (s.detail.isTicketed) R.string.session_booking_going else R.string.session_booking_booked),
-                    style = SessionsType.sectionTitle,
-                    color = brand.surfacePrimaryText,
-                )
-                Text(s.detail.whenLine(formatters), style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued)
-                if (s.detail.isTicketed) {
-                    Text(
-                        listOfNotNull(
-                            heldPlacesLabel(s.detail, s.bookedAdmissions),
-                            seatsLabel(s.detail, s.bookedSeatLabels),
-                        ).joinToString(" · "),
-                        style = SessionsType.rowTitleStrong,
-                        color = brand.surfacePrimaryText,
-                    )
-                }
-                AddToCalendarButton(s.detail.calendarUrl, s.detail.googleCalendarUrl, onOpen = openUrl)
+            // Only a waitlist place reaches here: a confirmed one returned above, on the timeline.
+            Icon(Icons.Filled.HourglassTop, contentDescription = null, tint = brand.accentText, modifier = Modifier.size(56.dp))
+            Text(stringResource(R.string.session_booking_on_waitlist), style = SessionsType.sectionTitle, color = brand.surfacePrimaryText)
+            s.waitlistPosition?.let {
+                Text(stringResource(R.string.session_booking_waitlist_position, it), style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText)
             }
+            Text(
+                stringResource(
+                    if (s.detail.waitlistAutomatic) R.string.session_booking_joined_automatic else R.string.session_booking_joined_hint,
+                ),
+                style = SessionsType.rowSubtitle,
+                color = brand.surfacePrimaryTextSubdued,
+            )
         }
         SessionsButton(stringResource(R.string.common_done), onClick = onDone)
     }

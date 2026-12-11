@@ -84,6 +84,14 @@ class BookedPartyTest {
     }
 
     @Test
+    fun unnamedPlacesStillCountInThePlusN() {
+        // The booker and two tickets naming nobody: three people on the capsule, as on iPhone.
+        val party = party(managed(listOf(ticket(1, booker, "Sandbox Owner", 3), ticket(2, Id("gid://Sessions/Participant/2"), null, 4), ticket(3, Id("gid://Sessions/Participant/3"), null, 5))))
+        assertEquals(3, party.people.size)
+        assertEquals("Sandbox Owner", party.people.first().name)
+    }
+
+    @Test
     fun aFirstTicketNamingNobodyIsTheViewers() {
         val party = party(managed(listOf(ticket(1, null, null, 3))))
         assertEquals("Sandbox Owner", party.occupants.getValue("3").name)

@@ -22,10 +22,10 @@
     <string name="session_staff_role_score_keeper_feminine">Score keeper</string>
 
     <!-- Booking-status card -->
-    <string name="session_status_confirmed">You’re booked.</string>
-    <string name="session_status_waitlisted">You’re on the waitlist.</string>
-    <string name="session_status_waitlisted_at">Waitlisted at position #%1$d.</string>
-    <string name="session_status_offered">A spot has been offered.</string>
+    <string name="session_status_confirmed">You’re booked</string>
+    <string name="session_status_waitlisted">You’re on the waitlist</string>
+    <string name="session_status_waitlisted_at">Waitlisted at position %1$d</string>
+    <string name="session_status_offered">A spot has been offered</string>
     <string name="session_status_cancelled">Cancelled</string>
     <string name="session_invite_guest">Invite a guest</string>
     <string name="session_accept_offer">Accept spot</string>

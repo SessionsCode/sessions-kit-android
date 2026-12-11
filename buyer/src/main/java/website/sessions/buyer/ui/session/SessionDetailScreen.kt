@@ -31,8 +31,6 @@ import website.sessions.buyer.ui.LocalBusiness
 import website.sessions.buyer.ui.LocalOpenBusinessPage
 import website.sessions.buyer.ui.util.businessCurrency
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -80,7 +78,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import kotlinx.coroutines.delay
 import website.sessions.buyer.R
 import website.sessions.buyer.data.absoluteAssetUrl
 import website.sessions.buyer.app.AppPhase
@@ -118,7 +115,6 @@ import website.sessions.buyer.data.AvailabilityLabels
 import website.sessions.buyer.data.BookingPayment
 import website.sessions.buyer.data.CancellationNotice
 import website.sessions.buyer.data.MyBooking
-import website.sessions.buyer.data.BookingConfirmation
 import website.sessions.buyer.data.NextStep
 import website.sessions.buyer.data.WhatHappensNext
 import website.sessions.buyer.data.SessionDetail
@@ -214,31 +210,6 @@ fun SessionDetailScreen(
     // Opened with the booking asked for (an AppFunction's startBooking): it opens once, on load.
     var bookingRequested by rememberSaveable { mutableStateOf(openBookingOnLoad) }
     var confirmingOfferAge by remember { mutableStateOf(false) }
-    // A booking landing under the sheets covering this screen: its parts swap in at once, so what
-    // the sheets reveal as they leave is already settled.
-    var bookingArriving by remember { mutableStateOf(false) }
-    // Booked from this screen, for themselves: what paid and the code, so the status card reads
-    // "You’re in!" with "Confirmation sent · Today" leading its timeline, as the web's booked row.
-    var justBooked by remember { mutableStateOf<BookingConfirmation?>(null) }
-    // The booking it landed as, once read back: a later booking (or none, after a cancel) isn't it.
-    var justBookedFor by remember { mutableStateOf<Id?>(null) }
-    val bookedViewReady = remember { mutableStateOf(false) }
-    // The just-booked card assembles (BookingLanding) once the sheets over it start to go, and only
-    // the once: a redraw later shows it as it stands.
-    var bookingRevealed by remember { mutableStateOf(false) }
-    var assemblyPlayed by remember { mutableStateOf(false) }
-    LaunchedEffect(bookingRevealed) {
-        if (bookingRevealed) {
-            delay(ASSEMBLY_PLAYED_MS)
-            assemblyPlayed = true
-        }
-    }
-    LaunchedEffect(bookingOpen, bookingArriving) {
-        if (bookingArriving && !bookingOpen) {
-            delay(BOOKING_ARRIVING_MS)
-            bookingArriving = false
-        }
-    }
 
     // Share: the session's public page as a card, then the ways to send it.
     var sharing by remember { mutableStateOf(false) }
@@ -329,30 +300,12 @@ fun SessionDetailScreen(
             val brand = LocalBrandTheme.current
             val booking = detail.myBooking?.takeIf { it.status.lowercase() != "cancelled" }
             val onWaitlist = booking != null && booking.status.lowercase() != "confirmed"
-            LaunchedEffect(booking?.id, justBooked) {
-                if (justBooked != null && justBookedFor == null && booking != null) justBookedFor = booking.id
-            }
-            val landedConfirmation = justBooked?.takeIf { booking != null && (justBookedFor == null || justBookedFor == booking.id) }
             // The booking's own actions: the door code or tickets, Update,
             // Reschedule, Change spot, and whether the viewer is coming.
             val management = booking?.let { rememberBookingManagement(it.id) { vm.reload(id) } }
             BookingManagementSheets(management, merchantName = chrome?.name ?: detail.title)
             // The guests' own bookings each carry a check-in code: the stub and its sheet offer them.
             SideEffect { management?.guests = detail.guests }
-            // Laid out: the place is on the screen. Its card's actions get a moment to arrive with
-            // it, but a slow read of them never keeps a booking from landing: they fill in after.
-            val managementLoaded = management?.isLoaded() == true
-            var actionsWaitOver by remember(booking?.id) { mutableStateOf(false) }
-            LaunchedEffect(booking?.id) {
-                if (booking != null) {
-                    delay(BOOKED_ACTIONS_WAIT_MS)
-                    actionsWaitOver = true
-                }
-            }
-            // Read here, not in the effect: a read inside SideEffect isn't observed, so the wait
-            // ending would never recompose this.
-            val readyToLand = booking != null && (managementLoaded || actionsWaitOver)
-            SideEffect { bookedViewReady.value = readyToLand }
 
             // Resolved here so the menu's onClick (not composable) can hand
             // the copy to the confirmation.
@@ -571,6 +524,9 @@ fun SessionDetailScreen(
                             ?.let { label ->
                             AvailabilityTag(stringResource(label), AvailabilityLabels.isStrong(detail.availability))
                         }
+                        // Offered once the page knows the viewer holds no place: above the guests'
+                        // card when they booked only for others, as on iPhone.
+                        if (booking == null) AvailabilityAlertPrompt(detail.id)
                         // Booked, the web's booked stack: the room with the party on their spots,
                         // then the booking itself (who runs it is the chip beside the day).
                         val bookedPlace = booking?.takeIf { it.status.equals("confirmed", ignoreCase = true) }
@@ -595,7 +551,7 @@ fun SessionDetailScreen(
                         if (booking != null) shownBooking[0] = booking
                         AnimatedVisibility(
                             visible = booking != null,
-                            enter = if (bookingArriving) EnterTransition.None else sessionsEnter(),
+                            enter = sessionsEnter(),
                             exit = sessionsExit(),
                         ) {
                             shownBooking[0]?.let { reg ->
@@ -621,10 +577,7 @@ fun SessionDetailScreen(
                                 BookingStatusCard(
                                     detail = detail,
                                     booking = reg,
-                                    justBooked = landedConfirmation,
                                     zone = formatters.zone,
-                                    arriving = bookingArriving,
-                                    assembly = BookingAssembly(plays = !assemblyPlayed, started = bookingRevealed),
                                     actionWorking = actionWorking,
                                     canInviteGuest = detail.startAt.isAfter(Instant.now()),
                                     // One flow reached two ways: a booking that can still grow, at a
@@ -671,7 +624,6 @@ fun SessionDetailScreen(
                             }
                         }
 
-                        if (booking == null) AvailabilityAlertPrompt(detail.id)
 
                         val bookedConfirmed = booking?.status.equals("confirmed", ignoreCase = true)
                         if (bookedConfirmed) {
@@ -768,7 +720,7 @@ fun SessionDetailScreen(
                 AnimatedVisibility(
                     visible = booking == null,
                     enter = sessionsEnter(),
-                    exit = if (bookingArriving) ExitTransition.None else sessionsExit(),
+                    exit = sessionsExit(),
                 ) {
                     PinnedActionBar {
                         SessionsButton(
@@ -830,16 +782,8 @@ fun SessionDetailScreen(
         // just booked shows in its status card.
         YourBookingSheet(
             id,
-            onBooked = { confirmation ->
-                justBooked = confirmation
-                justBookedFor = null
-                bookingArriving = true
-                bookingRevealed = false
-                assemblyPlayed = false
-                vm.reload(id)
-            },
-            bookedViewReady = { bookedViewReady.value },
-            onLeaving = { bookingRevealed = true },
+            // Booked: the session rereads under the sheet, which confirms the place itself.
+            onBooked = { vm.reload(id) },
         ) {
             bookingOpen = false
             vm.reload(id)
@@ -862,15 +806,6 @@ fun SessionDetailScreen(
         )
     }
 }
-
-/** How long a landing booking's parts keep swapping in at once after the sheets start to go. */
-private const val BOOKING_ARRIVING_MS = 500L
-
-/** Past this after the sheets start to go, a just-booked card has arrived: redrawn, it is simply there. */
-private const val ASSEMBLY_PLAYED_MS = 1_500L
-
-/** How long a landing booking waits on its card's actions before the sheets leave anyway. */
-private const val BOOKED_ACTIONS_WAIT_MS = 500L
 
 @Composable
 private fun List<UiText>.resolveJoined(): String = map { it.resolve() }.joinToString(" ")
@@ -901,8 +836,6 @@ private fun AvailabilityTag(label: String, strong: Boolean) {
 private fun BookingStatusCard(
     detail: SessionDetail,
     booking: MyBooking,
-    /** Booked from this screen a moment ago: the card reads "You’re in!" with what paid. */
-    justBooked: BookingConfirmation?,
     zone: ZoneId,
     actionWorking: Boolean,
     canInviteGuest: Boolean,
@@ -911,9 +844,6 @@ private fun BookingStatusCard(
     onAcceptOffer: () -> Unit,
     onOpenUrl: (String) -> Unit,
     management: BookingManagement? = null,
-    arriving: Boolean = false,
-    /** Booked from this screen a moment ago: the card's arrival ([BookingLanding]). */
-    assembly: BookingAssembly = BookingAssembly(plays = false),
     /** What cancelling does to the payment, under the menu's Cancel: "Past the refund cutoff — no refund". */
     cancelDetail: String? = null,
     /** A guest's booking changed from its own sheet (the "Added" step's rows): the session reloads. */
@@ -923,21 +853,19 @@ private fun BookingStatusCard(
     val statusKey = booking.status.lowercase()
     val confirmed = statusKey == "confirmed"
     val offered = booking.offeredAt != null || statusKey.contains("offer")
-    // A ticketed show is entered on a ticket, not checked in to: it keeps its own title, no check-in step.
-    val ticketed = detail.price.sellsTickets ||
-        (detail.activityType != null && Vocabulary.activitySaysTickets(detail.activityType))
+    // A show is entered on a ticket, not checked in to: it keeps its own title, no check-in step.
+    // A class that sells ticket types is still checked in to (iPhone's `saysTickets`).
+    val ticketed = detail.activityType != null && Vocabulary.activitySaysTickets(detail.activityType)
     var menuOpen by remember { mutableStateOf(false) }
 
     SessionsCard(Modifier.fillMaxWidth()) {
         Column(
-            if (arriving) Modifier else Modifier.animateContentSize(),
+            Modifier.animateContentSize(),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
-            // Just booked, the card is the confirmation: "You’re in!" and what paid, where the badge
-            // would be. Reopened later it is the record: one timeline, as the web's booked page draws
-            // it — the filled check ("You’re booked", when, the code), what paid, then what is still
-            // to come, every icon in one column and joined by the rail.
-            val landed = justBooked?.takeIf { confirmed }
+            // The booking's record (its confirmation is the booking sheet's): one timeline, as the
+            // web's booked page draws it — the filled check ("You’re booked", when, the code), what
+            // paid, then what is still to come, every icon in one column and joined by the rail.
             val context = LocalContext.current
             val toasts = LocalToastCenter.current
             val copyLabel = stringResource(R.string.session_copy_address)
@@ -960,16 +888,14 @@ private fun BookingStatusCard(
                     },
                 )
             }
-            // Just booked: "Remind me before class", while the app can still ask.
-            val reminder = rememberReminderStep()
             val steps = if (confirmed) {
                 WhatHappensNext.steps(
-                    justBooked = landed != null,
+                    justBooked = false,
                     freeCancellationUntil = detail.freeCancellationUntil,
                     startAt = detail.startAt,
                     place = detail.location?.name,
                     ticketed = ticketed,
-                    reminder = reminder.step.takeIf { landed != null },
+                    reminder = null,
                 )
             } else {
                 emptyList()
@@ -979,7 +905,7 @@ private fun BookingStatusCard(
             val managedNow = management?.vm?.booking?.collectAsState()?.value
             // The door's code or tickets are the check-in step's own when the timeline has that step:
             // a ticket stub with the spot, else the step's QR button and ⋮ in its heading.
-            val stepCarriesCode = steps.any { it is NextStep.CheckIn } && managedNow?.showsDoorCode == true
+            val stepCarriesCode = steps.any { it is NextStep.CheckIn || it is NextStep.ShowTickets } && managedNow?.showsDoorCode == true
             val checkInCode: (@Composable () -> Unit)? = management
                 ?.takeIf { stepCarriesCode && !managedNow!!.showsTickets && managedNow.spotLabel != null }
                 ?.let { m -> { CheckInStub(m) } }
@@ -1075,7 +1001,7 @@ private fun BookingStatusCard(
                 }
                 }
             }
-            if (confirmed && landed == null) {
+            if (confirmed) {
                 val locale = LocalConfiguration.current.locales[0]
                 val bookedOn = booking.bookedAt?.let { at ->
                     val day = remember(at, zone, locale) {
@@ -1116,74 +1042,13 @@ private fun BookingStatusCard(
                     BookedGuestsStep(detail.guests, continues = steps.isNotEmpty(), saysSeats = detail.price.saysTickets, onChanged = onGuestChanged)
                     WhatHappensNextTimeline(steps, zone, checkInPlace = checkInPlace, ringsDoor = true, checkInCode = checkInCode, checkInActions = checkInActions)
                 }
-            } else if (confirmed && landed != null) {
-                // Booked from this screen a moment ago: one timeline, as iPhone's and the web's
-                // booked sheet — "You're in" as the filled head, who and where under it, what paid
-                // and the code on its card, then the guests and what happens next on the rail —
-                // arriving as the sheets go: the head, then each step dropping in.
-                CompositionLocalProvider(LocalBookingAssembly provides assembly) {
-                Column {
-                    Box(Modifier.bookingAssemblyStep(1)) {
-                    TimelineRow(
-                        icon = Icons.Outlined.Check,
-                        title = stringResource(if (ticketed) R.string.session_booking_going else R.string.booking_confirmation_title),
-                        lead = true,
-                        detail = bookedPartyLine(booking.admissions, landed.spots.ifEmpty { listOfNotNull(booking.spotLabel) }, tickets = ticketed),
-                        past = true,
-                        strong = true,
-                        last = steps.isEmpty() && detail.guests.isEmpty(),
-                        trailing = actions,
-                        extra = {
-                            BookedPaymentChip(
-                                lines = landedChipLines(landed.payment, businessCurrency()),
-                                code = landed.confirmationCode ?: booking.confirmationCode,
-                                receiptUrl = landed.receiptUrl ?: booking.payment?.receiptUrl,
-                            )
-                        },
-                    )
-                    }
-                    Box(Modifier.bookingAssemblyStep(2)) {
-                        BookedGuestsStep(detail.guests, continues = steps.isNotEmpty(), saysSeats = ticketed, onChanged = onGuestChanged)
-                    }
-                    WhatHappensNextTimeline(
-                        steps,
-                        zone,
-                        checkInPlace = checkInPlace,
-                        ringsDoor = true,
-                        checkInCode = checkInCode,
-                        checkInActions = checkInActions,
-                        onTurnOnReminders = reminder.turnOn,
-                        assemblyOrder = if (detail.guests.isEmpty()) 2 else 3,
-                    )
-                }
-                }
             } else {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = if (landed != null) Alignment.Top else Alignment.CenterVertically) {
+                // A waitlist place or an offer keeps its tag.
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) {
-                        if (landed != null) {
-                            BookedHeadline(
-                                title = stringResource(if (ticketed) R.string.session_booking_going else R.string.booking_confirmation_title),
-                                // What paid is the payment card under the headline.
-                                paymentLine = null,
-                                partyLine = bookedPartyLine(booking.admissions, landed.spots.ifEmpty { listOfNotNull(booking.spotLabel) }, tickets = ticketed),
-                                modifier = Modifier.padding(top = Spacing.xs),
-                            )
-                        } else {
-                            StatusBadge(text = statusLabel(booking), tone = statusTone(booking))
-                        }
+                        StatusBadge(text = statusLabel(booking), tone = statusTone(booking))
                     }
                     actions()
-                }
-                if (landed != null) {
-                    // What paid and the code, on one card with its own ⋮, as the reopened card's.
-                    BookedPaymentChip(
-                        lines = landedChipLines(landed.payment, businessCurrency()),
-                        code = landed.confirmationCode ?: booking.confirmationCode,
-                        receiptUrl = landed.receiptUrl ?: booking.payment?.receiptUrl,
-                    )
-                }
-                if (confirmed) {
-                    WhatHappensNextTimeline(steps, zone, Modifier.padding(top = Spacing.xs), checkInPlace = checkInPlace, checkInCode = checkInCode, checkInActions = checkInActions)
                 }
             }
 

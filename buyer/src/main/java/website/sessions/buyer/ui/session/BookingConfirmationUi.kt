@@ -1,5 +1,7 @@
 package website.sessions.buyer.ui.session
 
+import website.sessions.core.vocabulary.SessionTerm
+import website.sessions.core.vocabulary.LocalVocabulary
 import website.sessions.core.vocabulary.Vocabulary
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.toArgb
@@ -467,6 +469,12 @@ fun WhatHappensNextTimeline(
      * it the next; the steps above take the places before it.
      */
     assemblyOrder: Int = 2,
+    /**
+     * Whether the screen drawing the steps has the ⋮ that cancels — the session page's booked card
+     * does, the booking sheet's confirmation doesn't — and so whether free cancellation adds "Cancel
+     * from the ⋮ menu until then". iPhone's `BookingTimeline.rows(cancelsFromMenu:)`.
+     */
+    cancelsFromMenu: Boolean = true,
 ) {
     if (steps.isEmpty()) return
     Column(modifier.fillMaxWidth()) {
@@ -500,7 +508,7 @@ fun WhatHappensNextTimeline(
                     icon = Icons.AutoMirrored.Outlined.Undo,
                     title = stringResource(R.string.booking_next_free_cancellation),
                     time = remember(step.at, zone) { formatShortDateTime(step.at, zone) },
-                    detail = stringResource(R.string.booking_next_free_cancellation_detail),
+                    detail = if (cancelsFromMenu) stringResource(R.string.booking_next_free_cancellation_detail) else null,
                     last = index == steps.lastIndex,
                 )
                 is NextStep.CheckIn -> TimelineRow(
@@ -524,6 +532,10 @@ fun WhatHappensNextTimeline(
                     ringed = ringsDoor,
                     // The door's map and address, as a check-in's: the place said once, here.
                     place = checkInPlace,
+                    // The door's step all the same: its QR button and ⋮ (Show tickets, the spot map,
+                    // Change seat), as iPhone's check-in row carries them for a show too.
+                    code = checkInCode,
+                    trailing = checkInActions,
                 )
             }
             }
@@ -539,7 +551,7 @@ private fun TurnOnRemindersButton(onClick: () -> Unit) {
     OutlinedButton(
         onClick = onClick,
         shape = RoundedCornerShape(50),
-        border = BorderStroke(1.dp, brand.accent.copy(alpha = 0.5f)),
+        border = BorderStroke(1.dp, brand.accentText),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = brand.accentText),
         contentPadding = PaddingValues(horizontal = Spacing.md, vertical = 0.dp),
         modifier = Modifier.heightIn(min = 32.dp),
@@ -909,12 +921,14 @@ internal fun aboutHeading(activityType: String?): String = stringResource(
         // A show (`performance.theater`, `film.screening` …) by android-core's one list, as the
         // booked page's About row asks it. An untyped activity is not a show here.
         activityType != null && Vocabulary.activitySaysTickets(activityType) -> R.string.booking_about_showtime
-        else -> when (activityType?.lowercase()) {
-            "class" -> R.string.booking_about_class
-            "appointment" -> R.string.booking_about_appointment
-            "game", "match", "fixture" -> R.string.booking_about_game
-            "performance", "showtime", "show" -> R.string.booking_about_showtime
-            else -> R.string.booking_about_session
+        // Otherwise the business's own word for its sessions, as the web's sheet resolves it and
+        // iPhone's "About this class" reads: a studio's classes, a clinic's appointments.
+        else -> when (LocalVocabulary.current.session) {
+            SessionTerm.Class -> R.string.booking_about_class
+            SessionTerm.Appointment -> R.string.booking_about_appointment
+            SessionTerm.Game -> R.string.booking_about_game
+            SessionTerm.Showtime -> R.string.booking_about_showtime
+            SessionTerm.Session -> R.string.booking_about_session
         }
     },
 )

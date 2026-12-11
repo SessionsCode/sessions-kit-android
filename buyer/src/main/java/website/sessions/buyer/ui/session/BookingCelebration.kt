@@ -267,9 +267,18 @@ class ReminderStepState internal constructor(initial: ReminderStep?, reminders: 
 fun rememberReminderStep(): ReminderStepState {
     val reminders = LocalBookingReminders.current
     return remember(reminders) {
-        ReminderStepState(
-            if (reminders?.status() == PushReminderStatus.NotDetermined) ReminderStep.Offered else null,
-            reminders,
-        )
+        ReminderStepState(reminderStepFor(reminders?.status()), reminders)
     }
+}
+
+/**
+ * The step a just-booked page opens with, from how notification permission stands: offered while the
+ * system can still ask, on when the app already may notify — so a buyer who allowed notifications
+ * earlier is told they'll be reminded, in Go as in Blueprint — and none when they declined or the app
+ * sends no push. The twin of iPhone's `ReminderStep(_:)`.
+ */
+fun reminderStepFor(status: PushReminderStatus?): ReminderStep? = when (status) {
+    PushReminderStatus.NotDetermined -> ReminderStep.Offered
+    PushReminderStatus.Granted -> ReminderStep.On
+    PushReminderStatus.Declined, null -> null
 }

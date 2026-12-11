@@ -42,6 +42,9 @@ fun ProvideBookingReminders(content: @Composable () -> Unit) {
         object : BookingReminders {
             override fun status(): PushReminderStatus? = when {
                 !container.push.isAvailable -> null
+                // Push registers only with a viewer: a buyer who checked out signed out is neither
+                // offered reminders nor told they're on. iPhone's `VerticalsHost.pushReminderStatus`.
+                container.session.currentUser == null -> null
                 container.push.notificationsAllowed() -> PushReminderStatus.Granted
                 Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU -> PushReminderStatus.Declined
                 prefs.getBoolean(KEY_ASKED, false) -> PushReminderStatus.Declined

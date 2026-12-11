@@ -82,6 +82,13 @@ data class ProductPreview(
 ) {
     /** What the card is charged. */
     val amountDue: Int get() = (total - giftCard).coerceAtLeast(0)
+
+    /**
+     * Whether a gift card or discount took today's charge below what renews. Either comes off a
+     * membership's first period alone, so its checkout then says today's amount without "/month"
+     * and names the renewal on the bar's recurring line instead (the web's `primaryActionPayAmount`).
+     */
+    val reducesTodaysCharge: Boolean get() = discount > 0 || giftCard > 0
 }
 
 /** A preview, with the field errors the server answered a bad code with. */

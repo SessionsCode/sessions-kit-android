@@ -1011,10 +1011,12 @@ class SessionBookingViewModel(
                 _status.value = LoadStatus.Loaded(Unit)
                 // Nothing held to spend, on the first load: start on buying a pass, on its first — an
                 // intro offer whenever the buyer can take one, the offer made for exactly this buyer (the
-                // web's default). A buyer who then picks the card keeps it.
+                // web's default) — unless it costs as much as one place paid by card. A buyer
+                // who then picks the card keeps it.
                 if (previous?.creditPreselected != true) {
                     _state.value?.takeIf { it.creditId == null && it.buyPassId == null }
-                        ?.buyablePasses?.firstOrNull()?.let { selectBuyPass(it.id) }
+                        ?.let { BuyablePass.preselected(it.buyablePasses, cardSubtotal = it.detail.price) }
+                        ?.let { selectBuyPass(it.id) }
                 }
                 waitInLine()
                 _state.value?.let { then?.invoke(it) }

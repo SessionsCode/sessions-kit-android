@@ -18,5 +18,7 @@
     <string name="checkout_gift_card">Carte-cadeau</string>
     <string name="checkout_amount_due">Montant dû</string>
     <string name="checkout_pay_amount">Payer %1$s</string>
-    <string name="product_subscribe_amount">S’abonner · %1$s</string>
+    <string name="product_checkout_renews_then">Puis %1$s</string>
+    <string name="product_checkout_blocked_gift_recipient">Ajoutez les coordonnées du destinataire ci-dessus</string>
+    <string name="product_checkout_blocked_buyer_details">Ajoutez vos coordonnées ci-dessus</string>
 </resources>

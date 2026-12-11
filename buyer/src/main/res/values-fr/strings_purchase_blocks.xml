@@ -20,7 +20,7 @@
     <string name="purchase_block_required">Obligatoire</string>
     <string name="purchase_block_signature_signed">Signé</string>
     <string name="purchase_block_signature_empty">Non signé</string>
-    <string name="purchase_blocks_incomplete_hint">Remplissez les éléments obligatoires ci-dessus</string>
+    <string name="purchase_blocks_incomplete_hint">Complétez les éléments requis ci-dessus</string>
     <string name="checkout_discount_code">Code de réduction</string>
     <string name="checkout_gift_card_code">Code de carte-cadeau</string>
     <string name="product_subscribe">S\'abonner</string>

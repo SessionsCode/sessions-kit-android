@@ -64,6 +64,8 @@ class SessionBookingBuyPassTest {
         val acceptsTips: Boolean = true,
         /** Also offers a 30-day unlimited pass, and lets the buyer bring guests. */
         val unlimitedPass: Boolean = false,
+        /** One place by card. Above the $99 intro offer, the checkout starts on buying it. */
+        val sessionPrice: Int = 4200,
     ) : Interceptor {
         val calls: MutableList<Pair<String, JsonObject>> = Collections.synchronizedList(mutableListOf())
         /** Each operation's document as sent, by name. */
@@ -94,7 +96,7 @@ class SessionBookingBuyPassTest {
             get() = """
                 {"data":{"me":{"managedChildren":[]},"services":null,
                  "session":{"id":"s1","name":null,"startAt":"2026-11-27T11:30:00Z","endAt":null,"status":"scheduled",
-                  "price":4200,"availability":"open","admissionCount":0,"holdsPlaces":false,
+                  "price":$sessionPrice,"availability":"open","admissionCount":0,"holdsPlaces":false,
                   "calendar":null,"location":null,
                   "activity":{"id":"a1","name":"Sunrise Flow","description":null,"stripePublishableKey":"pk_session","coverImage":null,
                               "business":{"id":"b","name":"Harbour Yoga Downtown","guestCheckoutEnabled":false},"registrationBlocks":[]},
@@ -104,7 +106,7 @@ class SessionBookingBuyPassTest {
                                   "participants":{"mode":"${if (unlimitedPass) "both" else "self"}","guestDetails":"name"}},
                   "prices":[],
                   "myBooking":null,"myWaitlistBooking":null,"spotMap":null,
-                  "paymentResolution":{"covered":false,"price":4200,"options":$options}}}}
+                  "paymentResolution":{"covered":false,"price":$sessionPrice,"options":$options}}}}
             """.trimIndent()
 
         override fun intercept(chain: Interceptor.Chain): Response {
@@ -236,7 +238,8 @@ class SessionBookingBuyPassTest {
     }
 
     @Test fun aBuyerWithNothingToSpendStartsOnTheIntroOffer() {
-        val server = FakeServer()
+        // A $120 class: the $99 intro offer costs less than the card, so it is picked.
+        val server = FakeServer(sessionPrice = 12000)
         val vm = model(server)
         // The first pass, an intro offer, is picked and priced: the web's default too.
         eventually("the intro offer is priced") { onMain { vm.s.buyingPassQuote != null } }
@@ -250,8 +253,18 @@ class SessionBookingBuyPassTest {
         }
     }
 
+    @Test fun anIntroOfferDearerThanTheClassLeavesTheBuyerOnTheCard() {
+        // The $99 intro offer for a $42 class: never bought for the buyer unasked.
+        val vm = model(FakeServer())
+        onMain {
+            assertEquals("learn", vm.s.buyablePasses.first().id.raw)
+            assertNull(vm.s.buyingPass)
+            assertTrue(vm.s.paysByCard)
+        }
+    }
+
     @Test fun aFailedPassQuoteIsAskedForAgain() {
-        val server = FakeServer(passQuotesToFail = 1)
+        val server = FakeServer(passQuotesToFail = 1, sessionPrice = 12000)
         val vm = model(server)
         // The first quote answers 503; a second, a second later, prices the pass with its tax
         // rather than leaving the $99 list price on Pay until the buyer picks it again.

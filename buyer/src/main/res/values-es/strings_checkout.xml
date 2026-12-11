@@ -18,5 +18,7 @@
     <string name="checkout_gift_card">Tarjeta regalo</string>
     <string name="checkout_amount_due">Importe a pagar</string>
     <string name="checkout_pay_amount">Pagar %1$s</string>
-    <string name="product_subscribe_amount">Suscribirse · %1$s</string>
+    <string name="product_checkout_renews_then">Luego %1$s</string>
+    <string name="product_checkout_blocked_gift_recipient">Añade arriba los datos del destinatario</string>
+    <string name="product_checkout_blocked_buyer_details">Añade tus datos arriba</string>
 </resources>

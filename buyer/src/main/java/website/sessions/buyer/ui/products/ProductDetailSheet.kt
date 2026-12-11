@@ -84,10 +84,10 @@ import website.sessions.buyer.data.GiftRecipient
 import website.sessions.buyer.data.Gifting
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -195,6 +195,8 @@ fun ProductDetailSheet(
     var applyingCode by remember { mutableStateOf(false) }
     /** The server's price for the basket; null until the first preview lands. */
     var preview by remember { mutableStateOf<ProductPreview?>(null) }
+    /** A preview has run to the end, priced or not: a failed one leaves [preview] null for good. */
+    var previewSettled by remember { mutableStateOf(false) }
     // Remembers a purchase Stripe charged but `completePurchase` didn't
     // fulfil, so Buy completes it instead of charging again.
     val purchaseFlow = remember(product.id) { ProductCheckout(repo.productCheckoutApi()) }
@@ -271,6 +273,7 @@ fun ProductDetailSheet(
             .getOrNull()
             ?.takeIf { it.errors.isEmpty() }
             ?.let { preview = it.preview }
+        previewSettled = true
     }
 
     /** Tries a typed code through the preview; it sticks only when the server credits it. */
@@ -461,35 +464,27 @@ fun ProductDetailSheet(
                                 )
                             }
                             !atCheckout -> {
-                                // A membership says what it subscribes to at every step, as the web's does:
-                                // "Subscribe · $149/month + tax". Anything else is just the verb.
+                                // The verb alone, as the web's and iPhone's product sheets say it: the
+                                // price stands over it, and checkout's Subscribe carries the amount and
+                                // its period ("$168.37/month").
                                 val subscribes = isMembership && !givenAway
-                                val label = when {
-                                    subscribes && product.effectivePriceSubunits > 0 -> stringResource(
-                                        R.string.product_subscribe_amount,
-                                        priceLineText(listAmount, priceWithCadence("", product), taxNote),
-                                    )
-                                    subscribes -> stringResource(R.string.product_subscribe)
-                                    else -> stringResource(R.string.product_detail_buy)
-                                }
+                                val label = stringResource(if (subscribes) R.string.product_subscribe else R.string.product_detail_buy)
                                 SessionsButton(
                                     label,
-                                    contentDescription = if (subscribes && product.effectivePriceSubunits > 0) {
-                                        listOf(stringResource(R.string.product_subscribe), spokenListPrice).joinToString(", ")
-                                    } else {
-                                        null
-                                    },
                                     onClick = { beginCheckout() },
                                 )
                             }
                             else -> {
                                 val subscribes = isMembership && !givenAway
                                 val due = preview?.amountDue
+                                // "/month" after the amount only while today's charge is what renews: a
+                                // gift card or discount comes off the first period alone.
+                                val carriesPeriod = subscribes && preview?.reducesTodaysCharge != true
                                 // The amount due once the order is priced (tax in); until then the list
                                 // price, which says "+ tax" where checkout will add it — on one line.
                                 val amount = when {
                                     due == 0 -> null
-                                    due != null -> Money.format(due, currency).let { if (subscribes) priceWithCadence(it, product) else it }
+                                    due != null -> Money.format(due, currency).let { if (carriesPeriod) priceWithCadence(it, product) else it }
                                     product.effectivePriceSubunits > 0 -> priceLineText(
                                         listAmount,
                                         if (subscribes) priceWithCadence("", product) else null,
@@ -502,40 +497,72 @@ fun ProductDetailSheet(
                                 val summaryLabel = stringResource(R.string.product_card_checkout_order_summary)
                                 // The session checkout's bar: the total on one line, its chevron beside the
                                 // label, raising the itemized order; Pay full width under it.
+                                // The recurring line under Total: "Then $50/month" once a gift card or
+                                // discount took today's charge below what renews. Otherwise none: Total
+                                // already says "$168.37/month", and the period is said once.
+                                val cycle = billingCycleOf(product.billingInterval, product.billingCount)
+                                val recurringLine = when {
+                                    !subscribes || cycle == null || carriesPeriod -> null
+                                    else -> stringResource(
+                                        R.string.product_checkout_renews_then,
+                                        priceLineText(listAmount, priceWithCadence("", product), taxNote),
+                                    )
+                                }
+                                // TalkBack hears the amount once, here, with "per month" spoken, and today's
+                                // charge before what renews: "Total, $30.00, Then $50 per month + tax".
+                                val totalLabel = stringResource(R.string.session_booking_total)
+                                val spokenAmount = amount?.let {
+                                    val money = Money.format(due ?: product.effectivePriceSubunits, currency)
+                                    listOfNotNull(if (carriesPeriod) spokenPrice(money, product) else money, taxNote.takeIf { due == null }).joinToString(" ")
+                                } ?: stringResource(R.string.common_free)
+                                val spokenRenewal = if (recurringLine == null) null else stringResource(
+                                    R.string.product_checkout_renews_then,
+                                    listOfNotNull(spokenPrice(listAmount, product), taxNote).joinToString(" "),
+                                )
+                                // Why Subscribe is off, when the buyer can fix it — the same reasons, in
+                                // the same place (the bar's line, over the button), as the web, the
+                                // embeds and iPhone: the required items, the gift's recipient, a guest's
+                                // details.
+                                val blockedReason = when {
+                                    needsSignIn || working -> null
+                                    !blocks.readyToBuy(needsConsent, consent) -> stringResource(R.string.purchase_blocks_incomplete_hint)
+                                    isGift && !giftComplete -> stringResource(R.string.product_checkout_blocked_gift_recipient)
+                                    asGuest && guest?.isComplete != true -> stringResource(R.string.product_checkout_blocked_buyer_details)
+                                    else -> null
+                                }
+                                // Until the server has priced it with its tax, Total is a placeholder the
+                                // size of the taxed figure, never "$149/month + tax" turning into
+                                // "$168.37/month" (iPhone, the web and the embed hold it too).
+                                val pricingTax = taxNote != null && due == null && !previewSettled && !needsSignIn && !unavailable
                                 SummaryToggleRow(
-                                    label = stringResource(R.string.session_booking_total),
-                                    value = amount ?: stringResource(R.string.common_free),
+                                    label = totalLabel,
+                                    value = if (pricingTax) {
+                                        // A stand-in as wide as the taxed figure (a total with tax has cents).
+                                        Money.format(product.effectivePriceSubunits, currency).let { if (carriesPeriod) priceWithCadence(it, product) else it }
+                                    } else {
+                                        amount ?: stringResource(R.string.common_free)
+                                    },
+                                    valuePending = pricingTax,
                                     open = showsSummary,
                                     onToggle = { showsSummary = !showsSummary },
                                     onClickLabel = summaryLabel,
+                                    // What renews after a reduced first charge is never hidden.
+                                    detail = recurringLine ?: blockedReason,
+                                    spokenDescription = listOfNotNull(totalLabel, spokenAmount.takeUnless { pricingTax }, spokenRenewal, blockedReason).joinToString(", "),
+                                    // Said politely as it changes, as the caption under Pay used to be: the
+                                    // reason going away, or a price the quote settled.
+                                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                                 )
                                 SessionsButton(
                                     text = payVerb,
-                                    contentDescription = listOfNotNull(
-                                        payVerb,
-                                        amount?.let {
-                                            val spoken = Money.format(due ?: product.effectivePriceSubunits, currency)
-                                            listOfNotNull(if (subscribes) spokenPrice(spoken, product) else spoken, taxNote.takeIf { due == null }).joinToString(" ")
-                                        },
-                                    ).joinToString(", "),
+                                    // The amount is the bar's, heard there: Subscribe is its verb, as on iPhone.
+                                    // A dimmed one says why.
+                                    contentDescription = listOfNotNull(payVerb, blockedReason).joinToString(", "),
                                     onClick = { pay() },
                                     enabled = !working &&
                                         (needsSignIn || (blocks.readyToBuy(needsConsent, consent) && (!isGift || giftComplete) && (!asGuest || guest?.isComplete == true))),
                                     loading = working,
                                 )
-                                // Why Pay is off, said once and politely as it changes.
-                                AnimatedVisibility(
-                                    visible = !needsSignIn && !blocks.readyToBuy(needsConsent, consent),
-                                    enter = sessionsEnter(),
-                                    exit = sessionsExit(),
-                                ) {
-                                    Text(
-                                        stringResource(R.string.purchase_blocks_incomplete_hint),
-                                        style = SessionsType.caption,
-                                        color = brand.surfacePrimaryTextSubdued,
-                                        modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
-                                    )
-                                }
                                 InlineError(error?.resolve())
                             }
                         }

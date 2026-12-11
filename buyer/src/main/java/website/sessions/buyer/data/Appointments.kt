@@ -643,7 +643,19 @@ data class BuyablePass(
             return packs.minByOrNull { it.second }?.first
         }
 
-        /** The passes the answer offers, intro offers first and otherwise in the server's order. */
+        /**
+         * The pass a checkout starts on when the buyer holds nothing to spend: the first offered, but
+         * only when it costs less than one place paid for by card ([cardSubtotal], before tax). A
+         * buyer is never started on a $395 pack, or a drop-in at the class's own price, they didn't
+         * choose. The web's `passToPreselect`.
+         */
+        fun preselected(passes: List<BuyablePass>, cardSubtotal: Int): BuyablePass? =
+            passes.firstOrNull()?.takeIf { it.effectivePrice < cardSubtotal }
+
+        /**
+         * The passes the answer offers: intro offers first, cheapest first among them, and the rest in
+         * the server's (the business's) order — the web's `introOffersFirst`.
+         */
         internal fun offered(options: List<CreditOptionDto>, fallbackName: String = "Pass"): List<BuyablePass> {
             val option = options.firstOrNull { it.typename == "BuyPassPaymentOption" } ?: return emptyList()
             val costs = option.passCreditCosts.orEmpty().associate { it.passId to it.creditCost }
@@ -661,7 +673,8 @@ data class BuyablePass(
                     validity = pass.expiration?.let { ShopValidity(it.after?.value, it.after?.unit, it.at) },
                 )
             }
-            return passes.filter { it.introOffer } + passes.filterNot { it.introOffer }
+            // `sortedBy` is stable, so intro offers at one price keep the server's order.
+            return passes.filter { it.introOffer }.sortedBy { it.effectivePrice } + passes.filterNot { it.introOffer }
         }
     }
 }

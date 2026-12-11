@@ -228,6 +228,27 @@ class SessionBookingTest {
         assertEquals(null, BuyablePass.bestValueId(listOf(month, passes.first { it.id == Id("ten") })))
     }
 
+    @Test fun introOffersLeadCheapestFirstAndADearPassIsNeverPicked() {
+        // TREMBLE's catalog order: the packs first, the intro offers last.
+        val options = json.decodeFromString(
+            kotlinx.serialization.builtins.ListSerializer(CreditOptionDto.serializer()),
+            """[{"__typename":"BuyPassPaymentOption","passes":[
+                 {"id":"ten","name":"10 Class Package","price":39500,"effectivePrice":39500,"sessionCount":10},
+                 {"id":"drop","name":"Drop-In Class","price":4200,"effectivePrice":4200,"sessionCount":1},
+                 {"id":"learn","name":"Learn to TREMBLE 5 Pack","price":9900,"effectivePrice":9900,"sessionCount":5,"purchaseRules":{"introOffer":true}},
+                 {"id":"first","name":"First Timer Class","price":3000,"effectivePrice":3000,"sessionCount":1,"purchaseRules":{"introOffer":true}}
+               ]}]""",
+        )
+        val passes = BuyablePass.offered(options)
+        assertEquals(listOf("first", "learn", "ten", "drop"), passes.map { it.id.raw })
+        // A $42 class: the $30 intro offer is picked for the buyer.
+        assertEquals(Id("first"), BuyablePass.preselected(passes, cardSubtotal = 4200)?.id)
+        // No intro offer left: a $395 pack, or a drop-in at the class's own price, leaves the card.
+        val returning = passes.filterNot { it.introOffer }
+        assertEquals(null, BuyablePass.preselected(returning, cardSubtotal = 4200))
+        assertEquals(null, BuyablePass.preselected(returning.filter { it.id == Id("drop") }, cardSubtotal = 4200))
+    }
+
     @Test fun theCreditLabelSaysWhatAPartySpends() {
         val pack = BookingCreditOption(Id("e1"), "10-class pack", creditsRemaining = 10)
         assertEquals("10-class pack · 10 left", pack.label())

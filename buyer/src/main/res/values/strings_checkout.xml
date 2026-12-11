@@ -18,5 +18,7 @@
     <string name="checkout_gift_card">Gift card</string>
     <string name="checkout_amount_due">Amount due</string>
     <string name="checkout_pay_amount">Pay %1$s</string>
-    <string name="product_subscribe_amount">Subscribe · %1$s</string>
+    <string name="product_checkout_renews_then">Then %1$s</string>
+    <string name="product_checkout_blocked_gift_recipient">Add the recipient’s details above</string>
+    <string name="product_checkout_blocked_buyer_details">Add your details above</string>
 </resources>

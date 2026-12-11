@@ -330,6 +330,17 @@ fun SummaryToggleRow(
     detail: String? = null,
     /** What leads that quiet line, before [detail]: a hold's ring and time ("◔ 6 min · 3 spots"). */
     detailLead: (@Composable () -> Unit)? = null,
+    /**
+     * What TalkBack says for the row, in place of label, detail and value read in screen order: "Total,
+     * $30.00, then $50 per month", so today's charge comes before what renews and "/month" is spoken.
+     */
+    spokenDescription: String? = null,
+    /**
+     * The amount isn't priced yet (tax still being worked out): [value] is a stand-in of the same shape,
+     * drawn as a placeholder of its size, so the real figure lands in its place and no figure that is
+     * about to change is ever read. iPhone's `isValuePending`, the web's `amountPending`.
+     */
+    valuePending: Boolean = false,
 ) {
     val brand = LocalBrandTheme.current
     val reduceMotion = rememberReduceMotion()
@@ -349,6 +360,7 @@ fun SummaryToggleRow(
             .clip(RoundedCornerShape(brand.radii.sm))
             .clickable(enabled = enabled, onClickLabel = if (open) hide else onClickLabel, role = Role.Button, onClick = onToggle)
             .semantics(mergeDescendants = true) {
+                spokenDescription?.let { contentDescription = it }
                 if (enabled) {
                     stateDescription = if (open) expanded else collapsed
                     if (open) collapse { onToggle(); true } else expand { onToggle(); true }
@@ -357,7 +369,10 @@ fun SummaryToggleRow(
             .heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(
+            Modifier.weight(1f).then(if (spokenDescription != null) Modifier.clearAndSetSemantics { } else Modifier),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
             // The chevron rides beside what it opens, the label, not the amount.
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -394,7 +409,9 @@ fun SummaryToggleRow(
                             detail,
                             style = SessionsType.caption,
                             color = brand.surfacePrimaryTextSubdued,
-                            maxLines = 1,
+                            // A hold's line stays one line; a detail on its own ("Then $50/month + tax")
+                            // may wrap at large text rather than lose its price.
+                            maxLines = if (detailLead == null) 2 else 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
@@ -403,7 +420,17 @@ fun SummaryToggleRow(
         }
         Spacer(Modifier.width(Spacing.sm))
         // The amount never breaks or truncates; a long label wraps beside it instead.
-        Text(value, style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText, maxLines = 1, softWrap = false)
+        Box {
+            Text(
+                value,
+                style = SessionsType.rowTitleStrong,
+                color = if (valuePending) Color.Transparent else brand.surfacePrimaryText,
+                maxLines = 1,
+                softWrap = false,
+                modifier = if (spokenDescription != null || valuePending) Modifier.clearAndSetSemantics { } else Modifier,
+            )
+            if (valuePending) SkeletonView(Modifier.matchParentSize().padding(vertical = 3.dp))
+        }
     }
 }
 

@@ -72,4 +72,16 @@ class ProductCheckoutTest {
         assertTrue(result.preview.discountApplied)
         assertEquals("Partly used", result.message("giftCardCode"))
     }
+
+    /** A membership's checkout says "/month" after its amount only while nothing came off today's charge. */
+    @Test fun aGiftCardOrDiscountReducesTodaysChargeButNothingElseDoes() {
+        fun preview(discount: Int = 0, giftCard: Int = 0) = ProductPreview(
+            subtotal = 5000, discount = discount, tax = 0, total = 5000 - discount, giftCard = giftCard,
+            taxCalculationId = null, discountApplied = discount > 0,
+        )
+        assertEquals(false, preview().reducesTodaysCharge)
+        assertEquals(false, ProductPreview(5000, 0, 650, total = 5650, giftCard = 0, taxCalculationId = null, discountApplied = false).reducesTodaysCharge)
+        assertTrue(preview(giftCard = 2000).reducesTodaysCharge)
+        assertTrue(preview(discount = 1000).reducesTodaysCharge)
+    }
 }

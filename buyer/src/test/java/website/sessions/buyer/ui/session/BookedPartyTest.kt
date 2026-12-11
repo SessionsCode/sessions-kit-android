@@ -11,8 +11,10 @@ import website.sessions.buyer.data.MyBooking
 import website.sessions.core.model.Id
 
 /**
- * The booked map's faces: the viewer's own place shows their account, as the web's
- * `bookedParty` does, not the business's record of them under another name.
+ * The booked map's faces: the booker's place shows the participant as the server names it to the
+ * viewer — their account's name on their own record (the server's `Participant.name`), the
+ * record's own on a child filed under their address — with the viewer's photo only on a place
+ * that names them.
  */
 class BookedPartyTest {
     private val viewer = CurrentUser(Id("gid://Sessions/User/1"), "Sandbox Owner", "owner@example.com")
@@ -20,7 +22,7 @@ class BookedPartyTest {
     private val map = BookedPartyMap(spots = emptyList(), stage = null, markings = emptyList(), viewerSpotIds = setOf("3"))
     private val myBooking = MyBooking(id = Id("gid://Sessions/Booking/1"), status = "confirmed", waitlistPosition = null, offeredAt = null, spotLabel = "3")
 
-    private fun managed(tickets: List<ManagedTicket> = emptyList(), shared: Boolean = false) = ManagedBooking(
+    private fun managed(tickets: List<ManagedTicket> = emptyList(), shared: Boolean = false, bookerName: String = "Sandbox Owner") = ManagedBooking(
         id = Id("gid://Sessions/Booking/1"),
         status = "confirmed",
         admissions = maxOf(1, tickets.size),
@@ -31,7 +33,7 @@ class BookedPartyTest {
         spotId = Id("gid://Sessions/Spot/3"),
         spotLabel = "3",
         bookerParticipantId = booker,
-        bookerName = "Report Buyer",
+        bookerName = bookerName,
         googleWalletUrl = null,
         ticketsGoogleWalletUrl = null,
         tickets = tickets,
@@ -67,7 +69,7 @@ class BookedPartyTest {
         BookedParty.of(myBooking, managed, viewer, map, "https://sessions.website", you = "You", saysSeats = false)
 
     @Test
-    fun aPlaceOfOneShowsTheViewersAccountNotTheBusinesssRecord() {
+    fun aPlaceOfOneShowsTheViewersAccount() {
         val party = party(managed())
         assertEquals("Sandbox Owner", party.occupants.getValue("3").name)
         assertEquals(listOf("Sandbox Owner"), party.people.map { it.name })
@@ -75,7 +77,7 @@ class BookedPartyTest {
 
     @Test
     fun theBookersTicketShowsTheViewerAndGuestsKeepTheirNames() {
-        val party = party(managed(listOf(ticket(1, Id("gid://Sessions/Participant/2"), "Alex Guest", 4), ticket(2, booker, "Report Buyer", 3))))
+        val party = party(managed(listOf(ticket(1, Id("gid://Sessions/Participant/2"), "Alex Guest", 4), ticket(2, booker, "Sandbox Owner", 3))))
         assertEquals("Sandbox Owner", party.occupants.getValue("3").name)
         assertEquals("Alex Guest", party.occupants.getValue("4").name)
         assertEquals(listOf("Sandbox Owner", "Alex Guest"), party.people.map { it.name })
@@ -88,14 +90,22 @@ class BookedPartyTest {
     }
 
     @Test
+    fun aChildFiledUnderTheViewersAddressKeepsTheirNameAndNoViewerPhoto() {
+        val photographed = viewer.copy(avatarUrl = "https://sessions.website/me.jpg")
+        val child = party(managed(bookerName = "Emma"), photographed).occupants.getValue("3")
+        assertEquals("Emma", child.name)
+        assertEquals(null, child.imageUrl)
+    }
+
+    @Test
     fun anAccountWithNoNameFallsBackToTheRecordThenYou() {
-        assertEquals("Report Buyer", party(managed(), viewer.copy(name = " ")).occupants.getValue("3").name)
+        assertEquals("Sandbox Owner", party(managed(), viewer.copy(name = " ")).occupants.getValue("3").name)
         assertEquals("You", party(null, viewer.copy(name = null)).occupants.getValue("3").name)
     }
 
     @Test
     fun aPlaceSharedWithTheViewerKeepsItsRecord() {
-        assertEquals("Report Buyer", party(managed(shared = true)).occupants.getValue("3").name)
+        assertEquals("Report Buyer", party(managed(shared = true, bookerName = "Report Buyer")).occupants.getValue("3").name)
     }
 
     @Test
@@ -112,7 +122,7 @@ class BookedPartyTest {
 
     @Test
     fun onlyTheFirstNamelessTicketIsTheViewersAndTheViewerIsListedOnce() {
-        val party = party(managed(listOf(ticket(1, null, null, 3), ticket(2, booker, "Report Buyer", 4), ticket(3, null, null, 5))))
+        val party = party(managed(listOf(ticket(1, null, null, 3), ticket(2, booker, "Sandbox Owner", 4), ticket(3, null, null, 5))))
         assertEquals("Sandbox Owner", party.occupants.getValue("3").name)
         assertEquals(false, party.occupants.containsKey("5"))
         assertEquals(1, party.people.count { it.key == "viewer" })

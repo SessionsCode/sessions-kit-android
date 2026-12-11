@@ -72,20 +72,23 @@ internal data class BookedParty(
             guests: List<BookedGuest> = emptyList(),
         ): BookedParty {
             val absolute = { url: String? -> url?.let { absoluteAssetUrl(origin, it) } }
-            // The viewer's own place shows them as they signed in (their account's name and
-            // photo), as the web's `bookedParty` does: never the business's record of them,
-            // which can carry another name (a participant the staff added under any name).
-            // The record only fills in what the account lacks, and an account with no name at
-            // all reads "You", never a "?". A place shared with the viewer keeps its record.
+            // The booker's place shows the participant as the server names it to the viewer
+            // (`Participant.name`): their account's name on their own record, and the record's
+            // own on anyone else's — a child staff filed under the viewer's address keeps the
+            // child's name, as on the web and iPhone. The viewer's photo goes only on a place
+            // that names them; a place shared with the viewer keeps its record. With no name at
+            // all it reads "You", never a "?".
             val ownPlace = managed?.isSharedWithViewer != true
             val viewerName = viewer?.name?.takeIf { it.isNotBlank() && ownPlace }
-            val viewerFace = { fallbackName: String?, fallbackUrl: String?, fallbackThumbhash: String? ->
-                val url = if (ownPlace) absolute(viewer?.avatarUrl) else null
+            val viewerFace = { recordName: String?, recordUrl: String?, recordThumbhash: String? ->
+                val record = recordName?.takeIf { it.isNotBlank() }
+                val namesViewer = ownPlace && (record == null || record == viewerName)
+                val url = if (namesViewer) absolute(viewer?.avatarUrl) else null
                 SpotOccupant(
                     "viewer",
-                    viewerName ?: fallbackName?.takeIf { it.isNotBlank() } ?: you,
-                    url ?: absolute(fallbackUrl),
-                    if (url == null) fallbackThumbhash else null,
+                    record ?: viewerName ?: you,
+                    url ?: absolute(recordUrl),
+                    if (url == null) recordThumbhash else null,
                 )
             }
             val tickets = managed?.tickets.orEmpty()

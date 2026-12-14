@@ -69,10 +69,11 @@ import website.sessions.core.R as CoreR
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FilterSheet(
+internal fun FilterSheet(
     data: BusinessData,
     viewModel: ScheduleViewModel,
-    mode: ScheduleViewMode,
+    /** Null on the search view: its results are a list, so the sheet has only filters. */
+    mode: ScheduleViewMode?,
     onModeChange: (ScheduleViewMode) -> Unit,
     /** Signed in: the Booking filter, which has nothing to pick from signed out. */
     showsBooking: Boolean,
@@ -97,13 +98,15 @@ fun FilterSheet(
     val instructors = data.sessions.flatMap { it.instructors }.distinctBy { it.name }.sortedBy { it.name }
 
     ScheduleFilterSheetFrame(onDismiss = onDismiss, onReset = { viewModel.clearFilters() }) {
-        FilterGroupHeader(stringResource(CoreR.string.design_schedule_mode_label))
-        FilterSegments(
-            options = ScheduleViewMode.entries.map { it to stringResource(it.label) },
-            selected = mode,
-            onSelect = onModeChange,
-            icon = { it.icon },
-        )
+        if (mode != null) {
+            FilterGroupHeader(stringResource(CoreR.string.design_schedule_mode_label))
+            FilterSegments(
+                options = ScheduleViewMode.entries.map { it to stringResource(it.label) },
+                selected = mode,
+                onSelect = onModeChange,
+                icon = { it.icon },
+            )
+        }
         if (locationNames.size > 1) {
             FilterGroupHeader(stringResource(R.string.schedule_filter_location))
             locationNames.forEach { name ->
@@ -225,14 +228,14 @@ internal fun TimeOfDayFilter(selected: Set<TimeOfDay>, onToggle: (TimeOfDay) -> 
     }
 }
 
-private val TimeOfDay.label: Int
+internal val TimeOfDay.label: Int
     get() = when (this) {
         TimeOfDay.Morning -> R.string.schedule_time_morning
         TimeOfDay.Afternoon -> R.string.schedule_time_afternoon
         TimeOfDay.Evening -> R.string.schedule_time_evening
     }
 
-private val TimeOfDay.icon: ImageVector
+internal val TimeOfDay.icon: ImageVector
     get() = when (this) {
         TimeOfDay.Morning -> Icons.Outlined.WbTwilight
         TimeOfDay.Afternoon -> Icons.Outlined.LightMode

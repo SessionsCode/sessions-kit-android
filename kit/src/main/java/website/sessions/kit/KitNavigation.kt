@@ -104,7 +104,7 @@ internal class KitDestination(
 internal val kitDestinations: List<KitDestination> by lazy {
     buyerDestinationList.map { KitDestination(it.route, it.arguments, it.content) } + listOf(
         KitDestination(Routes.SCHEDULE) { _, nav ->
-            ScheduleScreen(nav, onBack = { nav.popBackStack() }, modeKey = KitRoutes.scheduleModeKey())
+            ScheduleScreen(nav, onBack = { nav.popBackStack() }, modeKey = KitRoutes.scheduleModeKey(), searchButton = false)
         },
         KitDestination(Routes.MY_SCHEDULE) { _, nav -> AccountScheduleScreen(nav) },
         KitDestination(Routes.PRODUCTS) { _, nav -> ProductsScreen(nav, onBack = { nav.popBackStack() }) },

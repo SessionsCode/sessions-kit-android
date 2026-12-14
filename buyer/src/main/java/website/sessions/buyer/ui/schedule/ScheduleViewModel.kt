@@ -137,7 +137,8 @@ class ScheduleViewModel(
             _booking.value != BookingFilter.Any
 
     /**
-     * Apply the active selections to a loaded bundle and sort by start time.
+     * Apply the active selections to a loaded bundle and sort by start time (with [narrowed] off,
+     * only the switcher's place).
      * With per-location pages on, [switcherLocationId] (the switcher's pick)
      * stands in for the location facet: that location's sessions plus those
      * with none. Time of day is read in [zone], the business's.
@@ -146,14 +147,16 @@ class ScheduleViewModel(
         data: BusinessData,
         switcherLocationId: String? = null,
         zone: ZoneId = ZoneId.systemDefault(),
+        /** False: only the switcher's place — the schedule under the search view, which shows everything. */
+        narrowed: Boolean = true,
     ): List<ScheduleSession> {
         val byLocation = data.hasLocationPages
-        val locations = if (byLocation) emptySet() else _selectedLocations.value
-        val instructors = _selectedInstructors.value
-        val activities = _selectedActivities.value
-        val times = _selectedTimes.value
-        val booking = _booking.value
-        val search = _search.value
+        val locations = if (byLocation || !narrowed) emptySet() else _selectedLocations.value
+        val instructors = if (narrowed) _selectedInstructors.value else emptySet()
+        val activities = if (narrowed) _selectedActivities.value else emptySet()
+        val times = if (narrowed) _selectedTimes.value else emptySet()
+        val booking = if (narrowed) _booking.value else BookingFilter.Any
+        val search = if (narrowed) _search.value else ""
         val atLocation = if (byLocation) {
             filterSessionsByLocation(data.sessions, switcherLocationId?.takeIf { id -> data.locations.any { it.id.raw == id } })
         } else {

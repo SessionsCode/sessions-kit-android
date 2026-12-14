@@ -124,10 +124,14 @@ import website.sessions.core.vocabulary.vocabularyText
 
 /**
  * The Schedule tab: the business's upcoming sessions as a day-headed list, a
- * week or a month, with pull to refresh — the iOS `ScheduleView`. A search
- * field leads it (a class's or an instructor's name), and the top bar's one
- * filter action opens [FilterSheet]: the view, then Location, Activity, Staff,
- * Time of day and Booking. The viewer's own bookings are Account › Schedule
+ * week or a month, with pull to refresh — the iOS `ScheduleView`. The top bar
+ * holds only the layout (List, Week, Month), so nothing covers the page menu
+ * its title opens; search is the floating button at the screen's bottom end,
+ * opening [ScheduleSearchView] — the field (a class's or an instructor's name)
+ * with Location, Activity, Staff, Time of day and Booking as filter chips under
+ * it. The schedule itself always shows everything. Sessions Kit's element, inside a host's own
+ * screen, keeps the search field leading the list and the top bar's filter action opening
+ * [FilterSheet] instead (`searchButton = false`). The viewer's own bookings are Account › Schedule
  * ([website.sessions.buyer.ui.account.AccountScheduleScreen]); here the ones
  * they hold stand out in the business's accent.
  */
@@ -147,6 +151,12 @@ fun ScheduleScreen(
      * otherwise.
      */
     initialLocation: String? = null,
+    /**
+     * Search behind a floating button at the bottom end, opening [ScheduleSearchView] (the apps).
+     * False: the search field leads the list and the bar's filter action opens [FilterSheet], so
+     * an element inside a host's screen (Sessions Kit) adds no floating button or full-screen view.
+     */
+    searchButton: Boolean = true,
 ) {
     val container = Deps.current
     val session = container.session
@@ -197,8 +207,12 @@ fun ScheduleScreen(
         selectedInstructors.isNotEmpty() ||
         selectedTimes.isNotEmpty() ||
         bookingFilter != BookingFilter.Any
-    val narrowed = filtersActive || search.isNotBlank()
+    // A search or filter on: the search view left narrowing its results (the button says so), or
+    // the inline field's list narrowed.
+    val narrowedInSearch = filtersActive || search.isNotBlank()
 
+    // The search view, over the schedule. Saved, so Back from a session it opened lands on it again.
+    var searching by rememberSaveable { mutableStateOf(false) }
     var showFilters by remember { mutableStateOf(false) }
     // List, week or month, kept on this device: the white label's schedule
     // has one key, a schedule Go pushes another.
@@ -215,6 +229,7 @@ fun ScheduleScreen(
             PendingScheduleSearch.text.value = null
             viewModel.clearFilters()
             viewModel.setSearch(text)
+            searching = searchButton
         }
     }
     // A session page's "More <class>": this page, filtered to that class.
@@ -223,7 +238,9 @@ fun ScheduleScreen(
         pendingClass?.let { name ->
             PendingClassSchedule.activityName.value = null
             viewModel.clearFilters()
+            viewModel.setSearch("")
             viewModel.toggleActivity(name)
+            searching = searchButton
         }
     }
     // A location the opener named: picked once the schedule knows the business's locations.
@@ -271,22 +288,49 @@ fun ScheduleScreen(
     val calendar = rememberScheduleCalendarState()
     val noneUpcoming = vocabularyText().scheduleNoneUpcoming
 
+    if (searchButton && searching && loaded != null) {
+        // Keyed on every selection, as the schedule's own list is.
+        val results = remember(loaded, switcherLocationId, formatters, search, selectedLocations, selectedActivities, selectedInstructors, selectedTimes, bookingFilter) {
+            viewModel.filteredSessions(loaded, switcherLocationId, formatters.zone)
+        }
+        ScheduleSearchView(
+            data = loaded,
+            sessions = results,
+            viewModel = viewModel,
+            formatters = formatters,
+            markers = markers,
+            showsBooking = signedIn,
+            filtersActive = filtersActive,
+            onOpen = { sessionItem ->
+                SessionPages.open(navController, sessionItem.id.raw, results) { SessionPreview.of(it, loaded.sessions) }
+            },
+            onClose = { searching = false },
+        )
+        return
+    }
+
     ScreenScaffold(
         onBack = onBack,
         title = stringResource(R.string.tab_schedule),
-        // Its search field leads the page: the title names it from the start.
         navPage = website.sessions.buyer.ui.home.BusinessNavPage.Schedule,
-        namesPageInBar = true,
+        // A search field leading the page: the title names it from the start.
+        namesPageInBar = !searchButton,
         actions = {
             PlaceSwitcher(switcher, onSelect = { viewModel.selectLocation(handle, it) })
-            ScheduleFilterAction(active = filtersActive, onClick = { showFilters = true })
+            if (searchButton) {
+                ScheduleLayoutAction(mode = mode, onModeChange = { mode = it })
+            } else {
+                ScheduleFilterAction(active = filtersActive, onClick = { showFilters = true })
+            }
         },
     ) { padding ->
+      Box(Modifier.fillMaxSize()) {
         val listPadding = PaddingValues(
             start = Spacing.lg,
             end = Spacing.lg,
             top = padding.calculateTopPadding() + Spacing.lg,
-            bottom = padding.calculateBottomPadding() + Spacing.lg,
+            // Room for the search button over the last row.
+            bottom = padding.calculateBottomPadding() + Spacing.lg + if (searchButton) ScheduleSearchButtonClearance else 0.dp,
         )
         LoadStateContent(
             status = state,
@@ -297,11 +341,13 @@ fun ScheduleScreen(
                 end = padding.calculateEndPadding(LayoutDirection.Ltr),
             ),
         ) { data ->
-            // Keyed on every selection, so a change to any of them (the search as it's typed)
-            // filters again rather than waiting on something else to recompose the list.
+            // With the search button, everything at the switcher's place: the search view
+            // narrows, never this list. Keyed on every selection, so a change to any of them (the
+            // search as it's typed) filters again.
             val sessions = remember(data, switcherLocationId, formatters, search, selectedLocations, selectedActivities, selectedInstructors, selectedTimes, bookingFilter) {
-                viewModel.filteredSessions(data, switcherLocationId, formatters.zone)
+                viewModel.filteredSessions(data, switcherLocationId, formatters.zone, narrowed = !searchButton)
             }
+            val narrowed = !searchButton && narrowedInSearch
             // Bookable times and leagues aren't sessions to search or filter: they step aside
             // while the list is narrowed.
             val shownLeagues = if (narrowed) emptyList() else leagues
@@ -320,8 +366,10 @@ fun ScheduleScreen(
                     BoxWithConstraints(Modifier.fillMaxSize()) {
                         val height = maxHeight
                         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                            Box(Modifier.padding(start = Spacing.lg, end = Spacing.lg, top = listPadding.calculateTopPadding())) {
-                                searchField()
+                            if (!searchButton) {
+                                Box(Modifier.padding(start = Spacing.lg, end = Spacing.lg, top = listPadding.calculateTopPadding())) {
+                                    searchField()
+                                }
                             }
                             ScheduleEmptyState(
                                 filtersActive = narrowed,
@@ -347,8 +395,10 @@ fun ScheduleScreen(
                         modifier = Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()),
                         contentPadding = PaddingValues(top = Spacing.lg, bottom = padding.calculateBottomPadding() + Spacing.lg),
                     ) {
-                        item(key = "search") {
-                            Box(Modifier.padding(horizontal = Spacing.lg).padding(bottom = Spacing.lg)) { searchField() }
+                        if (!searchButton) {
+                            item(key = "search") {
+                                Box(Modifier.padding(horizontal = Spacing.lg).padding(bottom = Spacing.lg)) { searchField() }
+                            }
                         }
                         if (mode != ScheduleViewMode.List) {
                             // The business's sessions on a week or a month, its header pinned.
@@ -413,13 +463,24 @@ fun ScheduleScreen(
                 }
             }
         }
+        // Search: Material's floating action button at the bottom end, above the navigation bar.
+        if (searchButton) {
+            ScheduleSearchButton(
+                active = narrowedInSearch,
+                onClick = { searching = true },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = Spacing.lg, bottom = padding.calculateBottomPadding() + Spacing.lg),
+            )
+        }
+      }
     }
 
     if (showFilters) {
-        val loaded = state.valueOrNull
-        if (loaded != null) {
+        val data = state.valueOrNull
+        if (data != null) {
             FilterSheet(
-                data = loaded,
+                data = data,
                 viewModel = viewModel,
                 mode = mode,
                 onModeChange = { mode = it },

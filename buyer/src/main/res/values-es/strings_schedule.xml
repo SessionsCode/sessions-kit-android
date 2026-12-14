@@ -11,6 +11,8 @@
     <string name="schedule_clear_filters">Borrar filtros</string>
     <!-- The search field leading the schedule: a class's or an instructor's name. -->
     <string name="schedule_search">Buscar en el horario</string>
+    <!-- The search button while the search it opens still holds a query or a filter. -->
+    <string name="schedule_search_active">Buscar en el horario, búsqueda o filtro activo</string>
     <string name="schedule_filter_time">Hora del día</string>
     <string name="schedule_time_morning">Mañana</string>
     <string name="schedule_time_afternoon">Tarde</string>

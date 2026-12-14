@@ -108,6 +108,9 @@ public fun SessionsSchedule(
             },
             modeKey = KitRoutes.scheduleModeKey(),
             initialLocation = location,
+            // Inside the host's own screen: the search field and filter sheet, no floating
+            // button or full-screen search (as the iOS element keeps its bar search).
+            searchButton = false,
         )
     }
 }

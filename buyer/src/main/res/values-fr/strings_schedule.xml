@@ -10,7 +10,9 @@
     <string name="schedule_filter_staff">Personnel</string>
     <string name="schedule_clear_filters">Effacer les filtres</string>
     <!-- The search field leading the schedule: a class's or an instructor's name. -->
-    <string name="schedule_search">Rechercher</string>
+    <string name="schedule_search">Rechercher dans l’horaire</string>
+    <!-- The search button while the search it opens still holds a query or a filter. -->
+    <string name="schedule_search_active">Rechercher dans l’horaire, recherche ou filtre actif</string>
     <string name="schedule_filter_time">Moment de la journée</string>
     <string name="schedule_time_morning">Matin</string>
     <string name="schedule_time_afternoon">Après-midi</string>

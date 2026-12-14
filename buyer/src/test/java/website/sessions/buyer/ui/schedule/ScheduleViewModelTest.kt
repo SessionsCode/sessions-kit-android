@@ -9,6 +9,7 @@ import website.sessions.buyer.data.SessionsRepository
 import website.sessions.core.graphql.GraphQlClient
 import website.sessions.core.model.Id
 import java.time.Instant
+import java.time.ZoneOffset
 import kotlinx.serialization.json.Json
 
 /** The schedule opens on what is still to come, as on iPhone and the web. */
@@ -52,5 +53,47 @@ class ScheduleViewModelTest {
             locations = emptyList(),
         )
         assertEquals(listOf("under-way", "upcoming"), model().filteredSessions(data).map { it.id.raw })
+    }
+
+    /** The search view narrows; the schedule under it always lists everything. */
+    @Test fun onlyTheSearchNarrows() {
+        val data = BusinessData(
+            sessions = listOf(
+                session("flow", "2026-11-23T21:30:00Z", "2026-11-23T22:20:00Z"),
+                session("power", "2026-11-24T21:30:00Z", "2026-11-24T22:20:00Z").copy(activityName = "Power"),
+            ),
+            products = emptyList(),
+            locations = emptyList(),
+        )
+        val model = model()
+        model.setSearch("flow")
+        model.toggleActivity("Sunrise Flow")
+        assertEquals(listOf("flow"), model.filteredSessions(data).map { it.id.raw })
+        assertEquals(listOf("flow", "power"), model.filteredSessions(data, narrowed = false).map { it.id.raw })
+    }
+
+    /** Every facet, not just search and activity, leaves the schedule under the search view whole. */
+    @Test fun noFacetNarrowsTheScheduleUnderTheSearch() {
+        val data = BusinessData(
+            sessions = listOf(
+                session("flow", "2026-11-23T21:30:00Z", "2026-11-23T22:20:00Z"),
+                session("power", "2026-11-24T21:30:00Z", "2026-11-24T22:20:00Z"),
+            ),
+            products = emptyList(),
+            locations = emptyList(),
+        )
+        val facets: List<Pair<String, (ScheduleViewModel) -> Unit>> = listOf(
+            "location" to { it.toggleLocation("Elsewhere") },
+            "staff" to { it.toggleInstructor("Nobody") },
+            // 21:30 UTC is evening, so Morning matches nothing.
+            "time" to { it.toggleTime(TimeOfDay.Morning) },
+            // Nothing here is booked.
+            "booking" to { it.setBooking(BookingFilter.Booked) },
+        )
+        for ((name, pick) in facets) {
+            val model = model().also(pick)
+            assertEquals("$name narrows the search", emptyList<String>(), model.filteredSessions(data, zone = ZoneOffset.UTC).map { it.id.raw })
+            assertEquals("$name leaves the schedule whole", listOf("flow", "power"), model.filteredSessions(data, zone = ZoneOffset.UTC, narrowed = false).map { it.id.raw })
+        }
     }
 }

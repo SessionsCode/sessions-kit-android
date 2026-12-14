@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Home footer links (were the About page's). -->
-    <string name="about_subscribe_calendar">Suscribirse al calendario</string>
-    <string name="about_google_calendar">Suscribirse en Google Calendar</string>
+    <!-- Home footer sections: the web footer's pages.businessPublic.policiesHeading and organization.{partOf,allLocations}. -->
+    <string name="about_policies">Políticas</string>
+    <string name="about_part_of">Parte de %1$s</string>
+    <string name="about_all_locations">Ver todas las ubicaciones</string>
     <string name="about_policy_privacy">Política de privacidad</string>
     <string name="about_policy_terms">Términos del servicio</string>
     <string name="about_policy_cancellation_refund">Cancelaciones y reembolsos</string>

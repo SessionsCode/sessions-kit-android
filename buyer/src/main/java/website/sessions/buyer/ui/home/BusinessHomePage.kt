@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CardGiftcard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
@@ -32,7 +31,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -85,10 +83,8 @@ import website.sessions.buyer.ui.showtimes.ShowtimeRoutes
 import website.sessions.buyer.ui.showtimes.ShowtimesList
 import website.sessions.buyer.ui.showtimes.ShowtimesSectionViewModel
 import website.sessions.buyer.ui.util.openMaps
-import website.sessions.core.design.ButtonVariant
 import website.sessions.core.design.LocalBrandTheme
 import website.sessions.core.design.LocalToastCenter
-import website.sessions.core.design.SessionsButton
 import website.sessions.core.design.SkeletonScreen
 import website.sessions.core.design.Spacing
 import website.sessions.core.design.Toast
@@ -126,8 +122,8 @@ class BusinessHomeHost(
     val onOpenBusiness: ((handle: String) -> Unit)? = null,
     /** The brand's own page, from the place switcher's "All <brand> locations". */
     val onOpenOrganization: ((handle: String) -> Unit)? = null,
-    /** The app's own row in the footer, between the policies and the socials (Go's link to the brand's page). */
-    val footerExtras: (@Composable () -> Unit)? = null,
+    /** The brand the business is part of, linked from the footer (Go's). */
+    val footerBrand: FooterBrand? = null,
 )
 
 /**
@@ -523,28 +519,17 @@ fun BusinessHomePage(navController: NavController, host: BusinessHomeHost) {
                                         Modifier.padding(horizontal = Spacing.lg),
                                     )
                                 },
-                                // The quiet foot: Redeem a gift card above the hairline,
-                                // then the policies, the app's own rows and the socials.
+                                // The foot, as a list: Redeem a gift card, the
+                                // policies, the brand's page and the socials.
                                 footer = {
+                                    // Only a business that sells gift cards offers to redeem one.
                                     val redeems = user != null && chrome?.hasGiftCards == true
                                     HomeFooter(
                                         page = page,
                                         origin = container.origin,
                                         onOpenPolicy = { slug, label -> navController.navigate(AboutRoutes.policy(slug, label)) },
-                                        // Only a business that sells gift cards offers to redeem one.
-                                        leading = if (redeems) {
-                                            {
-                                                SessionsButton(
-                                                    text = stringResource(R.string.account_link_redeem),
-                                                    onClick = { showRedeem = true },
-                                                    variant = ButtonVariant.Secondary,
-                                                    icon = Icons.Outlined.CardGiftcard,
-                                                )
-                                            }
-                                        } else {
-                                            null
-                                        },
-                                        brand = host.footerExtras,
+                                        onRedeem = if (redeems) ({ showRedeem = true }) else null,
+                                        brand = host.footerBrand,
                                     )
                                 },
                             )

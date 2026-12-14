@@ -688,8 +688,6 @@ class HomeBlocksTest {
         assertEquals(listOf("locally-owned", "audience.beginners"), page.highlights.map { it.value })
         assertEquals(listOf("shower", "wifi"), page.amenities.map { it.value })
         assertEquals(listOf("privacy"), page.policies.map { it.slug })
-        assertEquals("https://example.com/cal.ics", page.calendarUrl)
-        assertEquals("https://calendar.google.com/x", page.googleCalendarUrl)
         assertEquals("https://go.sessions.website/@studio", page.publicPageUrl)
     }
 

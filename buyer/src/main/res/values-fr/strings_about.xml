@@ -2,9 +2,10 @@
 <!-- About page and business policy pages. Copy from the web's
      pages.businessPublic.* strings. -->
 <resources>
-    <!-- Home footer links (were the About page's). -->
-    <string name="about_subscribe_calendar">S’abonner au calendrier</string>
-    <string name="about_google_calendar">S’abonner dans Google Agenda</string>
+    <!-- Home footer sections: the web footer's pages.businessPublic.policiesHeading and organization.{partOf,allLocations}. -->
+    <string name="about_policies">Politiques</string>
+    <string name="about_part_of">Fait partie de %1$s</string>
+    <string name="about_all_locations">Voir tous les emplacements</string>
     <string name="about_policy_privacy">Politique de confidentialité</string>
     <string name="about_policy_terms">Conditions d’utilisation</string>
     <string name="about_policy_cancellation_refund">Annulations et remboursements</string>

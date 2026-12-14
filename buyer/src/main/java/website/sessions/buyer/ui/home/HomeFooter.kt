@@ -7,13 +7,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.outlined.CardGiftcard
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -25,11 +31,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import website.sessions.buyer.R
@@ -42,19 +51,20 @@ import website.sessions.core.social.SocialLink
 import website.sessions.core.social.SocialLinks
 import website.sessions.core.util.openCustomTab
 
+/** The brand a franchise is part of, linked from Home's footer (Go's). */
+class FooterBrand(val name: String, val onOpen: () -> Unit)
+
 /**
- * The quiet foot of Home in both buyer apps, in the web footer's order: the
- * business's policies and its calendar (subscribe, here or in Google
- * Calendar) as plain links, then the brand it's part of
- * ([brand], Go's organization link), then its social links as a row of icons.
- * A hosted policy opens the app's policy screen through [onOpenPolicy]; one
- * kept on the business's own site and the calendar open in
- * the browser.
+ * The foot of Home in both buyer apps, as a Material list in the web
+ * footer's order: Redeem a gift card ([onRedeem], where the business sells
+ * them), the business's policies, the brand it's part of ([brand], Go's
+ * link to the brand's page) and its social links, each a section of rows
+ * on the brand's card surface. A hosted policy opens the app's policy screen
+ * through [onOpenPolicy]; one kept on the business's own site, and a social
+ * link, open in the browser.
  *
- * [leading] is what a host adds above the hairline (Redeem a gift card). With
- * nothing to show the footer draws nothing.
+ * With nothing to show the footer draws nothing. iOS's `BusinessHomeFooter`.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeFooter(
     page: HomePage,
@@ -62,60 +72,185 @@ fun HomeFooter(
     origin: String,
     onOpenPolicy: (slug: String, label: String) -> Unit,
     modifier: Modifier = Modifier,
-    leading: (@Composable () -> Unit)? = null,
-    brand: (@Composable () -> Unit)? = null,
+    onRedeem: (() -> Unit)? = null,
+    brand: FooterBrand? = null,
 ) {
     val context = LocalContext.current
-    val theme = LocalBrandTheme.current
-    val hasLinks = page.policies.isNotEmpty() || page.calendarUrl != null ||
-        page.googleCalendarUrl != null
-    if (leading == null && brand == null && page.socialLinks.isEmpty() && !hasLinks) return
+    if (onRedeem == null && brand == null && page.socialLinks.isEmpty() && page.policies.isEmpty()) return
     Column(
         modifier.fillMaxWidth().padding(horizontal = Spacing.lg),
-        verticalArrangement = Arrangement.spacedBy(Spacing.lg),
+        verticalArrangement = Arrangement.spacedBy(Spacing.xl),
     ) {
-        leading?.invoke()
-        if (page.socialLinks.isNotEmpty() || hasLinks || brand != null) {
-            HorizontalDivider(color = theme.surfacePrimaryText.copy(alpha = HAIRLINE_ALPHA))
+        if (onRedeem != null) {
+            FooterSection(header = null) {
+                // It opens a sheet, not a page: no chevron.
+                FooterRow(
+                    title = stringResource(R.string.account_link_redeem),
+                    trailing = FooterTrailing.None,
+                    leading = { FooterGlyph(Icons.Outlined.CardGiftcard) },
+                    onClick = onRedeem,
+                )
+            }
         }
-        if (hasLinks) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.lg)) {
-                page.policies.forEach { policy ->
+        if (page.policies.isNotEmpty()) {
+            FooterSection(header = stringResource(R.string.about_policies)) {
+                page.policies.forEachIndexed { index, policy ->
+                    if (index > 0) FooterDivider(leadingGlyph = false)
                     val label = policyLabel(policy.kind, policy.customLabel)
-                    FooterLink(label) {
-                        val external = policy.externalUrl
-                        if (external != null) openCustomTab(context, external) else onOpenPolicy(policy.slug, label)
-                    }
-                }
-                page.calendarUrl?.let { url ->
-                    FooterLink(stringResource(R.string.about_subscribe_calendar)) { openCustomTab(context, url) }
-                }
-                page.googleCalendarUrl?.let { url ->
-                    FooterLink(stringResource(R.string.about_google_calendar)) { openCustomTab(context, url) }
+                    val external = policy.externalUrl
+                    FooterRow(
+                        title = label,
+                        trailing = if (external != null) FooterTrailing.External else FooterTrailing.Page,
+                        onClick = {
+                            if (external != null) openCustomTab(context, external) else onOpenPolicy(policy.slug, label)
+                        },
+                    )
                 }
             }
         }
-        brand?.invoke()
+        if (brand != null) {
+            FooterSection(header = stringResource(R.string.about_part_of, brand.name)) {
+                FooterRow(
+                    title = stringResource(R.string.about_all_locations),
+                    trailing = FooterTrailing.Page,
+                    onClick = brand.onOpen,
+                )
+            }
+        }
         if (page.socialLinks.isNotEmpty()) {
-            SocialIconRow(page.socialLinks, origin = origin, onOpen = { openCustomTab(context, it) })
+            FooterSection(header = stringResource(R.string.about_follow_along)) {
+                page.socialLinks.forEachIndexed { index, link ->
+                    if (index > 0) FooterDivider(leadingGlyph = true)
+                    FooterRow(
+                        title = link.label,
+                        value = link.displayText.takeIf { it != link.label },
+                        trailing = FooterTrailing.External,
+                        leading = { SocialGlyph(link, origin) },
+                        onClick = { openCustomTab(context, link.url) },
+                    )
+                }
+            }
         }
     }
 }
 
-/** A plain, subdued text link at a full touch target's height. */
+/** A section: an optional quiet header over its rows on the brand's card surface. */
 @Composable
-private fun FooterLink(label: String, onClick: () -> Unit) {
+private fun FooterSection(header: String?, content: @Composable () -> Unit) {
     val brand = LocalBrandTheme.current
-    Box(
-        Modifier
-            .heightIn(min = MIN_TOUCH)
-            .clip(brand.radii.buttonShape)
-            .clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        Text(label, style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued)
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        if (header != null) {
+            Text(
+                header,
+                style = SessionsType.caption,
+                color = brand.surfacePrimaryTextSubdued,
+                modifier = Modifier.padding(horizontal = Spacing.md).semantics { heading() },
+            )
+        }
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(brand.radii.cardShape)
+                .background(brand.surfacePrimaryBackground),
+        ) { content() }
     }
 }
+
+/** Where a row leads: a page in the app, the browser, or a sheet (no mark). */
+private enum class FooterTrailing { Page, External, None }
+
+/** A one-line list item: an optional leading glyph, the title, a trailing value and where it leads. */
+@Composable
+private fun FooterRow(
+    title: String,
+    trailing: FooterTrailing,
+    onClick: () -> Unit,
+    value: String? = null,
+    leading: (@Composable () -> Unit)? = null,
+) {
+    val brand = LocalBrandTheme.current
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = ROW_HEIGHT)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = Spacing.lg, vertical = Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
+    ) {
+        if (leading != null) {
+            Box(Modifier.width(GLYPH_COLUMN), contentAlignment = Alignment.Center) { leading() }
+        }
+        Text(title, style = SessionsType.rowTitle, color = brand.surfacePrimaryText, modifier = Modifier.weight(1f))
+        if (value != null) {
+            Text(
+                value,
+                style = SessionsType.rowSubtitle,
+                color = brand.surfacePrimaryTextSubdued,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = VALUE_MAX_WIDTH),
+            )
+        }
+        if (trailing != FooterTrailing.None) {
+            Icon(
+                if (trailing == FooterTrailing.Page) {
+                    Icons.AutoMirrored.Filled.KeyboardArrowRight
+                } else {
+                    Icons.AutoMirrored.Filled.OpenInNew
+                },
+                contentDescription = null,
+                tint = brand.surfacePrimaryTextSubdued,
+                modifier = Modifier.size(if (trailing == FooterTrailing.Page) 24.dp else 18.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun FooterGlyph(icon: ImageVector) {
+    Icon(icon, contentDescription = null, tint = LocalBrandTheme.current.accentText, modifier = Modifier.size(SOCIAL_GLYPH + 4.dp))
+}
+
+/** The rule between rows, inset to the titles as a list's divider is. */
+@Composable
+private fun FooterDivider(leadingGlyph: Boolean) {
+    val brand = LocalBrandTheme.current
+    HorizontalDivider(
+        modifier = Modifier.padding(start = Spacing.lg + if (leadingGlyph) GLYPH_COLUMN + Spacing.lg else 0.dp),
+        color = brand.surfacePrimaryText.copy(alpha = HAIRLINE_ALPHA),
+    )
+}
+
+/**
+ * A social platform's own mark, in its own colours; the generic glyph in
+ * the brand's accent shows only when there is no mark or it fails to load.
+ */
+@Composable
+private fun SocialGlyph(link: SocialLink, origin: String) {
+    val brand = LocalBrandTheme.current
+    val fallback = if (link.platform == "website") Icons.Default.Public else Icons.Default.Link
+    val icon = SocialLinks.iconUrl(link.platform, origin)
+    var failed by remember(icon) { mutableStateOf(icon == null) }
+    if (failed) {
+        Icon(fallback, contentDescription = null, tint = brand.accentText, modifier = Modifier.size(SOCIAL_GLYPH))
+    } else {
+        AsyncImage(
+            model = icon,
+            contentDescription = null,
+            // A tint paints the whole raster, logo and ground, one flat square.
+            modifier = Modifier.size(SOCIAL_GLYPH),
+            onError = { failed = true },
+        )
+    }
+}
+
+/** Material's one-line list item height. */
+private val ROW_HEIGHT = 56.dp
+private val GLYPH_COLUMN = 24.dp
+private val SOCIAL_GLYPH = 20.dp
+private val VALUE_MAX_WIDTH = 180.dp
+private const val HAIRLINE_ALPHA = 0.08f
 
 /**
  * The business's social links as a row of icons: each platform's mark in the
@@ -163,8 +298,5 @@ internal fun SocialIconRow(links: List<SocialLink>, origin: String, onOpen: (Str
 }
 
 private val MIN_TOUCH = 48.dp
-private val SOCIAL_GLYPH = 20.dp
 private val SOCIAL_WELL = 40.dp
 private const val SOCIAL_WELL_ALPHA = 0.12f
-private const val HAIRLINE_ALPHA = 0.08f
-

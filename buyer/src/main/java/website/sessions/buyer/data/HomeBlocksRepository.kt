@@ -106,10 +106,6 @@ data class HomePage(
     val amenities: List<AboutTag> = emptyList(),
     /** The visible policies, in the business's order: Home's footer links. */
     val policies: List<PolicyLink> = emptyList(),
-    /** The business's calendar feed to subscribe to, linked from Home's footer. */
-    val calendarUrl: String? = null,
-    /** The same calendar in Google Calendar. */
-    val googleCalendarUrl: String? = null,
     /** The business's public page on the web (`url.go`), linked from Home's footer. */
     val publicPageUrl: String? = null,
     /** `Business.kind` is `showcase`: a live demo, where nothing is charged. */
@@ -406,8 +402,6 @@ internal fun HomeBusinessDto.toDomain(): HomePage = HomePage(
     highlights = AboutMapping.tags(highlights, AboutTags.highlights),
     amenities = AboutMapping.tags(amenities, AboutTags.amenities),
     policies = AboutMapping.links(policies.blocks),
-    calendarUrl = calendar?.url?.takeIf { it.isNotBlank() },
-    googleCalendarUrl = calendar?.googleUrl?.takeIf { it.isNotBlank() },
     publicPageUrl = url?.go?.takeIf { it.isNotBlank() },
     locations = locations.nodes.filter { it.id.isNotBlank() }.map {
         PublicLocation(

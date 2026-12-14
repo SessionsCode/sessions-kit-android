@@ -32,6 +32,10 @@ enum class ConfirmIllustrationKind {
     Approve,
     /** Say whether you're coming to a session you booked. */
     Attend,
+    /** Explain that a business is in test mode: everything works, nothing real is charged. */
+    TestMode,
+    /** Explain that a business is a live demo to try. */
+    Demo,
     ;
 
     companion object {
@@ -181,5 +185,21 @@ internal val CONFIRM_ILLUSTRATION_PARTS: Map<ConfirmIllustrationKind, List<Confi
         ConfirmIllustrationPart(ConfirmIllustrationRole.Badge, "M51 38h10a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H51a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3z"),
         ConfirmIllustrationPart(ConfirmIllustrationRole.Soft, "M73 40h18a11 11 0 0 1 0 22H73a11 11 0 0 1 0-22z", rotate = -8f, pivotX = 82f, pivotY = 51f),
         ConfirmIllustrationPart(ConfirmIllustrationRole.Accent, "M76 51l4.5 4.5 8.5-9", rotate = -8f, pivotX = 82f, pivotY = 51f),
+    ),
+    ConfirmIllustrationKind.TestMode to listOf(
+        ConfirmIllustrationPart(ConfirmIllustrationRole.Card, "M23 12h46a9 9 0 0 1 9 9v44a9 9 0 0 1-9 9H23a9 9 0 0 1-9-9V21a9 9 0 0 1 9-9z"),
+        ConfirmIllustrationPart(ConfirmIllustrationRole.Line, "M14 28h64M30 7v9M62 7v9"),
+        ConfirmIllustrationPart(ConfirmIllustrationRole.Badge, "M27 38h10a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H27a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3zM27 56h10a3 3 0 0 1 3 3v4a3 3 0 0 1-3 3H27a3 3 0 0 1-3-3v-4a3 3 0 0 1 3-3zM51 38h10a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H51a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3z"),
+        ConfirmIllustrationPart(ConfirmIllustrationRole.Soft, "M79 26h10v12l10 17a5 5 0 0 1-4.3 7.5H73.3a5 5 0 0 1-4.3-7.5l10-17z", rotate = 10f, pivotX = 84f, pivotY = 46f),
+        ConfirmIllustrationPart(ConfirmIllustrationRole.Accent, "M76 26h16M73 51h22", rotate = 10f, pivotX = 84f, pivotY = 46f),
+        ConfirmIllustrationPart(ConfirmIllustrationRole.Dot, "M81 56a2 2 0 1 0 0.01 0zM88 45a1.5 1.5 0 1 0 0.01 0z", rotate = 10f, pivotX = 84f, pivotY = 46f),
+    ),
+    ConfirmIllustrationKind.Demo to listOf(
+        ConfirmIllustrationPart(ConfirmIllustrationRole.Card, "M23 12h46a9 9 0 0 1 9 9v44a9 9 0 0 1-9 9H23a9 9 0 0 1-9-9V21a9 9 0 0 1 9-9z"),
+        ConfirmIllustrationPart(ConfirmIllustrationRole.Line, "M14 28h64M30 7v9M62 7v9"),
+        ConfirmIllustrationPart(ConfirmIllustrationRole.Badge, "M27 38h10a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H27a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3zM27 56h10a3 3 0 0 1 3 3v4a3 3 0 0 1-3 3H27a3 3 0 0 1-3-3v-4a3 3 0 0 1 3-3zM51 38h10a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H51a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3z"),
+        ConfirmIllustrationPart(ConfirmIllustrationRole.Soft, "M84 37a14 14 0 1 0 0.01 0z"),
+        ConfirmIllustrationPart(ConfirmIllustrationRole.Accent, "M80.5 45v12l10-6z"),
+        ConfirmIllustrationPart(ConfirmIllustrationRole.Accent, "M98 10v10M93 15h10"),
     ),
 )

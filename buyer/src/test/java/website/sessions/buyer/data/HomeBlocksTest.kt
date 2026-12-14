@@ -783,5 +783,13 @@ class HomeBlocksTest {
         assertNull(HomeBusinessDto().toDomain().statusTag)
     }
 
+    @Test fun onlyThrowawayTestBusinessesSayTheyAreDeleted() {
+        assertTrue(HomeBusinessDto(kind = "agentSandbox", stripe = HomeStripeDto("test")).toDomain().isThrowawayTestBusiness)
+        assertTrue(HomeStatusTag.isThrowaway("endToEndTest"))
+        assertFalse(HomeBusinessDto(kind = "standard", stripe = HomeStripeDto("test")).toDomain().isThrowawayTestBusiness)
+        assertFalse(HomeStatusTag.isThrowaway("showcase"))
+        assertFalse(HomeStatusTag.isThrowaway(null))
+    }
+
     // endregion
 }

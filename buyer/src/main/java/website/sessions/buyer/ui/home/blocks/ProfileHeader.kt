@@ -15,17 +15,27 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material3.Icon
+import androidx.compose.material.icons.outlined.ConfirmationNumber
+import androidx.compose.material.icons.outlined.CreditCard
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,6 +56,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -64,11 +75,11 @@ import androidx.compose.ui.unit.em
 import kotlinx.coroutines.flow.distinctUntilChanged
 import website.sessions.buyer.R
 import website.sessions.buyer.data.BusinessPagePreview
-import website.sessions.buyer.data.HomeAssets
 import website.sessions.buyer.data.HeroBackgroundKind
 import website.sessions.buyer.data.HeroBlockConfig
 import website.sessions.buyer.data.HeroCta
 import website.sessions.buyer.data.HeroCtaVariant
+import website.sessions.buyer.data.HomeAssets
 import website.sessions.buyer.data.HomeStatusTag
 import website.sessions.buyer.data.profileTagline
 import website.sessions.buyer.data.repeatsName
@@ -76,6 +87,8 @@ import website.sessions.buyer.ui.home.BusinessNavMenuAnchor
 import website.sessions.buyer.ui.home.BusinessNavPage
 import website.sessions.buyer.ui.home.LocalBusinessNav
 import website.sessions.core.design.Avatar
+import website.sessions.core.design.ConfirmIllustration
+import website.sessions.core.design.ConfirmIllustrationKind
 import website.sessions.core.design.LocalBrandTheme
 import website.sessions.core.design.SessionsModalBottomSheet
 import website.sessions.core.design.SessionsType
@@ -245,7 +258,7 @@ internal fun ProfileHeader(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            tag?.let { ProfileStatusTag(it) }
+                            tag?.let { ProfileStatusTag(it, throwaway = context.page.isThrowawayTestBusiness) }
                             identity.corner?.invoke()
                         }
                     }
@@ -277,7 +290,7 @@ internal fun ProfileHeader(
  * "?", opening a sheet that says what it means. The web's `HeroHelpTag`, iOS's `HeroStatusTagButton`.
  */
 @Composable
-private fun ProfileStatusTag(tag: HomeStatusTag, modifier: Modifier = Modifier) {
+private fun ProfileStatusTag(tag: HomeStatusTag, throwaway: Boolean, modifier: Modifier = Modifier) {
     val brand = LocalBrandTheme.current
     var explaining by remember { mutableStateOf(false) }
     val label = stringResource(if (tag == HomeStatusTag.Demo) R.string.homeblocks_status_demo_label else R.string.homeblocks_status_testmode_label)
@@ -304,31 +317,91 @@ private fun ProfileStatusTag(tag: HomeStatusTag, modifier: Modifier = Modifier) 
             modifier = Modifier.size(17.dp),
         )
     }
-    if (explaining) ProfileStatusSheet(tag, onDismiss = { explaining = false })
+    if (explaining) ProfileStatusSheet(tag, throwaway, onDismiss = { explaining = false })
 }
 
-/** What the tag means: its title over a short paragraph. */
+/**
+ * What the tag means: the shared spot illustration on a soft band in the brand's accent, a line
+ * saying what the tag is, then its points, each led by its icon on a soft tile — the shape of
+ * checkout's Test mode explainer, iOS's `HeroStatusTagSheet` and the web's `HeroHelpTag` sheet. A
+ * throwaway test business says it is deleted after a day; a real one that its test bookings stay.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ProfileStatusSheet(tag: HomeStatusTag, onDismiss: () -> Unit) {
+private fun ProfileStatusSheet(tag: HomeStatusTag, throwaway: Boolean, onDismiss: () -> Unit) {
     val brand = LocalBrandTheme.current
     val demo = tag == HomeStatusTag.Demo
-    SessionsModalBottomSheet(onDismissRequest = onDismiss, containerColor = brand.surfacePrimaryBackground, shape = brandSheetShape()) {
+    val bandTint = if (brand.colorScheme == website.sessions.core.design.BrandColorScheme.Dark) 0.18f else 0.12f
+    val points: List<Pair<ImageVector, Int>> = if (demo) {
+        listOf(
+            Icons.Outlined.ConfirmationNumber to R.string.homeblocks_status_demo_free,
+            Icons.Outlined.Schedule to R.string.homeblocks_status_demo_cleared,
+            Icons.Outlined.Person to R.string.homeblocks_status_demo_account,
+        )
+    } else {
+        listOf(
+            Icons.Outlined.CreditCard to R.string.homeblocks_status_testmode_no_charge,
+            if (throwaway) {
+                Icons.Outlined.Delete to R.string.homeblocks_status_testmode_throwaway
+            } else {
+                Icons.Outlined.Schedule to R.string.homeblocks_status_testmode_kept
+            },
+            Icons.Outlined.Settings to R.string.homeblocks_status_testmode_go_live,
+        )
+    }
+    // Risen to its content, never half way: half way hid the last point under the gesture bar.
+    SessionsModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = brand.surfacePrimaryBackground,
+        shape = brandSheetShape(),
+    ) {
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = Spacing.lg).padding(bottom = Spacing.xl),
-            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(horizontal = Spacing.lg)
+                .padding(bottom = Spacing.xl),
+            verticalArrangement = Arrangement.spacedBy(Spacing.lg),
         ) {
-            Text(
-                stringResource(if (demo) R.string.homeblocks_status_demo_title else R.string.homeblocks_status_testmode_title),
-                style = SessionsType.sectionTitle,
-                color = brand.surfacePrimaryText,
-                modifier = Modifier.semantics { heading() },
-            )
-            Text(
-                stringResource(if (demo) R.string.homeblocks_status_demo_body else R.string.homeblocks_status_testmode_body),
-                style = SessionsType.rowSubtitle,
-                color = brand.surfacePrimaryTextSubdued,
-            )
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(brand.radii.card))
+                    .background(brand.accent.copy(alpha = bandTint))
+                    .padding(vertical = Spacing.md),
+                contentAlignment = Alignment.Center,
+            ) {
+                ConfirmIllustration(if (demo) ConfirmIllustrationKind.Demo else ConfirmIllustrationKind.TestMode, width = 136.dp)
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                Text(
+                    stringResource(if (demo) R.string.homeblocks_status_demo_title else R.string.homeblocks_status_testmode_title),
+                    style = SessionsType.sectionTitle,
+                    color = brand.surfacePrimaryText,
+                    modifier = Modifier.semantics { heading() },
+                )
+                Text(
+                    stringResource(if (demo) R.string.homeblocks_status_demo_body else R.string.homeblocks_status_testmode_body),
+                    style = SessionsType.rowSubtitle,
+                    color = brand.surfacePrimaryTextSubdued,
+                )
+            }
+            points.forEach { (icon, text) ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                    Box(
+                        Modifier
+                            .size(40.dp)
+                            .clip(brand.radii.nested.smShape)
+                            .background(brand.accent.copy(alpha = 0.12f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(icon, contentDescription = null, tint = brand.accentText, modifier = Modifier.size(22.dp))
+                    }
+                    Text(stringResource(text), style = SessionsType.rowSubtitle, color = brand.surfacePrimaryText, modifier = Modifier.weight(1f))
+                }
+            }
         }
     }
 }

@@ -52,6 +52,12 @@ enum class HomeStatusTag {
         fun isTestMode(paymentsMode: String?): Boolean = paymentsMode == "test"
 
         /**
+         * `Business.kind` as the wire sends it: an agent sandbox or an end-to-end fixture, which
+         * `sessions-tempo`'s daily sweeps delete once a day old. The web's `isThrowawayTestBusinessKind`.
+         */
+        fun isThrowaway(kind: String?): Boolean = kind == "agentSandbox" || kind == "endToEndTest"
+
+        /**
          * Whether the viewer (the businesses they work at; null signed out)
          * is on [businessId]'s team: the "Test mode" tag is for them only, as
          * the web's public page shows it.
@@ -110,6 +116,8 @@ data class HomePage(
     val isDemo: Boolean = false,
     /** `Business.stripe.paymentsMode` is `test`. */
     val isTestMode: Boolean = false,
+    /** A throwaway test business (agent sandbox, end-to-end fixture), deleted once a day old. */
+    val isThrowawayTestBusiness: Boolean = false,
 ) {
     /** The profile header's tag beside the mark, which explains itself in a sheet (the web's `HeroHelpTag`). */
     val statusTag: HomeStatusTag?
@@ -393,6 +401,7 @@ internal fun HomeBusinessDto.toDomain(): HomePage = HomePage(
     emailMarketingDescriptor = emailMarketing.descriptor?.takeIf { it.isNotBlank() },
     isDemo = HomeStatusTag.isDemo(kind),
     isTestMode = HomeStatusTag.isTestMode(stripe?.paymentsMode),
+    isThrowawayTestBusiness = HomeStatusTag.isThrowaway(kind),
     locationPages = channels?.public?.locationPages ?: false,
     highlights = AboutMapping.tags(highlights, AboutTags.highlights),
     amenities = AboutMapping.tags(amenities, AboutTags.amenities),

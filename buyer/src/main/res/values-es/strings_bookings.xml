@@ -93,6 +93,14 @@
     <string name="tickets_seat_name">Fila %1$s, asiento %2$s</string>
     <string name="tickets_ticket_name">Entrada %1$d</string>
     <string name="tickets_position">%1$d de %2$d</string>
+    <string name="tickets_row">Fila</string>
+    <string name="tickets_ticket">Entrada</string>
+    <string name="tickets_open_ticket">Abrir entrada %1$d de %2$d</string>
+    <plurals name="tickets_show_all">
+        <item quantity="one">Ver la entrada</item>
+        <item quantity="many">Ver las %1$d entradas</item>
+        <item quantity="other">Ver las %1$d entradas</item>
+    </plurals>
     <string name="tickets_qr_label">Código de entrada de la entrada %1$d de %2$d</string>
     <string name="tickets_wallet_add_google">Agregar a Google Wallet</string>
     <string name="tickets_pdf_download">Descargar PDF</string>

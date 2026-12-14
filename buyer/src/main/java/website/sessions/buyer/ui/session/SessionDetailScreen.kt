@@ -132,6 +132,7 @@ import website.sessions.buyer.ui.booking.AvailabilityAlertPrompt
 import website.sessions.buyer.ui.booking.BookingAttendance
 import website.sessions.buyer.ui.booking.BookingDoorButton
 import website.sessions.buyer.ui.booking.CheckInStub
+import website.sessions.buyer.ui.booking.TicketStubList
 import website.sessions.buyer.ui.booking.CheckInRowButtons
 import website.sessions.buyer.ui.booking.BookingManagement
 import website.sessions.buyer.ui.booking.BookingManagementMenuItems
@@ -921,9 +922,14 @@ private fun BookingStatusCard(
             // The door's code or tickets are the check-in step's own when the timeline has that step:
             // a ticket stub with the spot, else the step's QR button and ⋮ in its heading.
             val stepCarriesCode = steps.any { it is NextStep.CheckIn || it is NextStep.ShowTickets } && managedNow?.showsDoorCode == true
-            val checkInCode: (@Composable () -> Unit)? = management
-                ?.takeIf { stepCarriesCode && !managedNow!!.showsTickets && managedNow.spotLabel != null }
-                ?.let { m -> { CheckInStub(m) } }
+            // A ticket order's tickets are a stub each instead (`TicketStubList`).
+            val checkInCode: (@Composable () -> Unit)? = management?.takeIf { stepCarriesCode }?.let { m ->
+                when {
+                    managedNow!!.showsTicketStubs -> { { TicketStubList(m) } }
+                    !managedNow.showsTickets && managedNow.spotLabel != null -> { { CheckInStub(m) } }
+                    else -> null
+                }
+            }
             val checkInActions: (@Composable () -> Unit)? = management?.takeIf { stepCarriesCode }?.let { m -> { CheckInRowButtons(m) } }
             val actions: @Composable () -> Unit = {
                 Row(verticalAlignment = Alignment.CenterVertically) {

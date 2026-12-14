@@ -93,6 +93,14 @@
     <string name="tickets_seat_name">Rangée %1$s, siège %2$s</string>
     <string name="tickets_ticket_name">Billet %1$d</string>
     <string name="tickets_position">%1$d sur %2$d</string>
+    <string name="tickets_row">Rangée</string>
+    <string name="tickets_ticket">Billet</string>
+    <string name="tickets_open_ticket">Ouvrir le billet %1$d sur %2$d</string>
+    <plurals name="tickets_show_all">
+        <item quantity="one">Voir le billet</item>
+        <item quantity="many">Voir les %1$d billets</item>
+        <item quantity="other">Voir les %1$d billets</item>
+    </plurals>
     <string name="tickets_qr_label">Code d’enregistrement du billet %1$d sur %2$d</string>
     <string name="tickets_wallet_add_google">Ajouter à Google Wallet</string>
     <string name="tickets_pdf_download">Télécharger le PDF</string>

@@ -278,6 +278,8 @@ import website.sessions.buyer.data.NextStep
 import website.sessions.buyer.ui.booking.BookingManagementSheets
 import website.sessions.buyer.ui.booking.CheckInRowButtons
 import website.sessions.buyer.ui.booking.CheckInStub
+import website.sessions.buyer.ui.booking.TicketStubList
+import website.sessions.buyer.ui.booking.TicketStubListSkeleton
 import website.sessions.buyer.ui.booking.rememberBookingManagement
 import website.sessions.buyer.ui.session.BookedGuestsStep
 import website.sessions.buyer.data.WhatHappensNext
@@ -2272,7 +2274,15 @@ class SessionBookingViewModel(
             booked = true,
             bookedAdmissions = s.places,
             bookedSeatLabels = s.heldSeatLabels,
-            confirmation = BookingConfirmation(payment, code, spots = s.heldSeatLabels, receiptUrl = receiptUrl, guests = guests),
+            confirmation = BookingConfirmation(
+                payment,
+                code,
+                spots = s.heldSeatLabels,
+                receiptUrl = receiptUrl,
+                guests = guests,
+                // A ticket order's tickets are read back for their stubs; a plain place has none.
+                ticketsBookingId = bookings.firstOrNull()?.id?.takeIf { s.attendee != Attendee.Guest && s.detail.isTicketed },
+            ),
         )
     }
 
@@ -4477,6 +4487,9 @@ private fun BookingLanded(
                 }
             }
             BookingManagementSheets(guestCodes, merchantName = LocalBusiness.current.chrome?.name ?: detail.title)
+            // The booking just made, when it is a ticket order: its tickets, a stub each, on the door step.
+            val ticketsBooking = s.confirmation?.ticketsBookingId?.let { id -> rememberBookingManagement(id, onChanged = {}) }
+            BookingManagementSheets(ticketsBooking, merchantName = LocalBusiness.current.chrome?.name ?: detail.title)
             Column(inset.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
                 // The room with only the party's spots lit, their faces on its corner: drawn from the
                 // booking itself, so it is there from the moment the booking lands.
@@ -4496,9 +4509,24 @@ private fun BookingLanded(
                 // stub with the spot, else the step's QR button and ⋮.
                 val codesBooking = guestCodes?.vm?.booking?.collectAsState()?.value
                 val stepCarriesCode = steps.any { it is NextStep.CheckIn || it is NextStep.ShowTickets } && codesBooking?.showsDoorCode == true
+                // The viewer's own ticket order: its tickets, a stub each, on the door step.
+                val ticketsNow = ticketsBooking?.vm?.booking?.collectAsState()?.value
+                val ticketsSettled = ticketsBooking?.vm?.settled?.collectAsState()?.value == true
+                // Hold a footprint only for an order that will draw stubs: a show's, or one sold at ticket types.
+                val stubsExpected = s.detail.saysTickets || s.detail.ticketTypes.isNotEmpty()
+                val doorSteps = steps.any { it is NextStep.CheckIn || it is NextStep.ShowTickets }
                 val checkInCode: (@Composable () -> Unit)? = guestCodes
                     ?.takeIf { stepCarriesCode && codesBooking?.showsTickets == false && codesBooking.spotLabel != null }
                     ?.let { m -> { CheckInStub(m) } }
+                    ?: ticketsBooking?.takeIf { doorSteps }?.let { m ->
+                        when {
+                            // Still being read: the stubs' footprint, so the step doesn't grow when they land.
+                            // A read that came back empty-handed lets the step go rather than shimmer for good.
+                            ticketsNow == null -> if (stubsExpected && !ticketsSettled) { { TicketStubListSkeleton(s.bookedAdmissions) } } else null
+                            ticketsNow.showsDoorCode && ticketsNow.showsTicketStubs -> { { TicketStubList(m) } }
+                            else -> null
+                        }
+                    }
                 val checkInActions: (@Composable () -> Unit)? = guestCodes?.takeIf { stepCarriesCode }?.let { m -> { CheckInRowButtons(m) } }
                 // The rail runs unbroken from the head into what happens next.
                 Column {

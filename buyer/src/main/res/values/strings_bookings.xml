@@ -92,6 +92,13 @@
     <string name="tickets_seat_name">Row %1$s, Seat %2$s</string>
     <string name="tickets_ticket_name">Ticket %1$d</string>
     <string name="tickets_position">%1$d of %2$d</string>
+    <string name="tickets_row">Row</string>
+    <string name="tickets_ticket">Ticket</string>
+    <string name="tickets_open_ticket">Open ticket %1$d of %2$d</string>
+    <plurals name="tickets_show_all">
+        <item quantity="one">Show ticket</item>
+        <item quantity="other">Show all %1$d tickets</item>
+    </plurals>
     <string name="tickets_qr_label">Check-in code for ticket %1$d of %2$d</string>
     <string name="tickets_wallet_add_google">Add to Google Wallet</string>
     <string name="tickets_pdf_download">Download PDF</string>

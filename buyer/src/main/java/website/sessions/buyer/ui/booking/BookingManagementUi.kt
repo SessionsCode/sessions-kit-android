@@ -217,6 +217,9 @@ class BookingManagement internal constructor(internal val vm: BookingManagementV
      */
     internal var showsSpotMap: Boolean by mutableStateOf(false)
 
+    /** The ticket the tickets sheet opens on, when a ticket's stub opened it; read once as it opens. */
+    internal var openingTicketId: Id? by mutableStateOf(null)
+
     /** The review sheet for the booking's business and staff is open. */
     internal var reviewing: Boolean by mutableStateOf(false)
 
@@ -567,7 +570,10 @@ fun BookingManagementSheets(management: BookingManagement?, merchantName: String
         }
     }
     val b = booking ?: return
-    val close = { management.sheet = null }
+    val close = {
+        management.sheet = null
+        management.openingTicketId = null
+    }
     if (management.reviewing) {
         ReviewSheet(
             targets = b.reviewTargets,
@@ -584,7 +590,7 @@ fun BookingManagementSheets(management: BookingManagement?, merchantName: String
         BookingSheet.Reschedule -> RescheduleSheet(vm, b, close)
         BookingSheet.ChangeSpot -> ChangeSpotSheet(vm, b, close)
         BookingSheet.CheckIn -> CheckInCodeSheet(b, management.guests, close, holder = management.holder)
-        BookingSheet.Tickets -> TicketsSheet(vm, b, close)
+        BookingSheet.Tickets -> TicketsSheet(vm, b, close, openingTicketId = management.openingTicketId)
         null -> Unit
     }
 }
@@ -1973,12 +1979,14 @@ private fun ManagedTicket.title(seatName: (String, String) -> String, ticketName
 }
 
 @Composable
-private fun TicketsSheet(vm: BookingManagementViewModel, booking: ManagedBooking, onDismiss: () -> Unit) {
+private fun TicketsSheet(vm: BookingManagementViewModel, booking: ManagedBooking, onDismiss: () -> Unit, openingTicketId: Id? = null) {
     val container = Deps.current
     val brand = LocalBrandTheme.current
     val context = LocalContext.current
-    val tickets = booking.tickets
-    val pager = rememberPagerState { tickets.size }
+    // In the order the stubs list them: row by row, seat by seat.
+    val tickets = booking.tickets.sortedWith(TicketSeatOrder)
+    // Opened from a ticket's stub: on that ticket.
+    val pager = rememberPagerState(initialPage = tickets.indexOfFirst { it.id == openingTicketId }.coerceAtLeast(0)) { tickets.size }
     var emailing by remember { mutableStateOf<ManagedTicket?>(null) }
     var sharing by remember { mutableStateOf<ManagedTicket?>(null) }
     val confirm = rememberConfirmationState()

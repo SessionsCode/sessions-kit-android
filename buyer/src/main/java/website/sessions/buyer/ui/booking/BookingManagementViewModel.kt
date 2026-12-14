@@ -69,6 +69,13 @@ class BookingManagementViewModel(
     private val _booking = MutableStateFlow<ManagedBooking?>(null)
     val booking: StateFlow<ManagedBooking?> = _booking.asStateFlow()
 
+    /**
+     * A read has come back, with the booking or without it — so a view holding a place for it
+     * (the confirmation's ticket stubs) stops waiting on a read that failed.
+     */
+    private val _settled = MutableStateFlow(false)
+    val settled: StateFlow<Boolean> = _settled.asStateFlow()
+
     private val _notice = MutableStateFlow<BookingNotice?>(null)
     val notice: StateFlow<BookingNotice?> = _notice.asStateFlow()
 
@@ -87,6 +94,7 @@ class BookingManagementViewModel(
         if (_booking.value?.id != bookingId) fromResponseCache { repository.booking(bookingId) }?.let { _booking.value = it }
         viewModelScope.launch {
             suspendRunCatching { cachingResponses { repository.booking(bookingId) } }.onSuccess { _booking.value = it }
+            _settled.value = true
         }
     }
 

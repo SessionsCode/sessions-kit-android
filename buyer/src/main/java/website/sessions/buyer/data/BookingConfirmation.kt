@@ -47,6 +47,11 @@ data class BookingConfirmation(
      * step's codes read them — built from the checkout's own answer ([guestsBooked]), no read.
      */
     val guests: List<BookedGuest> = emptyList(),
+    /**
+     * The booking just made, when the order is a ticket order the viewer holds: its tickets are the
+     * door step's stubs (`TicketStubList`), read back from the booking.
+     */
+    val ticketsBookingId: Id? = null,
 ) {
     companion object {
         /**

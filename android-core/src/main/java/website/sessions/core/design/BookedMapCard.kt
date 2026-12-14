@@ -233,6 +233,10 @@ object PartyPlaces {
         return labels.distinct().sortedWith { a, b -> compareNumeric(a, b, collator) }
     }
 
+    /** Two place labels in that same reading order ("A9" before "A10"): a ticket order's seats, too. */
+    fun compare(a: String, b: String): Int =
+        compareNumeric(a, b, Collator.getInstance().apply { strength = Collator.SECONDARY })
+
     /** "Spot 5", "Spots 3 and 4", or "5 spots" past two; null with no labels. */
     fun label(labels: List<String>, seat: Boolean, words: PartyPlacesWords): String? {
         val sorted = sorted(labels)

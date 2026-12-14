@@ -575,6 +575,13 @@ data class ManagedBooking(
      */
     val showsTickets get() = tickets.size > 1 || tickets.any { it.typeName != null || (isPerformance && it.rowLabel != null) }
 
+    /**
+     * Whether the door step lists the tickets as stubs (`TicketStubList`): a show's, or a class's sold
+     * at ticket types, as the web draws them. A party at a plain class shows its tickets from the
+     * step's button, with no stubs.
+     */
+    val showsTicketStubs get() = showsTickets && tickets.isNotEmpty() && (isPerformance || tickets.any { it.typeName != null })
+
     val showsDoorCode get() = status == "confirmed" && !isOver && businessHandle != null
 
     val showsAttendance get() = status == "confirmed" && !checkedIn && !isSharedWithViewer && isUpcoming && asksToConfirm

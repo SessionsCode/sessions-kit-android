@@ -2,6 +2,7 @@
 <!-- Appointment booking: the section, the booking screen and its checkout. -->
 <resources>
     <string name="appointments_title">Book a time</string>
+    <string name="appointments_subtitle">Pick a service, then choose an open time.</string>
     <string name="appointments_book_title">Book</string>
     <string name="appointments_all_practitioners">All practitioners</string>
     <string name="appointments_from_price">From %1$s</string>

@@ -353,13 +353,17 @@ fun BookedBadge(text: String) {
     StatusBadge(text, StatusTone.Neutral, Icons.Outlined.CheckCircle, iconAtEnd = true)
 }
 
-/** Section title with an optional trailing text action ("See All"). */
+/**
+ * Section title with an optional line under it ([subtitle]) and an optional
+ * trailing text action ("See All").
+ */
 @Composable
 fun SectionHeader(
     title: String,
     modifier: Modifier = Modifier,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
+    subtitle: String? = null,
 ) {
     val brand = LocalBrandTheme.current
     Row(
@@ -367,7 +371,14 @@ fun SectionHeader(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(title, style = SessionsType.sectionTitle, color = brand.surfacePrimaryText, modifier = Modifier.semantics { heading() })
+        if (subtitle == null) {
+            Text(title, style = SessionsType.sectionTitle, color = brand.surfacePrimaryText, modifier = Modifier.semantics { heading() })
+        } else {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, style = SessionsType.sectionTitle, color = brand.surfacePrimaryText, modifier = Modifier.semantics { heading() })
+                Text(subtitle, style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued)
+            }
+        }
         if (actionLabel != null && onAction != null) {
             TextButton(onClick = onAction) {
                 Text(actionLabel, style = SessionsType.caption, color = brand.accentText)

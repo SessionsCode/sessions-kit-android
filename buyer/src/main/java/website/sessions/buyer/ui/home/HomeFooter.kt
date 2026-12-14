@@ -43,15 +43,16 @@ import website.sessions.core.social.SocialLinks
 import website.sessions.core.util.openCustomTab
 
 /**
- * The quiet foot of Home in both buyer apps — what the retired About page
- * carried that isn't a block: the business's social links as a row of icons,
- * then its policies, its calendar (subscribe, or open in Google Calendar) and
- * its public page on the web as plain links. A
- * hosted policy opens the app's policy screen through [onOpenPolicy]; one kept
- * on the business's own site, the calendar and the public page open in the browser.
+ * The quiet foot of Home in both buyer apps, in the web footer's order: the
+ * business's policies and its calendar (subscribe, here or in Google
+ * Calendar) as plain links, then the brand it's part of
+ * ([brand], Go's organization link), then its social links as a row of icons.
+ * A hosted policy opens the app's policy screen through [onOpenPolicy]; one
+ * kept on the business's own site and the calendar open in
+ * the browser.
  *
- * [leading] is what a host adds above the hairline (Go's Redeem a gift card
- * and its organization link). With nothing to show the footer draws nothing.
+ * [leading] is what a host adds above the hairline (Redeem a gift card). With
+ * nothing to show the footer draws nothing.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -62,22 +63,20 @@ fun HomeFooter(
     onOpenPolicy: (slug: String, label: String) -> Unit,
     modifier: Modifier = Modifier,
     leading: (@Composable () -> Unit)? = null,
+    brand: (@Composable () -> Unit)? = null,
 ) {
     val context = LocalContext.current
-    val brand = LocalBrandTheme.current
+    val theme = LocalBrandTheme.current
     val hasLinks = page.policies.isNotEmpty() || page.calendarUrl != null ||
-        page.googleCalendarUrl != null || page.publicPageUrl != null
-    if (leading == null && page.socialLinks.isEmpty() && !hasLinks) return
+        page.googleCalendarUrl != null
+    if (leading == null && brand == null && page.socialLinks.isEmpty() && !hasLinks) return
     Column(
         modifier.fillMaxWidth().padding(horizontal = Spacing.lg),
         verticalArrangement = Arrangement.spacedBy(Spacing.lg),
     ) {
         leading?.invoke()
-        if (page.socialLinks.isNotEmpty() || hasLinks) {
-            HorizontalDivider(color = brand.surfacePrimaryText.copy(alpha = HAIRLINE_ALPHA))
-        }
-        if (page.socialLinks.isNotEmpty()) {
-            SocialIconRow(page.socialLinks, origin = origin, onOpen = { openCustomTab(context, it) })
+        if (page.socialLinks.isNotEmpty() || hasLinks || brand != null) {
+            HorizontalDivider(color = theme.surfacePrimaryText.copy(alpha = HAIRLINE_ALPHA))
         }
         if (hasLinks) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.lg)) {
@@ -94,10 +93,11 @@ fun HomeFooter(
                 page.googleCalendarUrl?.let { url ->
                     FooterLink(stringResource(R.string.about_google_calendar)) { openCustomTab(context, url) }
                 }
-                page.publicPageUrl?.let { url ->
-                    FooterLink(stringResource(R.string.about_open_public_page)) { openCustomTab(context, url) }
-                }
             }
+        }
+        brand?.invoke()
+        if (page.socialLinks.isNotEmpty()) {
+            SocialIconRow(page.socialLinks, origin = origin, onOpen = { openCustomTab(context, it) })
         }
     }
 }

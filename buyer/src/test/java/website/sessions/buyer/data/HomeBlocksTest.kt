@@ -757,4 +757,31 @@ class HomeBlocksTest {
     }
 
     // endregion
+
+    // region The profile header's Demo / Test mode tag
+
+    @Test fun aDemoWinsOverTestMode() {
+        assertEquals(HomeStatusTag.Demo, HomeStatusTag.of(isDemo = true, isTestMode = true))
+        assertEquals(HomeStatusTag.Demo, HomeStatusTag.of(isDemo = true, isTestMode = false))
+        assertEquals(HomeStatusTag.TestMode, HomeStatusTag.of(isDemo = false, isTestMode = true))
+        assertNull(HomeStatusTag.of(isDemo = false, isTestMode = false))
+    }
+
+    @Test fun testModeIsForTheTeamOnly() {
+        assertTrue(HomeStatusTag.viewerIsOnTeam(listOf("b1", "b2"), "b2"))
+        // A customer, signed in or out, never sees it.
+        assertFalse(HomeStatusTag.viewerIsOnTeam(listOf("b1"), "b2"))
+        assertFalse(HomeStatusTag.viewerIsOnTeam(null, "b2"))
+        assertFalse(HomeStatusTag.viewerIsOnTeam(listOf("b1"), null))
+    }
+
+    @Test fun thePageReadsTheTagOffTheBusiness() {
+        assertEquals(HomeStatusTag.Demo, HomeBusinessDto(kind = "showcase", stripe = HomeStripeDto("test")).toDomain().statusTag)
+        assertEquals(HomeStatusTag.TestMode, HomeBusinessDto(kind = "standard", stripe = HomeStripeDto("test")).toDomain().statusTag)
+        assertNull(HomeBusinessDto(kind = "standard", stripe = HomeStripeDto("live")).toDomain().statusTag)
+        // A kept answer from before the fields: no tag.
+        assertNull(HomeBusinessDto().toDomain().statusTag)
+    }
+
+    // endregion
 }

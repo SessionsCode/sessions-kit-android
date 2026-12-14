@@ -5,6 +5,8 @@
     <string name="businessnav_schedule">Horaire</string>
     <string name="businessnav_account">Compte</string>
     <string name="businessnav_shop">Boutique</string>
+    <!-- A session's page, under Schedule; the menu shows the session's own title where it has one. -->
+    <string name="businessnav_session">Séance</string>
     <!-- TalkBack's "Double-tap to …" on the business's name. -->
     <string name="businessnav_hint">ouvrir un menu des pages de cette entreprise</string>
     <!-- Spoken on the menu row whose page holds the one you're on (Home, on the Shop page). -->

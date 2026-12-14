@@ -2,6 +2,7 @@
 <!-- Appointment booking: the section, the booking screen and its checkout. -->
 <resources>
     <string name="appointments_title">Reservar un horario</string>
+    <string name="appointments_subtitle">Elige un servicio y luego un horario libre.</string>
     <string name="appointments_book_title">Reservar</string>
     <string name="appointments_all_practitioners">Todos los profesionales</string>
     <string name="appointments_from_price">Desde %1$s</string>

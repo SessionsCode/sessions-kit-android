@@ -141,6 +141,13 @@ fun ScheduleScreen(
 
     val viewModel = rememberViewModel { ScheduleViewModel(container.repository, container.locationSelections) }
     val state by viewModel.state.collectAsState()
+    // An activity or instructor picked on the home page opens the Schedule on them.
+    val request by container.scheduleRequests.flow(handle).collectAsState()
+    LaunchedEffect(request) {
+        val pending = request ?: return@LaunchedEffect
+        viewModel.showOnly(pending.activity, pending.instructor)
+        container.scheduleRequests.consume(handle, pending)
+    }
     val refreshing by viewModel.refreshing.collectAsState()
 
     // Per-location pages: the switcher in the bar picks the location (by id),

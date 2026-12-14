@@ -12,6 +12,9 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
+import website.sessions.buyer.ui.home.BusinessNavPage
+import website.sessions.buyer.ui.home.BusinessNavTitle
+import website.sessions.buyer.ui.home.LocalBusinessNav
 import website.sessions.buyer.ui.LocalScreenChrome
 import website.sessions.buyer.ui.ScreenChrome
 import website.sessions.buyer.ui.sessionZoomDestination
@@ -768,7 +771,19 @@ fun SessionDetailScreen(
                     onShare = onShare,
                     shareLabel = shareActionLabel(),
                     backLabel = stringResource(R.string.common_back),
-                    pill = { SessionBarPill(business, chrome?.iconUrl, barTitle, barWhen) },
+                    pill = {
+                        // Where the host gives the business's own nav, the pill is its
+                        // pill, opening that nav with the session marked under Schedule.
+                        if (LocalBusinessNav.current != null) {
+                            BusinessNavTitle(
+                                current = BusinessNavPage.Session,
+                                pageTitle = barTitle.takeIf { it.isNotBlank() },
+                                subtitle = barWhen,
+                            )
+                        } else {
+                            SessionBarPill(business, chrome?.iconUrl, barTitle, barWhen)
+                        }
+                    },
                     modifier = Modifier.align(Alignment.TopCenter),
                 )
             }

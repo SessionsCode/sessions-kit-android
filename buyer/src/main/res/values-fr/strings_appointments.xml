@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Appointment booking: the section, the booking screen and its checkout. -->
 <resources>
-    <string name="appointments_title">Réserver un moment</string>
+    <string name="appointments_title">Réserver une plage horaire</string>
+    <string name="appointments_subtitle">Choisissez un service, puis un horaire libre.</string>
     <string name="appointments_book_title">Réserver</string>
     <string name="appointments_all_practitioners">Tous les praticiens</string>
     <string name="appointments_from_price">À partir de %1$s</string>

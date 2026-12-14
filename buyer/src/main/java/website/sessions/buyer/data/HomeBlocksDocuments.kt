@@ -16,12 +16,18 @@ internal object HomeBlocksDocuments {
     val PAGE = """
         query HomeBlocksPage(${'$'}handle: String!) {
           services { mapBox { token } }
+          # The businesses the viewer works at: the "Test mode" tag is for the
+          # business's team only, as the web's public page shows it.
+          me { businesses { id } }
           business(handle: ${'$'}handle) {
             id
             name
             localization { currency }
             contact { phone }
             emailMarketing { collecting descriptor }
+            # The profile header's Demo / Test mode tag.
+            kind
+            stripe { paymentsMode }
             channels {
               public {
                 # Per-location pages: the switcher and block scopes.

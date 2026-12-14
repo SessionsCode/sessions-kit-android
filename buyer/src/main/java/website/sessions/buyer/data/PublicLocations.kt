@@ -174,6 +174,31 @@ fun shortLocationName(locationName: String, businessName: String?): String {
     return if (shared > 0) words.drop(shared).joinToString(" ") else locationName
 }
 
+/**
+ * Whether a place or headline line only says what the business's name already
+ * does, so it can be left out under the name: true when every word of [line]
+ * appears in [name] as a run of whole words, ignoring case and accents.
+ * "Ottawa" under "TREMBLE Ottawa" adds nothing; "Ottawa · 100 Bank St",
+ * "Kanata" or "Otta" all do. An empty line adds nothing either. The web's
+ * `repeatsName`, the same on iPhone (`PublicLocationPages.repeatsName`).
+ */
+fun repeatsName(line: String?, name: String?): Boolean {
+    val words = nameWords(line.orEmpty())
+    if (words.isEmpty()) return true
+    val named = nameWords(name.orEmpty())
+    return (0..named.size - words.size).any { start -> named.subList(start, start + words.size) == words }
+}
+
+private val NAME_MARKS = Regex("\\p{M}+")
+private val NAME_BREAKS = Regex("[^\\p{L}\\p{N}]+")
+
+private fun nameWords(text: String): List<String> =
+    java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD)
+        .replace(NAME_MARKS, "")
+        .lowercase(java.util.Locale.ROOT)
+        .split(NAME_BREAKS)
+        .filter { it.isNotEmpty() }
+
 /** A place as a schedule row names it on an all-locations page: its short name and its dot. */
 data class PlaceMarker(val name: String, val color: Color)
 

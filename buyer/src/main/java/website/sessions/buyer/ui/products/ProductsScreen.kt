@@ -1,5 +1,8 @@
 package website.sessions.buyer.ui.products
 
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.foundation.layout.fillMaxSize
 import website.sessions.buyer.ui.Routes
 
 import website.sessions.buyer.ui.LocalBusiness
@@ -46,6 +49,7 @@ import website.sessions.buyer.data.toShopItem
 import website.sessions.core.util.businessZone
 import website.sessions.buyer.ui.rememberViewModel
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProductsScreen(
     navController: NavController,
@@ -59,6 +63,7 @@ fun ProductsScreen(
 
     val vm = rememberViewModel { ProductsViewModel(container.repository) }
     val status by vm.state.collectAsState()
+    val refreshing by vm.refreshing.collectAsState()
 
     var selected by remember { mutableStateOf<Product?>(null) }
 
@@ -107,8 +112,14 @@ fun ProductsScreen(
             val photos = remember(catalogue, sections.size) {
                 shopSectionPhotos(catalogue.sectionPhotos.mapNotNull { HomeAssets.resolve(it, container.origin) }, sections.size)
             }
+            // Pull to refresh re-reads the price list in place, as iPhone's does.
+            PullToRefreshBox(
+                isRefreshing = refreshing,
+                onRefresh = { vm.refresh(handle) },
+                modifier = Modifier.fillMaxSize(),
+            ) {
             LazyColumn(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
                     start = Spacing.lg,
                     end = Spacing.lg,
@@ -129,9 +140,11 @@ fun ProductsScreen(
                             currency = currency,
                             zone = zone,
                             onOpen = { item -> selected = ordered.firstOrNull { it.id.raw == item.id } },
+                            headingStyle = catalogue.headingStyle,
                         )
                     }
                 }
+            }
             }
         }
     }

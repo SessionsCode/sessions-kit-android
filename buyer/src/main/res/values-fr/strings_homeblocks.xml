@@ -172,4 +172,12 @@
         <item quantity="many">Emplacements</item>
         <item quantity="other">Emplacements</item>
     </plurals>
+    <!-- The profile header's Demo / Test mode tag beside the mark, and the sheet it opens (web businessPublic.demo / testMode) -->
+    <string name="homeblocks_status_demo_label">Démo</string>
+    <string name="homeblocks_status_demo_title">Ceci est une démo en direct</string>
+    <string name="homeblocks_status_demo_body">Explorez et réservez comme un vrai client — les réservations et les achats ici sont gratuits, ne vous seront pas facturés et n’apparaîtront pas dans votre compte Sessions.</string>
+    <string name="homeblocks_status_testmode_label">Mode test</string>
+    <string name="homeblocks_status_testmode_title">Les paiements sont en mode test</string>
+    <string name="homeblocks_status_testmode_body">Seule votre équipe voit cette étiquette. Tant qu’un administrateur n’active pas les paiements dans Paramètres › Paiements, on réserve et on paie avec des cartes de test : rien n’est réellement facturé, et rien de ce qui est acheté n’est conservé.</string>
+    <string name="homeblocks_status_help_a11y">%1$s : ce que ça veut dire</string>
 </resources>

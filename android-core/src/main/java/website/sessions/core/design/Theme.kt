@@ -72,10 +72,20 @@ object SessionsType {
         @Composable @ReadOnlyComposable get() = SessionsTypeBase.badgeLabel.inFamily(LocalSessionsFontFamily.current)
     val numberMediumRegular: TextStyle
         @Composable @ReadOnlyComposable get() = SessionsTypeBase.numberMediumRegular.inFamily(LocalSessionsFontFamily.current)
+    /**
+     * The board's display heading in the brand's heading webfont when it has
+     * one (TREMBLE's Archivo at 800, as the web and iPhone draw it), else the
+     * system's condensed face. The webfont keeps its own width: the web's
+     * `font-stretch: 75%` and iPhone's `wdth` only narrow a face with a width
+     * axis, and the catalogue's faces (Archivo's included) ship weight only.
+     */
     val boardHeading: TextStyle
-        @Composable @ReadOnlyComposable get() = SessionsTypeBase.boardHeading.inFamily(LocalSessionsFontFamily.current)
+        @Composable @ReadOnlyComposable get() = LocalSessionsHeadingFontFamily.current
+            ?.let { SessionsTypeBase.boardHeading.copy(fontFamily = it) }
+            ?: SessionsTypeBase.boardHeading
+    /** A board price in the heading face, as the web's `.Price` sets it. */
     val boardPrice: TextStyle
-        @Composable @ReadOnlyComposable get() = SessionsTypeBase.boardPrice.inFamily(LocalSessionsFontFamily.current)
+        @Composable @ReadOnlyComposable get() = SessionsTypeBase.boardPrice.inFamily(LocalSessionsHeadingFontFamily.current ?: LocalSessionsFontFamily.current)
     val kioskDisplay: TextStyle
         @Composable @ReadOnlyComposable get() = SessionsTypeBase.kioskDisplay.inFamily(LocalSessionsFontFamily.current)
     val kioskTitle: TextStyle
@@ -137,7 +147,8 @@ private object SessionsTypeBase {
     /**
      * A shop section heading, set uppercase by the caller: condensed and
      * heavy, like a studio's price board ("CLASS PACKS"). The system's
-     * condensed face, the web's `font-stretch: 75%`.
+     * condensed face, the web's `font-stretch: 75%`; [SessionsType.boardHeading]
+     * swaps in the brand's heading webfont when there is one.
      */
     val boardHeading = TextStyle(
         fontSize = 26.sp,

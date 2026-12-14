@@ -48,10 +48,9 @@ import website.sessions.buyer.data.shopValidityLabel
 import website.sessions.buyer.ui.products.rememberShopBoardCopy
 import java.time.Instant
 import website.sessions.buyer.data.ProductsGridBlockConfig
-import website.sessions.buyer.data.ProductsGridHeadingStyle
 import website.sessions.buyer.data.shopItems
 import website.sessions.buyer.ui.products.ShopBoard
-import website.sessions.buyer.ui.products.ShopBoardHeadingStyle
+import website.sessions.buyer.ui.products.boardStyle
 import androidx.compose.runtime.remember
 import website.sessions.buyer.data.effectivePrice
 import website.sessions.core.vocabulary.vocabularyText
@@ -92,7 +91,7 @@ internal fun ProductsGridBlock(
             context.page.currencyCode,
             context.zone,
             onOpen = { onOpenProduct(it.id) },
-            headingStyle = if (config.headingStyle == ProductsGridHeadingStyle.Display) ShopBoardHeadingStyle.Display else ShopBoardHeadingStyle.Standard,
+            headingStyle = config.headingStyle.boardStyle,
         )
     }
 }

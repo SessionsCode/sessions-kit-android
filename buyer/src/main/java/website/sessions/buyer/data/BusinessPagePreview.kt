@@ -76,7 +76,8 @@ data class BusinessPagePreview(
                 iconThumbHash = iconThumbHash,
                 cover = image?.let { Cover(it.url, it.thumbhash) },
                 tagline = profileTagline(hero?.headline, page.businessName),
-                subheadline = hero?.subheadline?.takeIf { it.isNotEmpty() } ?: page.heroLocationName,
+                subheadline = hero?.subheadline?.takeIf { it.isNotEmpty() }
+                    ?: page.heroLocationName?.takeUnless { repeatsName(it, page.businessName) },
                 ctas = hero?.ctas.orEmpty().take(3).map { Cta(it.label, it.variant != HeroCtaVariant.Secondary) },
                 knowsText = true,
             )
@@ -86,11 +87,12 @@ data class BusinessPagePreview(
 
 /**
  * With the name leading the profile header, the operator's own headline
- * reads as its tagline — unless it only repeats the name.
+ * reads as its tagline — unless it only repeats (part of) the name: "OTTAWA"
+ * under "TREMBLE Ottawa" adds nothing ([repeatsName]).
  */
 fun profileTagline(headline: String?, businessName: String): String? {
     val value = headline?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-    return value.takeUnless { it.equals(businessName.trim(), ignoreCase = true) }
+    return value.takeUnless { repeatsName(it, businessName) }
 }
 
 /**

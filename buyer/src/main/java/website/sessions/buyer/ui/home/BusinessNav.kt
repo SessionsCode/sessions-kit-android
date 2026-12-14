@@ -35,12 +35,14 @@ import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.SubdirectoryArrowRight
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.ShoppingBag
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -113,10 +115,22 @@ enum class BusinessNavPage {
 
     /** The passes and memberships page, under Home. The nav calls it "Shop" on every host. */
     Shop,
+
+    /**
+     * A session's page, under Schedule: the menu lists it by the session's
+     * own title ([BusinessNavMenuAnchor]'s `currentTitle`). Never opened from
+     * the menu, only marked as where you are. iOS's `session` page.
+     */
+    Session,
     ;
 
     /** The top-level page this one sits under, for a page that isn't one. */
-    val parent: BusinessNavPage? get() = if (this == Shop) Home else null
+    val parent: BusinessNavPage?
+        get() = when (this) {
+            Shop -> Home
+            Session -> Schedule
+            else -> null
+        }
 
     companion object {
         /** The buyer apps' pages, in the web's order. */
@@ -132,6 +146,7 @@ val BusinessNavPage.titleRes: Int
         BusinessNavPage.Schedule -> R.string.businessnav_schedule
         BusinessNavPage.Account -> R.string.businessnav_account
         BusinessNavPage.Shop -> R.string.businessnav_shop
+        BusinessNavPage.Session -> R.string.businessnav_session
     }
 
 /** The row's symbol; filled on the page you're on. */
@@ -140,6 +155,7 @@ fun BusinessNavPage.icon(selected: Boolean): ImageVector = when (this) {
     BusinessNavPage.Schedule -> if (selected) Icons.Filled.CalendarMonth else Icons.Outlined.CalendarMonth
     BusinessNavPage.Account -> if (selected) Icons.Filled.AccountCircle else Icons.Outlined.AccountCircle
     BusinessNavPage.Shop -> if (selected) Icons.Filled.ShoppingBag else Icons.Outlined.ShoppingBag
+    BusinessNavPage.Session -> if (selected) Icons.Filled.Schedule else Icons.Outlined.Schedule
 }
 
 /** One row of the nav menu: a page, how deep it sits, and where you are. */
@@ -203,6 +219,8 @@ fun BusinessNavMenuAnchor(
     current: BusinessNavPage,
     modifier: Modifier = Modifier,
     onReselect: (() -> Unit)? = null,
+    /** The menu's name for [current] when it sits under a parent: a session's own title. */
+    currentTitle: String? = null,
     content: @Composable (expanded: Boolean, toggle: () -> Unit) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -211,6 +229,7 @@ fun BusinessNavMenuAnchor(
         BusinessNavMenu(
             nav = nav,
             current = current,
+            currentTitle = currentTitle,
             expanded = expanded,
             onDismiss = { expanded = false },
             onSelect = { page ->
@@ -245,6 +264,7 @@ internal fun businessNavCardRadius(radii: BrandRadii): Dp =
 private fun BusinessNavMenu(
     nav: BusinessNav,
     current: BusinessNavPage,
+    currentTitle: String?,
     expanded: Boolean,
     onDismiss: () -> Unit,
     onSelect: (BusinessNavPage) -> Unit,
@@ -300,7 +320,8 @@ private fun BusinessNavMenu(
             ) {
                 Column(Modifier.padding(ROW_INSET), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     businessNavRows(nav.pages, current).forEach { row ->
-                        BusinessNavMenuRow(row, brand, rowRadius = (radius - ROW_INSET).coerceAtLeast(0.dp)) { onSelect(row.page) }
+                        val title = currentTitle?.takeIf { row.depth > 0 && it.isNotBlank() }
+                        BusinessNavMenuRow(row, brand, rowRadius = (radius - ROW_INSET).coerceAtLeast(0.dp), title = title) { onSelect(row.page) }
                     }
                 }
             }
@@ -309,7 +330,7 @@ private fun BusinessNavMenu(
 }
 
 @Composable
-private fun BusinessNavMenuRow(row: BusinessNavRow, brand: BrandTheme, rowRadius: Dp, onClick: () -> Unit) {
+private fun BusinessNavMenuRow(row: BusinessNavRow, brand: BrandTheme, rowRadius: Dp, title: String? = null, onClick: () -> Unit) {
     val shape = RoundedCornerShape(rowRadius)
     val ink = if (row.isCurrent) brand.accentText else brand.surfacePrimaryText
     val containsCurrent = stringResource(R.string.businessnav_contains_current)
@@ -338,7 +359,9 @@ private fun BusinessNavMenuRow(row: BusinessNavRow, brand: BrandTheme, rowRadius
         }
         Icon(row.page.icon(row.isCurrent), contentDescription = null, tint = ink, modifier = Modifier.size(22.dp))
         Text(
-            stringResource(row.page.titleRes),
+            title ?: stringResource(row.page.titleRes),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             style = if (row.isCurrent || row.onTrail) SessionsType.rowTitleStrong else SessionsType.rowTitle,
             color = ink,
             modifier = Modifier.weight(1f),
@@ -390,6 +413,8 @@ fun BusinessBrandTitle(
     /** Whether it opens the business's nav (the chevron); [onClick] does the opening. */
     opensMenu: Boolean = false,
     expanded: Boolean = false,
+    /** What TalkBack reads instead, where [name] doesn't say the business (a session's title). */
+    spokenName: String? = null,
     onClick: (() -> Unit)? = null,
 ) {
     val brand = LocalBrandTheme.current
@@ -411,6 +436,7 @@ fun BusinessBrandTitle(
                     Modifier
                         .clickable(onClickLabel = if (opensMenu) hint else null, role = Role.Button, onClick = onClick)
                         .semantics {
+                            if (spokenName != null) contentDescription = spokenName
                             if (opensMenu) {
                                 if (expanded) collapse { onClick(); true } else expand { onClick(); true }
                             }
@@ -432,7 +458,8 @@ fun BusinessBrandTitle(
             thumbHash = iconThumbHash,
         )
         Spacer(Modifier.width(Spacing.sm + 2.dp))
-        Column(Modifier.weight(1f, fill = false)) {
+        // With a spoken name of its own, the words drawn are not read twice.
+        Column(Modifier.weight(1f, fill = false).then(if (spokenName != null) Modifier.clearAndSetSemantics { } else Modifier)) {
             if (name == null) {
                 SkeletonText(characters = 14, style = SessionsType.rowTitleStrong)
             } else {
@@ -489,20 +516,27 @@ fun BusinessNavTitle(
     subtitle: String? = null,
     enabled: Boolean = true,
     onReselect: (() -> Unit)? = null,
+    /**
+     * The page itself, shown in place of the business's name beside its
+     * mark, over [subtitle] — a session's title over its day and time — and
+     * the menu's name for it. TalkBack still hears the business first.
+     */
+    pageTitle: String? = null,
 ) {
     val nav = LocalBusinessNav.current
     if (nav == null) {
-        BusinessBrandTitle(fallbackName, fallbackIconUrl, modifier, subtitle = subtitle)
+        BusinessBrandTitle(pageTitle ?: fallbackName, fallbackIconUrl, modifier, subtitle = subtitle)
         return
     }
-    BusinessNavMenuAnchor(nav, current, modifier, onReselect) { expanded, toggle ->
+    BusinessNavMenuAnchor(nav, current, modifier, onReselect, currentTitle = pageTitle) { expanded, toggle ->
         BusinessBrandTitle(
-            name = nav.name,
+            name = pageTitle ?: nav.name,
             iconUrl = nav.iconUrl,
             iconThumbHash = nav.iconThumbHash,
             subtitle = subtitle,
             opensMenu = true,
             expanded = expanded,
+            spokenName = pageTitle?.let { listOfNotNull(nav.name, it, subtitle).joinToString(", ") },
             onClick = if (enabled) toggle else null,
         )
     }

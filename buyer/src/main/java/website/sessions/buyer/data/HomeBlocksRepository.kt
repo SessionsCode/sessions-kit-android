@@ -29,6 +29,39 @@ data class HomeReview(
 )
 
 /**
+ * The profile header's self-explaining tag: a live demo, or a business whose
+ * payments are in test mode. A demo wins (it is always in test mode, and
+ * "Demo" says more); neither, no tag. iOS's `HomeStatusTag`.
+ */
+enum class HomeStatusTag {
+    Demo,
+    TestMode,
+    ;
+
+    companion object {
+        fun of(isDemo: Boolean, isTestMode: Boolean): HomeStatusTag? = when {
+            isDemo -> Demo
+            isTestMode -> TestMode
+            else -> null
+        }
+
+        /** `Business.kind` as the wire sends it: a demo is a `showcase`. */
+        fun isDemo(kind: String?): Boolean = kind == "showcase"
+
+        /** `BusinessStripe.paymentsMode` as the wire sends it. */
+        fun isTestMode(paymentsMode: String?): Boolean = paymentsMode == "test"
+
+        /**
+         * Whether the viewer (the businesses they work at; null signed out)
+         * is on [businessId]'s team: the "Test mode" tag is for them only, as
+         * the web's public page shows it.
+         */
+        fun viewerIsOnTeam(viewerBusinessIds: List<String>?, businessId: String?): Boolean =
+            businessId != null && viewerBusinessIds?.contains(businessId) == true
+    }
+}
+
+/**
  * The business's configured home page plus the live records the blocks read.
  * [blocks] is what the server sent (hidden ones included); render
  * [renderedBlocks].
@@ -73,7 +106,15 @@ data class HomePage(
     val googleCalendarUrl: String? = null,
     /** The business's public page on the web (`url.go`), linked from Home's footer. */
     val publicPageUrl: String? = null,
+    /** `Business.kind` is `showcase`: a live demo, where nothing is charged. */
+    val isDemo: Boolean = false,
+    /** `Business.stripe.paymentsMode` is `test`. */
+    val isTestMode: Boolean = false,
 ) {
+    /** The profile header's tag beside the mark, which explains itself in a sheet (the web's `HeroHelpTag`). */
+    val statusTag: HomeStatusTag?
+        get() = HomeStatusTag.of(isDemo = isDemo, isTestMode = isTestMode)
+
     /**
      * The locations the `locations` block lists: on a location's page only
      * that one (the switcher already says there are others), else every one.
@@ -218,11 +259,17 @@ sealed interface LeadSubscribeResult {
 
 @Serializable internal data class HomeContactDto(val phone: String? = null)
 
+@Serializable internal data class HomeStripeDto(val paymentsMode: String? = null)
+
 @Serializable internal data class HomeBusinessDto(
+    val id: String? = null,
     val name: String = "",
     val localization: HomeCurrencyDto = HomeCurrencyDto(),
     val contact: HomeContactDto? = null,
     val emailMarketing: HomeEmailMarketingDto = HomeEmailMarketingDto(),
+    /** `showcase` for a live demo; optional so a kept answer from before it still decodes. */
+    val kind: String? = null,
+    val stripe: HomeStripeDto? = null,
     val channels: HomeChannelsDto? = null,
     val staffMembers: GraphQlConnection<HomeStaffDto> = GraphQlConnection(),
     val activities: GraphQlConnection<HomeActivityDto> = GraphQlConnection(),
@@ -244,7 +291,13 @@ sealed interface LeadSubscribeResult {
 @Serializable internal data class HomeBlocksPageData(
     val business: HomeBusinessDto? = null,
     val services: HomeServicesDto? = null,
+    /** Null signed out. */
+    val me: HomeViewerDto? = null,
 )
+
+@Serializable internal data class HomeViewerDto(val businesses: List<HomeViewerBusinessDto> = emptyList())
+
+@Serializable internal data class HomeViewerBusinessDto(val id: String)
 
 @Serializable internal data class HomeMapBoxDto(val token: String? = null)
 
@@ -290,7 +343,12 @@ class HomeBlocksRepository(
 
     private fun HomeBlocksPageData.toPage(): HomePage {
         val business = this.business ?: error("Business not found")
-        return business.toDomain().copy(mapboxToken = services?.mapBox?.token?.takeIf { it.isNotBlank() })
+        val page = business.toDomain()
+        return page.copy(
+            mapboxToken = services?.mapBox?.token?.takeIf { it.isNotBlank() },
+            // Only the business's team sees "Test mode", as on the web.
+            isTestMode = page.isTestMode && HomeStatusTag.viewerIsOnTeam(me?.businesses?.map { it.id }, business.id),
+        )
     }
 
     suspend fun subscribe(handle: String, email: String, name: String?, botChallengeToken: String?): LeadSubscribeResult {
@@ -333,6 +391,8 @@ internal fun HomeBusinessDto.toDomain(): HomePage = HomePage(
     socialLinks = homeSocialLinks(metadata),
     emailMarketingCollecting = emailMarketing.collecting,
     emailMarketingDescriptor = emailMarketing.descriptor?.takeIf { it.isNotBlank() },
+    isDemo = HomeStatusTag.isDemo(kind),
+    isTestMode = HomeStatusTag.isTestMode(stripe?.paymentsMode),
     locationPages = channels?.public?.locationPages ?: false,
     highlights = AboutMapping.tags(highlights, AboutTags.highlights),
     amenities = AboutMapping.tags(amenities, AboutTags.amenities),

@@ -181,4 +181,12 @@
         <item quantity="one">Location</item>
         <item quantity="other">Locations</item>
     </plurals>
+    <!-- The profile header's Demo / Test mode tag beside the mark, and the sheet it opens (web businessPublic.demo / testMode) -->
+    <string name="homeblocks_status_demo_label">Demo</string>
+    <string name="homeblocks_status_demo_title">This is a live demo</string>
+    <string name="homeblocks_status_demo_body">Explore and book just like a real customer — bookings and purchases here are free, won’t charge you, and won’t appear in your Sessions account.</string>
+    <string name="homeblocks_status_testmode_label">Test mode</string>
+    <string name="homeblocks_status_testmode_title">Payments here are in test mode</string>
+    <string name="homeblocks_status_testmode_body">Only your team sees this tag. Until an admin turns on payments in Settings › Payments, people book and check out with test cards: nothing real is charged, and nothing bought is kept.</string>
+    <string name="homeblocks_status_help_a11y">%1$s: what this means</string>
 </resources>

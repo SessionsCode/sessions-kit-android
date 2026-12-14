@@ -420,7 +420,7 @@ fun BookingList(activities: List<BookableActivity>, navController: NavController
     var filter by remember { mutableStateOf<Id?>(null) }
     val practitioners = activities.flatMap { it.practitioners }.distinctBy { it.id }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-        SectionHeader(stringResource(R.string.appointments_title))
+        SectionHeader(stringResource(R.string.appointments_title), subtitle = stringResource(R.string.appointments_subtitle))
         if (practitioners.size > 1) {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Chip(stringResource(R.string.appointments_all_practitioners), filter == null) { filter = null }

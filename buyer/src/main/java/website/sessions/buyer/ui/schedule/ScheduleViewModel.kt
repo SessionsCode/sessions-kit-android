@@ -117,6 +117,18 @@ class ScheduleViewModel(
         _booking.value = BookingFilter.Any
     }
 
+    /**
+     * Opens on just [activity] or [instructor] (by name), from the home page:
+     * every other filter and the search off, as the web's
+     * `/schedule?activity=` lands.
+     */
+    fun showOnly(activity: String?, instructor: String?) {
+        clearFilters()
+        _search.value = ""
+        activity?.let { _selectedActivities.value = setOf(it) }
+        instructor?.let { _selectedInstructors.value = setOf(it) }
+    }
+
     val hasActiveFilters: Boolean
         get() = _selectedLocations.value.isNotEmpty() ||
             _selectedInstructors.value.isNotEmpty() ||

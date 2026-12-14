@@ -55,6 +55,7 @@ import website.sessions.buyer.data.HeroCtaVariant
 import website.sessions.buyer.data.HeroScrimLevel
 import website.sessions.buyer.data.HeroTextBackdrop
 import website.sessions.buyer.data.HomeBlockVideo
+import website.sessions.buyer.data.repeatsName
 
 /**
  * How the hero sets its secondary line, for a host drawing it ([HeroBlock]'s
@@ -216,8 +217,9 @@ internal fun HeroBlock(
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
             val shadow = if (textIsDark) null else Shadow(Color.Black.copy(alpha = 0.35f), Offset(0f, 2f), 14f)
+            val headline = config?.headline?.takeIf { it.isNotEmpty() } ?: context.page.businessName
             Text(
-                config?.headline?.takeIf { it.isNotEmpty() } ?: context.page.businessName,
+                headline,
                 // Sized to sit on a photo with its secondary line and calls to
                 // action as one compact block: the headline leads, but no
                 // longer fills the band. The brand's heading weight stays.
@@ -236,7 +238,8 @@ internal fun HeroBlock(
                 when {
                     it != null -> it.takeIf { s -> s.isNotEmpty() }
                     placeLine != null -> null
-                    else -> context.page.heroLocationName
+                    // The location's name, unless it only repeats the headline.
+                    else -> context.page.heroLocationName?.takeUnless { repeatsName(it, headline) }
                 }
             }
             subheadline?.let {

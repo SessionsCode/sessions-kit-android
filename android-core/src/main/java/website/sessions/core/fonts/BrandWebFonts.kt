@@ -107,8 +107,8 @@ private fun parseUnicodeRange(value: String): List<IntRange> = value.split(',').
     }
 }
 
-/** The weights a brand family is built at: regular, medium, semibold, bold. */
-val BRAND_FONT_WEIGHTS = listOf(400, 500, 600, 700)
+/** The weights a brand family is built at: regular, medium, semibold, bold, and extra bold (the price board's headings and prices). */
+val BRAND_FONT_WEIGHTS = listOf(400, 500, 600, 700, 800)
 
 /** The faces that can draw the kiosk's text: upright, and covering basic Latin (a split stylesheet has one face per script). */
 fun uprightLatinFaces(faces: List<FontFace>): List<FontFace> =

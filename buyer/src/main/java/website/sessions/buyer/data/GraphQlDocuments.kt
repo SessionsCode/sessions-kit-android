@@ -76,6 +76,8 @@ internal object GraphQlDocuments {
             viewerEligibleForIntroOffers
             # The price list's section headings sit on these, as the web's board does.
             shopSectionImages { url }
+            # …and look like the home products block's headings (TREMBLE's display style).
+            shopHeadingStyle
             products(first: 50, availability: all) {
               nodes {
                 __typename id name price effectivePrice visibility description

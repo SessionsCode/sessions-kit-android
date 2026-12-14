@@ -1,5 +1,7 @@
 package website.sessions.buyer.ui.products
 
+import website.sessions.buyer.data.ProductsGridHeadingStyle
+
 import android.content.res.Resources
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -134,6 +136,10 @@ fun shopBoardLargeText(): Boolean = LocalDensity.current.fontScale >= 1.5f
  * own type is built that way (the web's `data-heading-style`).
  */
 enum class ShopBoardHeadingStyle { Standard, Display }
+
+/** The board's headings as the products block sets them: anything but display is standard. */
+val ProductsGridHeadingStyle.boardStyle: ShopBoardHeadingStyle
+    get() = if (this == ProductsGridHeadingStyle.Display) ShopBoardHeadingStyle.Display else ShopBoardHeadingStyle.Standard
 
 /**
  * The whole board in a column, for a screen that isn't a lazy list (the home

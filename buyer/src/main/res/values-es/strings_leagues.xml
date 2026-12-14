@@ -105,6 +105,7 @@
     <string name="leagues_standings_place_team">Puesto %1$s, %2$s</string>
 
     <string name="leagues_title">Ligas</string>
+    <string name="leagues_subtitle">Explora las ligas abiertas para inscripción e inscribe a tu equipo.</string>
     <string name="leagues_league_title">Liga</string>
     <string name="leagues_team_title">Equipo</string>
     <string name="leagues_from_price">Desde %1$s</string>

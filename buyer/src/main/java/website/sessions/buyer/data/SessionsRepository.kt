@@ -35,6 +35,8 @@ data class BusinessData(
      * absolute: resolve with [HomeAssets.resolve].
      */
     val shopSectionPhotos: List<String> = emptyList(),
+    /** The shop's section-heading style, as the home products block sets it (`shopHeadingStyle`). */
+    val shopHeadingStyle: ProductsGridHeadingStyle = ProductsGridHeadingStyle.Standard,
 ) {
     /** Per-location pages are on and there's more than one location to choose from. */
     val hasLocationPages: Boolean
@@ -158,6 +160,7 @@ class SessionsRepository(
             }.orEmpty(),
             locationPages = b.channels?.public?.locationPages ?: false,
             shopSectionPhotos = b.shopSectionImages.map { it.url },
+            shopHeadingStyle = b.shopHeadingStyle,
         )
     }
 

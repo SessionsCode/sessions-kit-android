@@ -1,5 +1,9 @@
 package website.sessions.buyer.ui.home.blocks
 
+import android.os.SystemClock
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +26,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,6 +37,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -36,6 +45,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.flow.first
 import website.sessions.buyer.R
 import website.sessions.buyer.data.ChallengeProgress
 import website.sessions.buyer.data.HomeBlockEntry
@@ -49,11 +59,13 @@ import website.sessions.core.design.ErrorState
 import website.sessions.core.design.LocalBrandTheme
 import website.sessions.core.design.LocalSkeletonTint
 import website.sessions.core.design.SessionsButton
+import website.sessions.core.design.SessionsMotion
 import website.sessions.core.design.SessionsType
 import website.sessions.core.design.SkeletonText
 import website.sessions.core.design.SkeletonView
 import website.sessions.core.design.Spacing
 import website.sessions.core.design.brandGradientBrush
+import website.sessions.core.design.rememberReduceMotion
 
 /**
  * Renders the business's configured home page: the visible blocks in order,
@@ -129,6 +141,13 @@ fun HomeBlocksContent(
         )
     }
     val leadingKey = entries.firstOrNull()?.key
+    // Blocks below the fold rise into view once as they scroll up.
+    val reveal = remember(listState) { HomeBlockReveal() }
+    LaunchedEffect(reveal) {
+        // Everything composed by the first frame is the opening screenful.
+        withFrameNanos {}
+        reveal.opened = true
+    }
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         state = listState,
@@ -136,44 +155,127 @@ fun HomeBlocksContent(
         verticalArrangement = Arrangement.spacedBy(BLOCK_GAP),
     ) {
         items(entries, key = { it.key }) { entry ->
-            when (entry) {
-                HomeBlockEntry.HeroAccessory -> {
-                    val index = entries.indexOf(entry)
-                    val followsCover = entries.getOrNull(index - 1).let {
-                        it == HomeBlockEntry.Cover || (it is HomeBlockEntry.Block && it.block.kind == HomeBlockKind.Hero)
+            Box(Modifier.homeBlockRiseIn(entry.key, reveal, listState)) {
+                when (entry) {
+                    HomeBlockEntry.HeroAccessory -> {
+                        val index = entries.indexOf(entry)
+                        val followsCover = entries.getOrNull(index - 1).let {
+                            it == HomeBlockEntry.Cover || (it is HomeBlockEntry.Block && it.block.kind == HomeBlockKind.Hero)
+                        }
+                        val rides = followsCover && heroAccessoryOverlap > 0.dp && heroIdentity == null
+                        val seat = if (rides) Modifier.ridesOverCover(heroAccessoryOverlap) else Modifier
+                        Box(seat.padding(horizontal = Spacing.lg)) { heroAccessory?.invoke() }
                     }
-                    val rides = followsCover && heroAccessoryOverlap > 0.dp && heroIdentity == null
-                    val seat = if (rides) Modifier.ridesOverCover(heroAccessoryOverlap) else Modifier
-                    Box(seat.padding(horizontal = Spacing.lg)) { heroAccessory?.invoke() }
+                    HomeBlockEntry.Cover -> BrandCover(
+                        context,
+                        heroPlaceLine,
+                        topInset = coverTopInset,
+                        identity = heroIdentity.takeIf { entry.key == leadingKey },
+                    )
+                    is HomeBlockEntry.Block -> HomeBlock(
+                        // Only the cover the page opens on runs up under a floating bar.
+                        topInset = if (entry.key == leadingKey) coverTopInset else 0.dp,
+                        block = entry.block,
+                        context = context,
+                        actions = actions,
+                        leadForm = leadForms[entry.block.id] ?: LeadFormState(),
+                        leadBotChallengeUrl = leadBotChallengeUrl,
+                        onLeadChange = { onLeadChange(entry.block.id, it) },
+                        onLeadSubmit = { onLeadSubmit(entry.block.id) },
+                        challengeProgress = challengeProgress,
+                        onWriteReview = onWriteReview,
+                        reviewActionLabel = reviewActionLabel,
+                        scheduleContent = scheduleContent,
+                        showtimesContent = showtimesContent,
+                        heroPlaceLine = heroPlaceLine,
+                        locationFinder = locationFinder,
+                        identity = heroIdentity.takeIf { entry.key == leadingKey },
+                    )
                 }
-                HomeBlockEntry.Cover -> BrandCover(
-                    context,
-                    heroPlaceLine,
-                    topInset = coverTopInset,
-                    identity = heroIdentity.takeIf { entry.key == leadingKey },
-                )
-                is HomeBlockEntry.Block -> HomeBlock(
-                    // Only the cover the page opens on runs up under a floating bar.
-                    topInset = if (entry.key == leadingKey) coverTopInset else 0.dp,
-                    block = entry.block,
-                    context = context,
-                    actions = actions,
-                    leadForm = leadForms[entry.block.id] ?: LeadFormState(),
-                    leadBotChallengeUrl = leadBotChallengeUrl,
-                    onLeadChange = { onLeadChange(entry.block.id, it) },
-                    onLeadSubmit = { onLeadSubmit(entry.block.id) },
-                    challengeProgress = challengeProgress,
-                    onWriteReview = onWriteReview,
-                    reviewActionLabel = reviewActionLabel,
-                    scheduleContent = scheduleContent,
-                    showtimesContent = showtimesContent,
-                    heroPlaceLine = heroPlaceLine,
-                    locationFinder = locationFinder,
-                    identity = heroIdentity.takeIf { entry.key == leadingKey },
-                )
             }
         }
-        if (footer != null) item(key = "footer") { footer() }
+        if (footer != null) {
+            item(key = "footer") { Box(Modifier.homeBlockRiseIn("footer", reveal, listState)) { footer() } }
+        }
+    }
+}
+
+/**
+ * The home page's scroll reveal, the same on web (`HomeBlockScrollReveal`)
+ * and iPhone (`HomeBlockRiseIn`): a block that comes into view while the
+ * page scrolls fades and rises [REVEAL_RISE] into place over [REVEAL_MS] on
+ * the shared ease-out, once. Blocks the page opens on, or that land while it
+ * sits still (a data reload), never animate; a revealed block never animates
+ * again, even when the lazy list disposes it and composes it afresh on the
+ * way back up, because [HomeBlockReveal] outlives its items.
+ */
+internal class HomeBlockReveal {
+    /** Keys of blocks already shown, which never animate again. */
+    val revealed = HashSet<Any>()
+
+    /** False until the page's first frame: what composes before it is the opening screenful. */
+    var opened = false
+    private var batchStart = 0L
+    private var index = 0
+
+    /** Blocks that come into view together go [REVEAL_STAGGER_MS] apart, at most three steps. */
+    fun nextDelay(): Int {
+        val now = SystemClock.uptimeMillis()
+        if (now - batchStart > 32) {
+            batchStart = now
+            index = 0
+        } else {
+            index++
+        }
+        return minOf(index, 3) * REVEAL_STAGGER_MS
+    }
+}
+
+/** Web 14px, iPhone 14pt. */
+private val REVEAL_RISE = 14.dp
+private const val REVEAL_MS = 360
+private const val REVEAL_STAGGER_MS = 50
+
+/** `--qui-motion-ease-out`, as on web and iPhone. */
+private val RevealEaseOut = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+
+@Composable
+private fun Modifier.homeBlockRiseIn(key: Any, reveal: HomeBlockReveal, listState: LazyListState): Modifier {
+    val reduceMotion = rememberReduceMotion()
+    // Decided once, without subscribing this item to the scroll state.
+    val startShown = remember(key) {
+        Snapshot.withoutReadObservation {
+            key in reveal.revealed || !reveal.opened || !listState.isScrollInProgress
+        }
+    }
+    val progress = remember(key) { Animatable(if (startShown) 1f else 0f) }
+    LaunchedEffect(key) {
+        if (startShown) {
+            reveal.revealed += key
+            return@LaunchedEffect
+        }
+        // Composed ahead of the viewport (prefetch): wait, hidden, until the
+        // block's top edge is actually on screen. The flow reads layout info
+        // off the composition, so scrolling never recomposes the item.
+        snapshotFlow {
+            val info = listState.layoutInfo
+            info.visibleItemsInfo.any { it.key == key && it.offset < info.viewportEndOffset - info.afterContentPadding }
+        }.first { it }
+        reveal.revealed += key
+        progress.animateTo(
+            1f,
+            if (reduceMotion) {
+                tween(SessionsMotion.REDUCED_MS)
+            } else {
+                tween(REVEAL_MS, delayMillis = reveal.nextDelay(), easing = RevealEaseOut)
+            },
+        )
+    }
+    // Read in the layer, so each animation frame only redraws: alpha and
+    // translation never touch layout.
+    return graphicsLayer {
+        alpha = progress.value
+        if (!reduceMotion) translationY = (1f - progress.value) * REVEAL_RISE.toPx()
     }
 }
 

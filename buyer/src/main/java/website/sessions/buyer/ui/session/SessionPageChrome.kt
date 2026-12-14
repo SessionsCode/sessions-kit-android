@@ -569,8 +569,9 @@ internal fun SessionStaffListSheet(people: List<SessionStaffPerson>, onOpen: (Se
  * Share as its one action) with a soft wash of the page's surface behind the status bar, so the
  * clock reads on any photo. Once the title has gone under it ([takesOver]) the page's surface
  * fills in behind it, opaque to the bar's foot and easing out just below, and the pill comes in:
- * the business's mark, the session's title and "Thu, Dec 10 · 7:00 PM". Android has no business
- * menu to open from it, so the pill names the page and isn't a button. The buttons are one size
+ * the business's mark, the session's title and "Thu, Dec 10 · 7:00 PM". Where the host gives the
+ * business's own nav, the pill opens it, the session marked under Schedule; elsewhere it only
+ * names the page. The buttons are one size
  * and look in both states, so nothing jumps as the bar takes over.
  */
 @OptIn(ExperimentalMaterial3Api::class)

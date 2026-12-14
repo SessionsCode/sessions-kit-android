@@ -3,9 +3,8 @@
      pages.businessPublic.* strings. -->
 <resources>
     <!-- Home footer links (were the About page's). -->
-    <string name="about_open_public_page">Ouvrir la page publique</string>
     <string name="about_subscribe_calendar">S’abonner au calendrier</string>
-    <string name="about_google_calendar">Ouvrir Google Agenda</string>
+    <string name="about_google_calendar">S’abonner dans Google Agenda</string>
     <string name="about_policy_privacy">Politique de confidentialité</string>
     <string name="about_policy_terms">Conditions d’utilisation</string>
     <string name="about_policy_cancellation_refund">Annulations et remboursements</string>

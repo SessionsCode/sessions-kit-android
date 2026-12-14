@@ -5,6 +5,7 @@ import org.junit.Test
 import website.sessions.buyer.ui.home.BusinessNavPage.Account
 import website.sessions.buyer.ui.home.BusinessNavPage.Home
 import website.sessions.buyer.ui.home.BusinessNavPage.Schedule
+import website.sessions.buyer.ui.home.BusinessNavPage.Session
 import website.sessions.buyer.ui.home.BusinessNavPage.Shop
 
 class BusinessNavTest {
@@ -25,8 +26,17 @@ class BusinessNavTest {
         assertEquals(listOf(true, false, false, false), rows.map { it.onTrail })
     }
 
-    @Test fun onlyTheShopHasAParent() {
+    @Test fun aSessionSitsUnderSchedule() {
+        val rows = businessNavRows(BusinessNavPage.TopLevel, Session)
+        assertEquals(listOf(Home, Schedule, Session, Account), rows.map { it.page })
+        assertEquals(listOf(0, 0, 1, 0), rows.map { it.depth })
+        assertEquals(listOf(false, false, true, false), rows.map { it.isCurrent })
+        assertEquals(listOf(false, true, false, false), rows.map { it.onTrail })
+    }
+
+    @Test fun onlyTheShopAndASessionHaveAParent() {
         assertEquals(Home, Shop.parent)
+        assertEquals(Schedule, Session.parent)
         assertEquals(listOf(null, null, null), BusinessNavPage.TopLevel.map { it.parent })
     }
 }

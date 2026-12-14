@@ -207,4 +207,19 @@ class PublicLocationsTest {
         assertFalse(scheduleScopedToOneLocation(false, null, emptySet(), ids))
         assertFalse(scheduleScopedToOneLocation(false, null, setOf("Eastside", "Northside"), ids))
     }
+
+    /** A line under the name is left out only when the name already says it, as whole words. */
+    @Test fun repeatsNameMatchesWholeWordsOfTheName() {
+        assertTrue(repeatsName("Ottawa", "TREMBLE Ottawa"))
+        assertTrue(repeatsName("OTTAWA", "TREMBLE Ottawa"))
+        assertTrue(repeatsName("TREMBLE Ottawa", "TREMBLE Ottawa"))
+        assertTrue(repeatsName("Montreal", "Studio Montréal"))
+        assertTrue(repeatsName("Saint-Laurent", "Yoga Saint Laurent"))
+        assertTrue(repeatsName("  ", "TREMBLE Ottawa"))
+        assertFalse(repeatsName("Ottawa · 100 Bank St", "TREMBLE Ottawa"))
+        assertFalse(repeatsName("Kanata", "TREMBLE Ottawa"))
+        assertFalse(repeatsName("Otta", "TREMBLE Ottawa"))
+        assertFalse(repeatsName("Ottawa TREMBLE", "TREMBLE Ottawa"))
+        assertFalse(repeatsName("Ottawa", null))
+    }
 }

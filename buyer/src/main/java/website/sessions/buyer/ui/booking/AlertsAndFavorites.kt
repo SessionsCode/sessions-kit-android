@@ -1,9 +1,17 @@
 package website.sessions.buyer.ui.booking
 
-import website.sessions.buyer.ui.overPhotoButton
 
 import website.sessions.core.design.SessionsModalBottomSheet
 import website.sessions.core.util.rethrowIfCancellation
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
+import website.sessions.core.design.BrandColorScheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -605,8 +613,12 @@ object FavoriteBusinesses {
 fun FavoriteBusinessButton(
     businessId: Id,
     name: String,
-    /** On a photo (the business home's cover): a dark round backing and a light heart. */
-    onPhoto: Boolean = false,
+    /**
+     * Beside a profile header's mark, after its demo or test mode tag: a soft round in the tag's
+     * accent tint, the heart in the accent's text colour — outlined at rest, filled once
+     * favourited. The web's `.ProfileMarkActions .FavoriteHeart`, iOS's `.profile` style.
+     */
+    onProfile: Boolean = false,
 ) {
     val container = Deps.current
     val repo = container.bookingManagement
@@ -628,7 +640,7 @@ fun FavoriteBusinessButton(
             if (error != null) toasts.show(error.ifBlank { generic }, tone = Toast.Tone.Critical) else toasts.show(if (adding) added else removed)
         }
     }
-    IconButton(onClick = {
+    val onClick: () -> Unit = {
         if (signedIn) toggle() else container.session.requestSignIn(SignInIntent.Browse) {
             scope.launch {
                 FavoriteBusinesses.load(repo, force = true)
@@ -636,15 +648,42 @@ fun FavoriteBusinessButton(
                 if (businessId !in FavoriteBusinesses.ids.value.orEmpty()) toggle()
             }
         }
-    }, modifier = if (onPhoto) Modifier.overPhotoButton() else Modifier) {
-        Icon(
-            if (on) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-            contentDescription = stringResource(if (on) R.string.favorites_remove else R.string.favorites_add),
-            tint = when {
-                onPhoto -> Color.White
-                on -> brand.accent
-                else -> brand.surfacePrimaryTextSubdued
-            },
-        )
+    }
+    val icon = if (on) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder
+    val description = stringResource(if (on) R.string.favorites_remove else R.string.favorites_add)
+    if (onProfile) {
+        // Favouriting pops the heart: it squashes, springs past full size and settles (instant
+        // with animations off, as the animator scale sets every Compose animation's length).
+        val pop = remember { Animatable(1f) }
+        var wasOn by remember { mutableStateOf(on) }
+        LaunchedEffect(on) {
+            if (on && !wasOn) {
+                pop.snapTo(0.7f)
+                pop.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = Spring.StiffnessMedium))
+            }
+            wasOn = on
+        }
+        // A 12% tint all but vanishes on a near-black page; a touch more, as the tag beside it.
+        val tint = if (brand.colorScheme == BrandColorScheme.Dark) 0.18f else 0.12f
+        Box(
+            Modifier
+                // Compose widens a small clickable's touch area to 48dp in hit testing.
+                .size(30.dp)
+                .clip(CircleShape)
+                .background(brand.accent.copy(alpha = tint))
+                .clickable(role = Role.Button, onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                icon,
+                contentDescription = description,
+                tint = brand.accentText,
+                modifier = Modifier.size(17.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value },
+            )
+        }
+        return
+    }
+    IconButton(onClick = onClick) {
+        Icon(icon, contentDescription = description, tint = if (on) brand.accent else brand.surfacePrimaryTextSubdued)
     }
 }

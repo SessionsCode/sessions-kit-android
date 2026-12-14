@@ -117,6 +117,7 @@
 
     <!-- Existing league / challenge screens (design-language pass) -->
     <string name="leagues_title">Leagues</string>
+    <string name="leagues_subtitle">Browse leagues open for sign-ups and sign up your team.</string>
     <string name="leagues_league_title">League</string>
     <string name="leagues_team_title">Team</string>
     <string name="leagues_from_price">From %1$s</string>

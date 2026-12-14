@@ -14,18 +14,23 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -64,18 +69,22 @@ import website.sessions.buyer.data.HeroBackgroundKind
 import website.sessions.buyer.data.HeroBlockConfig
 import website.sessions.buyer.data.HeroCta
 import website.sessions.buyer.data.HeroCtaVariant
+import website.sessions.buyer.data.HomeStatusTag
 import website.sessions.buyer.data.profileTagline
+import website.sessions.buyer.data.repeatsName
 import website.sessions.buyer.ui.home.BusinessNavMenuAnchor
 import website.sessions.buyer.ui.home.BusinessNavPage
 import website.sessions.buyer.ui.home.LocalBusinessNav
 import website.sessions.core.design.Avatar
 import website.sessions.core.design.LocalBrandTheme
+import website.sessions.core.design.SessionsModalBottomSheet
 import website.sessions.core.design.SessionsType
 import website.sessions.core.design.SkeletonText
 import website.sessions.core.design.SkeletonView
 import website.sessions.core.design.Spacing
 import website.sessions.core.design.ThumbHash
 import website.sessions.core.design.brandGradientBrush
+import website.sessions.core.design.brandSheetShape
 import website.sessions.core.design.initials
 import website.sessions.core.design.rememberReduceMotion
 
@@ -106,7 +115,7 @@ class HeroIdentity(
     val onNameUnderBar: (Boolean) -> Unit = {},
     /** Picking Home again in the name's menu: back up to the header. */
     val onReselect: (() -> Unit)? = null,
-    /** The host's control on the cover's top-end corner, below the bar (Go's heart). */
+    /** The host's control beside the mark, after the demo or test mode tag (Go's heart). */
     val corner: (@Composable () -> Unit)? = null,
 )
 
@@ -196,9 +205,6 @@ internal fun ProfileHeader(
                         .background(Color.Black),
                 )
             }
-            identity.corner?.let { corner ->
-                Box(Modifier.align(Alignment.TopEnd).padding(top = identity.barInset, end = Spacing.sm)) { corner() }
-            }
         }
 
         val placeStyle = HeroLineStyle(
@@ -228,7 +234,22 @@ internal fun ProfileHeader(
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(MARK_NAME_GAP)) {
-                ProfileMark(context.page.businessName, identity.iconUrl, identity.iconThumbHash)
+                // The demo or test mode tag and the host's control (Go's heart) beside the mark,
+                // level with its foot (on the page, clear of the photo), as on the web.
+                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ProfileMark(context.page.businessName, identity.iconUrl, identity.iconThumbHash)
+                    val tag = context.page.statusTag
+                    if (tag != null || identity.corner != null) {
+                        Row(
+                            Modifier.padding(bottom = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            tag?.let { ProfileStatusTag(it) }
+                            identity.corner?.invoke()
+                        }
+                    }
+                }
                 ProfileName(context.page.businessName, identity.onReselect)
             }
             profileTagline(config?.headline, context.page.businessName)?.let { tagline ->
@@ -237,11 +258,77 @@ internal fun ProfileHeader(
             // A page with places to switch between: the line names the place;
             // an operator's subheadline still leads, above it.
             val subheadline = config?.subheadline?.takeIf { it.isNotEmpty() }
-                ?: if (placeLine == null) context.page.heroLocationName else null
+                ?: if (placeLine == null) {
+                    // The location's name, unless it only repeats the business's.
+                    context.page.heroLocationName?.takeUnless { repeatsName(it, context.page.businessName) }
+                } else {
+                    null
+                }
             subheadline?.let { Text(it, style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued) }
             placeLine?.invoke(placeStyle)
             val ctas = config?.ctas.orEmpty().take(3)
             if (ctas.isNotEmpty()) ProfileCtaRow(ctas, onCta)
+        }
+    }
+}
+
+/**
+ * The profile header's "Demo" or "Test mode" tag: a soft pill in the brand's accent with a quiet
+ * "?", opening a sheet that says what it means. The web's `HeroHelpTag`, iOS's `HeroStatusTagButton`.
+ */
+@Composable
+private fun ProfileStatusTag(tag: HomeStatusTag, modifier: Modifier = Modifier) {
+    val brand = LocalBrandTheme.current
+    var explaining by remember { mutableStateOf(false) }
+    val label = stringResource(if (tag == HomeStatusTag.Demo) R.string.homeblocks_status_demo_label else R.string.homeblocks_status_testmode_label)
+    val description = stringResource(R.string.homeblocks_status_help_a11y, label)
+    // A 12% tint all but vanishes on a near-black page; a touch more keeps it reading as a pill.
+    val tint = if (brand.colorScheme == website.sessions.core.design.BrandColorScheme.Dark) 0.18f else 0.12f
+    Row(
+        modifier
+            // Compose widens a small clickable's touch area to 48dp in hit testing, so the pill keeps its size.
+            .clip(CircleShape)
+            .clickable(role = Role.Button) { explaining = true }
+            .semantics(mergeDescendants = true) { contentDescription = description }
+            .background(brand.accent.copy(alpha = tint))
+            .heightIn(min = 30.dp)
+            .padding(start = 12.dp, end = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(label, style = SessionsType.captionStrong, color = brand.accentText, maxLines = 1)
+        Icon(
+            Icons.AutoMirrored.Outlined.HelpOutline,
+            contentDescription = null,
+            tint = brand.accentText.copy(alpha = 0.85f),
+            modifier = Modifier.size(17.dp),
+        )
+    }
+    if (explaining) ProfileStatusSheet(tag, onDismiss = { explaining = false })
+}
+
+/** What the tag means: its title over a short paragraph. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ProfileStatusSheet(tag: HomeStatusTag, onDismiss: () -> Unit) {
+    val brand = LocalBrandTheme.current
+    val demo = tag == HomeStatusTag.Demo
+    SessionsModalBottomSheet(onDismissRequest = onDismiss, containerColor = brand.surfacePrimaryBackground, shape = brandSheetShape()) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = Spacing.lg).padding(bottom = Spacing.xl),
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+        ) {
+            Text(
+                stringResource(if (demo) R.string.homeblocks_status_demo_title else R.string.homeblocks_status_testmode_title),
+                style = SessionsType.sectionTitle,
+                color = brand.surfacePrimaryText,
+                modifier = Modifier.semantics { heading() },
+            )
+            Text(
+                stringResource(if (demo) R.string.homeblocks_status_demo_body else R.string.homeblocks_status_testmode_body),
+                style = SessionsType.rowSubtitle,
+                color = brand.surfacePrimaryTextSubdued,
+            )
         }
     }
 }

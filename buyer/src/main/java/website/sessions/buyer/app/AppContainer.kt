@@ -212,6 +212,9 @@ class AppContainer(
     /** Each business's location-switcher pick (per-location pages), shared across its screens. */
     val locationSelections = LocationSelections()
 
+    /** The filter a business's Schedule opens on when its home page asks (an activity, an instructor). */
+    val scheduleRequests = ScheduleRequests()
+
     /** The site's origin, for host-relative asset URLs. */
     val origin: String get() = "https://${environment.host}"
 

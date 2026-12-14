@@ -1,9 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Home footer links (were the About page's). -->
-    <string name="about_open_public_page">Abrir la página pública</string>
     <string name="about_subscribe_calendar">Suscribirse al calendario</string>
-    <string name="about_google_calendar">Abrir Google Calendar</string>
+    <string name="about_google_calendar">Suscribirse en Google Calendar</string>
     <string name="about_policy_privacy">Política de privacidad</string>
     <string name="about_policy_terms">Términos del servicio</string>
     <string name="about_policy_cancellation_refund">Cancelaciones y reembolsos</string>

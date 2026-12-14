@@ -163,7 +163,7 @@ fun LeaguesSection(handle: String, navController: NavController, modifier: Modif
 fun LeaguesList(leagues: List<LeagueSummary>, navController: NavController, modifier: Modifier = Modifier) {
     if (leagues.isEmpty()) return
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-        SectionHeader(stringResource(R.string.leagues_title))
+        SectionHeader(stringResource(R.string.leagues_title), subtitle = stringResource(R.string.leagues_subtitle))
         leagues.forEach { league ->
             key(league.id.raw) {
                 LeagueCard(league) { navController.navigate(LeagueRoutes.league(league.id)) }

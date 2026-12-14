@@ -152,4 +152,12 @@
         <item quantity="many">Ubicaciones</item>
         <item quantity="other">Ubicaciones</item>
     </plurals>
+    <!-- The profile header's Demo / Test mode tag beside the mark, and the sheet it opens (web businessPublic.demo / testMode) -->
+    <string name="homeblocks_status_demo_label">Demo</string>
+    <string name="homeblocks_status_demo_title">Esto es una demo en vivo</string>
+    <string name="homeblocks_status_demo_body">Explora y reserva como lo haría un cliente real: las reservas y compras aquí son gratis, no te cobrarán nada y no aparecerán en tu cuenta de Sessions.</string>
+    <string name="homeblocks_status_testmode_label">Modo de prueba</string>
+    <string name="homeblocks_status_testmode_title">Los pagos están en modo de prueba</string>
+    <string name="homeblocks_status_testmode_body">Solo tu equipo ve esta etiqueta. Hasta que un administrador active los pagos en Configuración › Pagos, las reservas y los pagos se hacen con tarjetas de prueba: no se cobra nada real y nada de lo que se compra se conserva.</string>
+    <string name="homeblocks_status_help_a11y">%1$s: qué significa</string>
 </resources>

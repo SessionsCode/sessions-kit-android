@@ -108,6 +108,9 @@ class BusinessPagePreviewTest {
         assertEquals("Move more", profileTagline(" Move more ", "Studio"))
         assertNull(profileTagline("STUDIO", "Studio"))
         assertNull(profileTagline("  ", "Studio"))
+        // Part of the name, as whole words, is still only the name.
+        assertNull(profileTagline("OTTAWA", "TREMBLE Ottawa"))
+        assertEquals("Ottawa east", profileTagline("Ottawa east", "TREMBLE Ottawa"))
         assertNull(profileTagline(null, "Studio"))
     }
 }

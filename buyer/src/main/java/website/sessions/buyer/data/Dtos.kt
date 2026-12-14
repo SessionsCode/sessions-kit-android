@@ -136,6 +136,8 @@ internal fun BrandDto?.toBrandTheme(): BrandTheme {
     val viewerEligibleForIntroOffers: Boolean = true,
     /** Photos for the shop's section headings, in section order (`shopSectionImages`). */
     val shopSectionImages: List<HomeBlockImage> = emptyList(),
+    /** How the shop's section headings look: the home products block's style (`shopHeadingStyle`). */
+    val shopHeadingStyle: ProductsGridHeadingStyle = ProductsGridHeadingStyle.Standard,
 )
 @Serializable internal data class BusinessChannelsDto(val public: BusinessPublicChannelDto? = null)
 @Serializable internal data class BusinessPublicChannelDto(val locationPages: Boolean = false)

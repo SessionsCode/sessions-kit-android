@@ -68,6 +68,7 @@ import website.sessions.buyer.data.PlaceSwitcherPlace
 import website.sessions.buyer.data.OrganizationLink
 import website.sessions.buyer.data.organizationPlaces
 import androidx.compose.ui.platform.LocalContext
+import website.sessions.buyer.data.repeatsName
 import website.sessions.buyer.data.shortLocationName
 import website.sessions.buyer.data.markerColor
 import website.sessions.core.design.LocalBrandTheme
@@ -123,7 +124,15 @@ fun rememberLocationSwitcherData(
         val current = locations.getOrNull(currentIndex)
         PlaceSwitcherData(
             label = label,
-            currentName = current?.let { shortLocationName(it.name, businessName) } ?: all,
+            // A place whose name is only the business's ("TREMBLE Ottawa" at
+            // TREMBLE Ottawa) would just echo the heading: the pill stays —
+            // there are other places to pick — but says what it does, and the
+            // street beside it says where this one is.
+            currentName = current?.let { place ->
+                shortLocationName(place.name, businessName).let { short ->
+                    if (repeatsName(short, businessName)) label else short
+                }
+            } ?: all,
             all = PlaceSwitcherAll(all, allDetail, isCurrent = current == null),
             // Rows sit under the business's name too, so they drop its brand
             // word ("Downtown"), as the pill does. Each carries its colour
@@ -193,7 +202,7 @@ private fun PlaceSwitcherPill(
     val shape = brand.radii.roundShape
     // The visible name leads, so Voice Access matches what is on screen
     // (WCAG 2.5.3); what the control does follows it, as on the web.
-    val description = "${data.currentName}, ${data.label}"
+    val description = if (data.currentName == data.label) data.label else "${data.currentName}, ${data.label}"
     val interaction = remember { MutableInteractionSource() }
     // The whole bar-height box (at least 48dp) takes the tap; the ripple
     // stays inside the visible pill.
@@ -260,7 +269,7 @@ fun HeroPlaceLine(
     val brand = LocalBrandTheme.current
     var open by remember { mutableStateOf(false) }
     val ink = ink ?: if (darkText) Color.Black else Color.White
-    val description = "${data.currentName}, ${data.label}"
+    val description = if (data.currentName == data.label) data.label else "${data.currentName}, ${data.label}"
     Box(modifier) {
         FlowRow(
             // Tight: the name's plate pads its end by 4dp and the chevron's

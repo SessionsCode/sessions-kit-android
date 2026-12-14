@@ -7,12 +7,18 @@
     <string name="businessnav_shop">Tienda</string>
     <!-- A session's page, under Schedule; the menu shows the session's own title where it has one. -->
     <string name="businessnav_session">Sesión</string>
+    <!-- Sessions Go's Discover tab, in the menu its tabs' Sessions mark opens -->
+    <string name="businessnav_discover">Descubrir</string>
     <!-- TalkBack's "Double-tap to …" on the business's name. -->
     <string name="businessnav_hint">abrir un menú con las páginas de este negocio</string>
+    <!-- TalkBack: the Sessions mark at the top of Sessions Go's tabs opens a menu of them -->
+    <string name="sessionsnav_hint">abrir un menú con las pestañas de la app</string>
     <!-- Spoken on the menu row whose page holds the one you're on (Home, on the Shop page). -->
     <string name="businessnav_contains_current">Incluye esta página</string>
     <!-- The menu's pane title: "Pages of Still Water Yoga". -->
     <string name="businessnav_menu">Páginas de %1$s</string>
+    <!-- The pane title of the menu the Sessions mark opens on Sessions Go's tabs, as businessnav_menu is for a business's pages -->
+    <string name="sessionsnav_menu">Pestañas de la app</string>
     <!-- The profile header's skeleton, spoken while the page loads. -->
     <string name="businessnav_loading">Cargando</string>
 </resources>

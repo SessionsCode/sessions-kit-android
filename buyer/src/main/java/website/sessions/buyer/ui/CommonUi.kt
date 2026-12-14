@@ -1,17 +1,14 @@
 package website.sessions.buyer.ui
 
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.unit.dp
-import androidx.compose.runtime.getValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -22,15 +19,19 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.res.stringResource
-import website.sessions.buyer.R
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import kotlinx.coroutines.launch
+import website.sessions.buyer.R
 import website.sessions.core.design.LocalBrandTheme
 import website.sessions.core.design.ResourceHeader
 import website.sessions.core.design.ResourceScaffold
@@ -89,6 +90,11 @@ fun ScreenScaffold(
     navHeading: String? = null,
     /** A page whose content leads with a pinned field (Schedule's search): no large heading, the title names the page from the start. */
     namesPageInBar: Boolean = false,
+    /**
+     * In nav mode, the nav menu's current page picked again: the bar's heading
+     * comes back out on its own, and the page scrolls its content to the top.
+     */
+    onNavReselect: (() -> Unit)? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val brand = LocalBrandTheme.current
@@ -101,6 +107,7 @@ fun ScreenScaffold(
             onBack = onBack,
             actions = actions,
             namesPageInBar = namesPageInBar,
+            onReselect = onNavReselect,
             content = content,
         )
         return
@@ -241,16 +248,21 @@ private fun BusinessNavScaffold(
     onBack: (() -> Unit)?,
     actions: @Composable () -> Unit,
     namesPageInBar: Boolean,
+    onReselect: (() -> Unit)?,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val brand = LocalBrandTheme.current
+    val nav = website.sessions.buyer.ui.home.LocalBusinessNav.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val state = scrollBehavior.state
     // The heading has gone under the bar: the title takes the page's name.
     val headingGone by androidx.compose.runtime.remember(state) {
         androidx.compose.runtime.derivedStateOf { state.heightOffsetLimit < 0f && state.collapsedFraction > 0.85f }
     }
-    val subtitle = heading?.takeIf { namesPageInBar || headingGone }
+    // An app's own tab page names itself beside the mark (its words come and
+    // go with `showsName`), so it holds the heading through the words' exit.
+    val subtitle = heading?.takeIf { namesPageInBar || headingGone || nav?.markOnlyUnderLargeTitle == true }
     Scaffold(
         modifier = modifier
             .fillMaxSize()
@@ -264,6 +276,17 @@ private fun BusinessNavScaffold(
                         website.sessions.buyer.ui.home.BusinessNavTitle(
                             current = page,
                             subtitle = subtitle,
+                            // An app's own tab page: the mark alone until its heading goes.
+                            showsName = website.sessions.buyer.ui.home.showsNavName(nav, namesPageInBar, headingGone),
+                            onReselect = onReselect?.let { scrollPage ->
+                                {
+                                    // The heading slides back out as the page glides to its top.
+                                    scope.launch {
+                                        androidx.compose.animation.core.animate(state.heightOffset, 0f) { value, _ -> state.heightOffset = value }
+                                    }
+                                    scrollPage()
+                                }
+                            },
                         )
                     },
                     windowInsets = WindowInsets(0, 0, 0, 0),

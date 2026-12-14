@@ -150,9 +150,9 @@ internal val SessionMoreFaceSize = 28.dp
  * the bar's foot ([barBottomPx]), 1 once they have climbed their own height (at most [spanPx]).
  * The bar takes the title over at half. iPhone's `coverWordsFadeProgress`.
  */
-internal fun coverWordsFadeProgress(topPx: Float, heightPx: Float, barBottomPx: Float, spanPx: Float, gapPx: Float): Float {
+internal fun coverWordsFadeProgress(topPx: Float, heightPx: Float, barBottomPx: Float, spanPx: Float, gapPx: Float, trailingPx: Float = 0f): Float {
     val start = barBottomPx + gapPx
-    val span = minOf(maxOf(heightPx, 1f), spanPx)
+    val span = minOf(maxOf(heightPx, 1f), spanPx) + maxOf(trailingPx, 0f)
     return ((start - topPx) / span).coerceIn(0f, 1f)
 }
 
@@ -193,15 +193,15 @@ internal class SessionScrollEffects(
     var titleTop by mutableFloatStateOf(Float.NaN)
     var titleHeight by mutableFloatStateOf(0f)
 
-    /** [coverWordsFadeProgress] for a part at [top] in the content, [height] tall. */
-    fun progress(top: Float, height: Float, goneAtBar: Boolean = false): Float {
+    /**
+     * [coverWordsFadeProgress] for a part at [top] in the content, [height] tall. [trailingPx] stretches the fade past the part's own height, so it leaves with what is under it.
+     */
+    fun progress(top: Float, height: Float, trailingPx: Float = 0f): Float {
         if (top.isNaN()) return 0f
-        // Gone by the time its top reaches the bar's foot, rather than once it has climbed under it.
-        val lead = if (goneAtBar) minOf(maxOf(height, 1f), spanPx) - gapPx else 0f
-        val now = coverWordsFadeProgress(top - scrolled() + pull() - lead, height, barBottomPx, spanPx, gapPx)
         // Where it sits before any scroll: a part that already rests near the bar (the mark, on a
         // page with no photo to push it down) fades from there, never sitting faded at rest.
-        val atRest = coverWordsFadeProgress(top - lead, height, barBottomPx, spanPx, gapPx)
+        val now = coverWordsFadeProgress(top - scrolled() + pull(), height, barBottomPx, spanPx, gapPx, trailingPx)
+        val atRest = coverWordsFadeProgress(top, height, barBottomPx, spanPx, gapPx, trailingPx)
         return coverWordsFadeFromRest(now, atRest, scrolled = scrolled() > 0)
     }
 
@@ -249,8 +249,11 @@ private fun SessionScrollEffects.topOf(node: LayoutCoordinates): Float =
 internal fun Modifier.coverWordsScrollFade(
     effects: SessionScrollEffects?,
     extraAlpha: () -> Float = { 1f },
-    /** Fully gone as its top reaches the bar's foot (the mark), not once it is under it (the title). */
-    goneAtBar: Boolean = false,
+    /**
+     * How much further than its own height it takes to fade: the mark over the title starts to go
+     * as it reaches the bar but leaves with the title, never ahead of it.
+     */
+    trailing: Dp = 0.dp,
     onPlaced: ((top: Float, height: Float) -> Unit)? = null,
 ): Modifier {
     if (effects == null) return this
@@ -258,7 +261,7 @@ internal fun Modifier.coverWordsScrollFade(
         // Where the part sits in the scroll content, kept across recompositions. It only changes
         // when the page lays out again, not as it scrolls, so it is heard on placement.
         val placed = remember { floatArrayOf(Float.NaN, 0f) }
-        fadeLayer(effects, placed, extraAlpha, goneAtBar, onPlaced)
+        fadeLayer(effects, placed, extraAlpha, trailing, onPlaced)
     }
 }
 
@@ -266,7 +269,7 @@ private fun Modifier.fadeLayer(
     effects: SessionScrollEffects,
     placed: FloatArray,
     extraAlpha: () -> Float,
-    goneAtBar: Boolean,
+    trailing: Dp,
     onPlaced: ((top: Float, height: Float) -> Unit)?,
 ): Modifier =
     this
@@ -276,7 +279,7 @@ private fun Modifier.fadeLayer(
             onPlaced?.invoke(placed[0], placed[1])
         }
         .graphicsLayer {
-            val progress = effects.progress(placed[0], placed[1], goneAtBar)
+            val progress = effects.progress(placed[0], placed[1], trailing.toPx())
             alpha = (1f - progress) * extraAlpha()
             if (effects.moves) {
                 val scale = 1f - progress * 0.04f

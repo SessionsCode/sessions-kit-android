@@ -81,6 +81,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import website.sessions.buyer.R
 import website.sessions.buyer.data.absoluteAssetUrl
 import website.sessions.buyer.app.AppPhase
@@ -278,6 +279,20 @@ fun SessionDetailScreen(
             }
         }
         else -> null
+    }
+    // An instructor's sessions: this business's schedule, filtered to them, where the app has one.
+    val openInstructorSchedule: ((String) -> Unit)? = if (offersSchedule && openBusinessPage == null) {
+        { name ->
+            PendingClassSchedule.activityName.value = null
+            PendingClassSchedule.instructorName.value = name
+            // The Schedule is a tab: back to it, rather than stacking a second one over this page.
+            navController.navigate(Routes.SCHEDULE) {
+                popUpTo(navController.graph.findStartDestination().id)
+                launchSingleTop = true
+            }
+        }
+    } else {
+        null
     }
     // Shown only where it goes somewhere, in the preview as on the loaded page.
     val moreFromBusiness = business?.takeIf { openMoreFromBusiness != null }
@@ -698,7 +713,12 @@ fun SessionDetailScreen(
                                     }
                                 }
                             },
-                            onOpenInstructor = { selectedStaff = it },
+                            // Straight to the schedule, filtered to them, where the app has one;
+                            // the chip by the heading is the way to their profile.
+                            onOpenInstructor = { staff ->
+                                val openSchedule = openInstructorSchedule
+                                if (openSchedule != null) openSchedule(staff.name) else selectedStaff = staff
+                            },
                         )
 
                         detail.trailer?.let { trailer ->
@@ -831,7 +851,8 @@ fun SessionDetailScreen(
             timezone = chrome?.timezone,
             onSeeAll = {
                 selectedStaff = null
-                navController.navigate(Routes.SCHEDULE)
+                val openSchedule = openInstructorSchedule
+                if (openSchedule != null) openSchedule(staff.name) else navController.navigate(Routes.SCHEDULE)
             },
             onOpenSession = { ref ->
                 selectedStaff = null
@@ -1343,9 +1364,10 @@ internal fun SessionHero(
                     // Its centre on the photo's foot: lifted by half its ringed height and the gap
                     // above it.
                     .then(if (cropped) Modifier.liftedBy(SessionMarkSize / 2 + 3.dp + Spacing.lg) else Modifier)
-                    // It lifts off on its own as it nears the bar, measured where it is drawn (after
-                    // the lift), and has gone by the time its top reaches the bar's foot.
-                    .coverWordsScrollFade(effects, goneAtBar = true)
+                    // It starts to go as it reaches the bar, measured where it is drawn (after the
+                    // lift), but leaves with the title under it — gone as the bar takes the title, so
+                    // the heading never reads as a name that has lost its mark.
+                    .coverWordsScrollFade(effects, trailing = SessionMarkSize + 6.dp + Spacing.xs * 2)
                     .padding(bottom = Spacing.xs),
             )
             Spacer(Modifier.height(Spacing.xs))

@@ -243,6 +243,15 @@ fun ScheduleScreen(
             searching = searchButton
         }
     }
+    // A session page's "More with <instructor>" or their sheet's See all: this page, filtered to them.
+    val pendingInstructor by PendingClassSchedule.instructorName.collectAsState()
+    LaunchedEffect(pendingInstructor) {
+        pendingInstructor?.let { name ->
+            PendingClassSchedule.instructorName.value = null
+            viewModel.clearFilters()
+            viewModel.toggleInstructor(name)
+        }
+    }
     // A location the opener named: picked once the schedule knows the business's locations.
     var appliedLocation by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(initialLocation, loaded) {
@@ -1021,4 +1030,6 @@ fun ScheduleBookingRow(
  */
 object PendingClassSchedule {
     val activityName = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    /** An instructor's sessions, the same way: iOS's `BuyerRouter.pendingStaffFilter`. */
+    val instructorName = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
 }

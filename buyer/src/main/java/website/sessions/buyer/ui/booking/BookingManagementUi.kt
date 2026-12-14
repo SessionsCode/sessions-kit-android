@@ -126,6 +126,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -1796,11 +1797,11 @@ fun qrBitmap(text: String, size: Int = 720): ImageBitmap {
  * correction leaves room for it.
  */
 @Composable
-private fun CheckInQr(url: String, description: String, booking: ManagedBooking, dimmed: Boolean = false) {
+private fun CheckInQr(url: String, description: String, booking: ManagedBooking, dimmed: Boolean = false, size: Dp = 260.dp) {
     val bitmap = remember(url) { runCatching { qrBitmap(url) }.getOrNull() }
     Box(
         Modifier
-            .size(260.dp)
+            .size(size)
             .clip(RoundedCornerShape(20.dp))
             .background(Color.White)
             .padding(Spacing.md)
@@ -1854,8 +1855,18 @@ private fun GoogleWalletButton(url: String?) {
     )
 }
 
+/**
+ * "Check-in code": the code at the sheet's centre, whose it is over it once there are several, the
+ * spot under it the way a pass prints its seat, then the wallet. iPhone's `CheckInCodeSheet`, the
+ * web's `CheckInQRSheet`.
+ */
 @Composable
-private fun CheckInCodeSheet(booking: ManagedBooking, guests: List<BookedGuest>, onDismiss: () -> Unit, holder: BookedGuest? = null) {
+private fun CheckInCodeSheet(
+    booking: ManagedBooking,
+    guests: List<BookedGuest>,
+    onDismiss: () -> Unit,
+    holder: BookedGuest? = null,
+) {
     val container = Deps.current
     val brand = LocalBrandTheme.current
     val words = addedGuestsWords()
@@ -1870,7 +1881,7 @@ private fun CheckInCodeSheet(booking: ManagedBooking, guests: List<BookedGuest>,
         title = stringResource(if (guests.isEmpty()) R.string.check_in_menu else R.string.check_in_menu_many),
         onDismiss = onDismiss,
     ) {
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xl)) {
             if (guests.isNotEmpty()) {
                 val labels = owners.map { it.second }
                 val whose = stringResource(R.string.check_in_whose_code)
@@ -1885,28 +1896,36 @@ private fun CheckInCodeSheet(booking: ManagedBooking, guests: List<BookedGuest>,
                         }
                     }
                 }
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
                 // Whose code is showing.
-                Text(
-                    owners[shown].first,
-                    style = SessionsType.sectionTitle,
-                    color = brand.surfacePrimaryText,
-                    textAlign = TextAlign.Center,
-                )
-            }
-            Text(stringResource(R.string.check_in_subheading), style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued, textAlign = TextAlign.Center)
-            if (guest == null) {
-                val label = if (holder != null) stringResource(R.string.check_in_qr_label_guest, owners[0].first) else stringResource(R.string.check_in_qr_label)
-                booking.checkInUrl(container.environment.host)?.let { CheckInQr(it, label, booking) }
-            } else {
-                booking.checkInUrl(container.environment.host, bookingId = guest.id)?.let {
-                    CheckInQr(it, stringResource(R.string.check_in_qr_label_guest, owners[shown].first), booking)
+                if (guests.isNotEmpty()) {
+                    Text(
+                        owners[shown].first,
+                        style = SessionsType.rowTitleStrong,
+                        color = brand.surfacePrimaryText,
+                        textAlign = TextAlign.Center,
+                    )
                 }
-            }
-            (if (guest == null) booking.spotLabel else guest.spotLabel)?.let { label ->
-                Row {
-                    Text(stringResource(if (booking.spotIsSeat) R.string.tickets_seat else R.string.manage_spot), style = SessionsType.rowTitle, color = brand.surfacePrimaryTextSubdued)
-                    Spacer(Modifier.width(Spacing.xs))
-                    Text(label, style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText)
+                if (guest == null) {
+                    val label = if (holder != null) stringResource(R.string.check_in_qr_label_guest, owners[0].first) else stringResource(R.string.check_in_qr_label)
+                    booking.checkInUrl(container.environment.host)?.let { CheckInQr(it, label, booking, size = 280.dp) }
+                } else {
+                    booking.checkInUrl(container.environment.host, bookingId = guest.id)?.let {
+                        CheckInQr(it, stringResource(R.string.check_in_qr_label_guest, owners[shown].first), booking, size = 280.dp)
+                    }
+                }
+                (if (guest == null) booking.spotLabel else guest.spotLabel)?.let { label ->
+                    Row(Modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.Bottom) {
+                        Text(
+                            stringResource(if (booking.spotIsSeat) R.string.tickets_seat else R.string.manage_spot).uppercase(),
+                            style = SessionsType.caption.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp),
+                            color = brand.surfacePrimaryTextSubdued,
+                            modifier = Modifier.alignByBaseline(),
+                        )
+                        Spacer(Modifier.width(Spacing.sm))
+                        Text(label, style = SessionsType.heroTitle, color = brand.surfacePrimaryText, modifier = Modifier.alignByBaseline())
+                    }
                 }
             }
             if (guest == null && holder == null) GoogleWalletButton(booking.googleWalletUrl)

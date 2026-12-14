@@ -1,5 +1,8 @@
 package website.sessions.core.design
 
+import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.animation.AnimatedVisibility
@@ -538,10 +541,19 @@ fun Avatar(
                 onError = { failed = true },
             )
         } else {
+            // Sized from the box, not the text around it, and centred on a line box of its own
+            // height: the inherited line height dropped them low in a small mark (16dp beside a
+            // product's subheading).
+            val size = with(LocalDensity.current) { (diameter * 0.4f).toSp() }
             Text(
                 initials.take(2).uppercase(),
-                fontSize = (diameter.value * 0.4f).sp,
-                fontWeight = FontWeight.SemiBold,
+                style = TextStyle(
+                    fontSize = size,
+                    lineHeight = size,
+                    fontWeight = FontWeight.SemiBold,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),
+                ),
                 color = if (onAccent) brand.accent else monogram?.inkColor ?: derivedInk,
             )
         }

@@ -15,10 +15,10 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.semantics.clearAndSetSemantics
 
 /**
  * Material's [ModalBottomSheet], kept below the status bar. The sheet draws
@@ -41,6 +41,12 @@ fun SessionsModalBottomSheet(
      * out above that one, and two handles read as two things to drag.
      */
     showsDragHandle: Boolean = true,
+    /**
+     * False gives the drag handle's strip back to the content, so a sheet that leads with
+     * full-bleed art (a product's hero) runs it to the sheet's top edge and draws its own handle
+     * over it ([SheetDragHandle]). Dragging the sheet down still works from anywhere at its top.
+     */
+    reservesDragHandle: Boolean = true,
     /**
      * Draws the drag handle over the content's top instead of in a band of its own above it, in
      * this colour: a sheet that opens on a photo runs it to the sheet's top edge, under the handle,
@@ -78,7 +84,22 @@ fun SessionsModalBottomSheet(
         shape = shape,
         containerColor = containerColor,
         properties = properties,
-        dragHandle = { Box(Modifier.alpha(if (showsDragHandle) 1f else 0f)) { BottomSheetDefaults.DragHandle() } },
+        dragHandle = if (reservesDragHandle) {
+            { Box(Modifier.alpha(if (showsDragHandle) 1f else 0f)) { BottomSheetDefaults.DragHandle() } }
+        } else {
+            null
+        },
         content = content,
     )
+}
+
+/**
+ * The sheet's drag handle drawn over its content, for a sheet that gives the handle's strip to
+ * full-bleed art ([SessionsModalBottomSheet]'s `reservesDragHandle = false`). Decorative: the
+ * sheet's own X and swipe are the ways out.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SheetDragHandle(modifier: Modifier = Modifier) {
+    Box(modifier.clearAndSetSemantics {}) { BottomSheetDefaults.DragHandle() }
 }

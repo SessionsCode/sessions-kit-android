@@ -302,6 +302,7 @@ internal fun ProductDto.toProduct(): Product {
         // Sized copies of one upload differ only in their query.
         galleryUrls = (media ?: emptyList()).mapNotNull { it.url }
             .filter { url -> url.substringBefore('?') != featuredImage?.url?.substringBefore('?') },
+        mediaUrls = (media ?: emptyList()).mapNotNull { it.url },
         stripePublishableKey = stripePublishableKey,
         priceSubunits = price,
         effectivePriceSubunits = effectivePrice,

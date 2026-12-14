@@ -1,5 +1,9 @@
 package website.sessions.buyer.ui.products
 
+import website.sessions.core.design.initials
+import website.sessions.core.design.Avatar
+import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -218,9 +222,10 @@ internal fun ProductDetailPrice(product: Product, currency: String, taxNote: Str
                 amount = shopPrice(product.effectivePriceSubunits, currency, free),
                 unit = cadence,
                 taxNote = taxNote,
-                amountStyle = TextStyle(fontSize = 34.sp, fontWeight = FontWeight.Bold),
-                unitStyle = TextStyle(fontSize = 18.sp),
-                taxStyle = TextStyle(fontSize = 15.sp),
+                // Type roles, so the price scales with the reader's font size like the rest.
+                amountStyle = SessionsType.pageTitle,
+                unitStyle = SessionsType.rowTitle,
+                taxStyle = SessionsType.rowSubtitle,
                 color = brand.surfacePrimaryText,
                 subdued = brand.surfacePrimaryTextSubdued,
             )
@@ -502,13 +507,21 @@ private fun TimelineStep(continues: Boolean, medallion: @Composable () -> Unit, 
 
 /** The checkout's head: the product's small card, its name, "Pass · Harbour Yoga Downtown". */
 @Composable
-internal fun CheckoutSummaryCard(product: Product, businessName: String?, iconUrl: String?) {
+internal fun CheckoutSummaryCard(
+    product: Product,
+    businessName: String?,
+    iconUrl: String?,
+    /** The card as the way back to the product's sheet beneath: a trailing chevron, and a tap closes the checkout onto it, as a class's booking step goes back to its session. */
+    onBack: (() -> Unit)? = null,
+) {
     val brand = LocalBrandTheme.current
+    val backLabel = stringResource(R.string.session_booking_summary_back)
     Row(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(brand.radii.md))
             .background(brand.surfaceSecondaryBackground)
+            .then(if (onBack == null) Modifier else Modifier.clickable(onClickLabel = backLabel, role = Role.Button, onClick = onBack))
             .padding(Spacing.md)
             .semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.CenterVertically,
@@ -520,14 +533,56 @@ internal fun CheckoutSummaryCard(product: Product, businessName: String?, iconUr
             artUrl = product.imageUrl?.takeIf { it.isNotBlank() },
             size = ProductMiniCardSize.Large,
         )
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(product.name, style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText)
-            Text(
+            ProductSellerLine(
                 listOfNotNull(cardKindLabel(product.kind), businessName).joinToString(" · "),
+                businessName,
+                iconUrl,
                 style = SessionsType.caption,
-                color = brand.surfacePrimaryTextSubdued,
             )
         }
+        if (onBack != null) {
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = brand.surfacePrimaryTextSubdued,
+            )
+        }
+    }
+}
+
+/**
+ * A product's quiet line naming whose it is — "Membership for TREMBLE Ottawa" under its name,
+ * "Membership · TREMBLE Ottawa" on the checkout's card — led by the business's small avatar, as
+ * the web's `ProductSubheading` leads it. The avatar is decoration: the line says the name.
+ */
+@Composable
+internal fun ProductSellerLine(
+    text: String,
+    businessName: String?,
+    iconUrl: String?,
+    modifier: Modifier = Modifier,
+    style: TextStyle = SessionsType.rowSubtitle,
+) {
+    val brand = LocalBrandTheme.current
+    // The web's `tiny` avatar (1rem), growing with the text.
+    val mark = 16.dp * LocalDensity.current.fontScale
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (businessName != null) {
+            Avatar(
+                imageUrl = iconUrl,
+                initials = initials(businessName),
+                diameter = mark,
+                brandFill = true,
+                rounded = true,
+                // Centred on the first line's lowercase letters, however many lines the text wraps to.
+                modifier = Modifier
+                    .alignBy { it.measuredHeight / 2 + (it.measuredHeight * 0.3f).toInt() }
+                    .clearAndSetSemantics {},
+            )
+        }
+        Text(text, style = style, color = brand.surfacePrimaryTextSubdued, modifier = Modifier.alignBy(FirstBaseline))
     }
 }
 

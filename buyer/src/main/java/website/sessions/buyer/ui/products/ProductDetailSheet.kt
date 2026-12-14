@@ -1,5 +1,31 @@
 package website.sessions.buyer.ui.products
 
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.material3.ModalBottomSheetProperties
+import androidx.compose.material3.SheetValue
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import website.sessions.core.design.rememberReduceMotion
+import website.sessions.core.design.SessionsMotion
+import website.sessions.core.design.SessionsIcons
+import website.sessions.core.design.SessionsCloseButton
+import website.sessions.core.design.SheetDragHandle
+import website.sessions.core.design.ProductMiniCardSize
+import website.sessions.buyer.ui.session.rememberSessionScrollEffects
+import website.sessions.buyer.ui.session.SessionCoverBarHeight
+import website.sessions.buyer.ui.session.SessionHeadingFadeSpan
+import website.sessions.buyer.ui.session.SessionPhotoBand
+import website.sessions.buyer.ui.session.coverWordsScrollFade
+import website.sessions.buyer.ui.session.SessionPageBar
+import website.sessions.buyer.ui.session.SessionBarPill
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
@@ -132,11 +158,14 @@ import website.sessions.buyer.ui.checkout.CheckoutPaymentSection
 import website.sessions.buyer.data.TestCard
 
 /**
- * Detail + checkout sheet for a single [Product]. Mirrors the iOS product sheet:
- * hero image, copy, price, the purchase-page blocks (contract, signature,
- * acknowledgement, form fields), optional recurring consent, discount/gift codes,
- * then a native Stripe checkout that routes through [purchaseProduct] and, when a
- * payment intent is returned, the Stripe PaymentSheet + [completeCheckout].
+ * One [Product], as two stacked sheets, as iPhone's and the web's are. The product's sheet opens
+ * on its hero edge to edge (the card on its lit stage, or a good's photo), the name under it, then
+ * the price, the description and what it includes; a bar along its top holds the X and takes the
+ * name over as it scrolls under. Buy (Subscribe) stacks the checkout's own sheet over it: the
+ * purchase-page blocks (contract, signature, acknowledgement, form fields), codes, how it pays and
+ * the recurring consent, with the total and Pay pinned. Pay routes through [purchaseProduct] and,
+ * when a payment intent comes back, the Stripe PaymentSheet and [completeCheckout]. Bought, the
+ * checkout slides away onto the product, which shows the purchase.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -323,15 +352,31 @@ fun ProductDetailSheet(
     val zone = remember(chrome?.timezone) { runCatching { ZoneId.of(chrome?.timezone) }.getOrDefault(ZoneId.systemDefault()) }
     val subheading = productSubheading(product.kind, chrome?.name)
 
-    // Where the sheet is: the product, or its checkout pushed over it (straight there from a
-    // storefront row's Buy). Bought, the checkout closes back onto the product, which shows it.
+    // Whether the checkout's own sheet stands over the product's (straight there from a storefront
+    // row's Buy). Bought, the checkout slides away onto the product, which shows the purchase.
     var atCheckout by rememberSaveable { mutableStateOf(startsAtCheckout && !unavailable && !needsSignIn) }
     var completed by remember { mutableStateOf<CompletedProductPurchase?>(null) }
     var showsSummary by remember { mutableStateOf(false) }
     var showsMore by remember { mutableStateOf(false) }
+    // Pay running holds the checkout up: no swipe or Back sets it down with the order in flight.
+    val checkoutSheet = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = { it != SheetValue.Hidden || !working },
+    )
+    // Bought or put away, the checkout slides down off the product sheet before it goes.
+    fun closeCheckout() {
+        showsSummary = false
+        scope.launch { checkoutSheet.hide() }.invokeOnCompletion { atCheckout = false }
+    }
+    val checkoutTitle = stringResource(R.string.product_card_checkout_title)
     val term = LocalVocabulary.current.session
     val testMode = TestCard.isTestMode(product.stripePublishableKey)
     val iconUrl = chrome?.iconUrl
+    // A good leads with its featured photo, else its first (the web's sheet does the same), and its
+    // gallery keeps every photo; a card product's photos are those beyond its card's art.
+    val physical = product.kind == ProductKind.Physical
+    val leadPhoto = if (physical) (product.imageUrl?.takeIf { it.isNotBlank() } ?: product.mediaUrls.firstOrNull()) else null
+    val gallery = if (physical) product.mediaUrls else product.galleryUrls
 
     fun requestSignIn() = session.requestSignIn(SignInIntent.Purpose(SignInPurpose.buy(product.name, chrome?.name)))
     fun beginCheckout() { if (needsSignIn) requestSignIn() else atCheckout = true }
@@ -346,8 +391,7 @@ fun ProductDetailSheet(
             confirmationCode = confirmationCode,
             wasGift = isGift,
         )
-        showsSummary = false
-        atCheckout = false
+        closeCheckout()
         success = true
         events.purchased(product.id.raw, product.name)
     }
@@ -414,414 +458,293 @@ fun ProductDetailSheet(
         }
     }
 
-    BackHandler(enabled = atCheckout) { if (showsSummary) showsSummary = false else atCheckout = false }
     // A refusal is said in the sheet under the order summary: put it away so the buyer reads it.
     LaunchedEffect(error) { if (error != null) showsSummary = false }
 
     val books = (product.kind == ProductKind.Pass || product.kind == ProductKind.Membership) && completed?.wasGift != true
     val bookAndClose: (() -> Unit)? = onBook?.let { book -> { onDismiss(); book() } }
+    // The X and Done slide the sheet down, as a swipe or Back does, before it goes.
+    fun close() {
+        scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
+    }
+    val reduceMotion = rememberReduceMotion()
 
+    // What checkout asks for, top to bottom: the product, For me / As a gift and the recipient,
+    // the alias, the purchase blocks, codes, how it pays, the renewal consent and a guest's details.
+    val checkoutBody: @Composable ColumnScope.() -> Unit = {
+        // The card goes back to the product beneath, as the X does — never while paying.
+        CheckoutSummaryCard(product, chrome?.name, iconUrl, onBack = { if (!working) closeCheckout() })
+        if (showsGiftChoice) {
+            GiftModeChip(isGift, giftFirst = product.kind == ProductKind.GiftCard, onChange = { isGift = it })
+        }
+        if (!needsSignIn && (showsGiftChoice || isGift)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                AnimatedVisibility(visible = isGift, enter = sessionsEnter(), exit = sessionsExit()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        Text(stringResource(R.string.product_gift_heading), style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText)
+                        OutlinedTextField(
+                            value = recipientName,
+                            onValueChange = { recipientName = it },
+                            shape = brandFieldShape(),
+                            label = { Text(stringResource(R.string.product_gift_recipient_name)) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        OutlinedTextField(
+                            value = recipientEmail,
+                            onValueChange = { recipientEmail = it },
+                            shape = brandFieldShape(),
+                            label = { Text(stringResource(R.string.product_gift_recipient_email)) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        OutlinedTextField(
+                            value = giftMessage,
+                            onValueChange = { giftMessage = it },
+                            shape = brandFieldShape(),
+                            label = { Text(stringResource(R.string.product_gift_message)) },
+                            minLines = 2,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        GiftSendScheduleField(
+                            scheduled = giftScheduled,
+                            onScheduledChange = { giftScheduled = it },
+                            sendAt = giftSendAt,
+                            onSendAtChange = { giftSendAt = it },
+                        )
+                    }
+                }
+            }
+        }
+
+        if (!needsSignIn) {
+            AnimatedVisibility(visible = showsLeaderboardAlias, enter = sessionsEnter(), exit = sessionsExit()) {
+                OutlinedTextField(
+                    value = leaderboardAlias,
+                    onValueChange = { leaderboardAlias = it },
+                    shape = brandFieldShape(),
+                    label = { Text(stringResource(R.string.product_leaderboard_alias_label)) },
+                    supportingText = {
+                        Text(
+                            aliasBoards.singleOrNull()?.let {
+                                stringResource(R.string.product_leaderboard_alias_help_named, it.name)
+                            } ?: stringResource(R.string.product_leaderboard_alias_help),
+                        )
+                    },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+
+        if (!needsSignIn && blocks.rendered.isNotEmpty()) {
+            // Answers merge back over every block, so a consent block the
+            // gift hid is still there if the buyer switches back.
+            PurchaseBlocksForm(
+                answers = blocks,
+                onChange = { allBlocks = it.copy(blocks = allBlocks.blocks) },
+                businessName = chrome?.name.orEmpty(),
+            )
+        }
+
+        // Codes sit behind one "Add a code" row, after the purchase blocks
+        // and before the renewal consent — iOS's placement, and the web's
+        // collapsed CheckoutCodes. An applied code always shows.
+        if (!needsSignIn && showsCodes) {
+            var codesOpen by remember { mutableStateOf(false) }
+            val allApplied = appliedDiscountCode != null && appliedGiftCardCode != null
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                if (!allApplied) {
+                    Row(
+                        Modifier
+                            .clickable { codesOpen = !codesOpen }
+                            .padding(vertical = Spacing.xs),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                    ) {
+                        Icon(
+                            if (codesOpen) Icons.Filled.KeyboardArrowDown else Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = brand.accentText,
+                        )
+                        Text(
+                            stringResource(R.string.session_booking_add_code),
+                            style = SessionsType.caption.copy(fontWeight = FontWeight.SemiBold),
+                            color = brand.accentText,
+                        )
+                    }
+                }
+                if (appliedDiscountCode != null || codesOpen) {
+                    CodeEntry(
+                        label = stringResource(R.string.checkout_discount_code),
+                        value = discountCode,
+                        onValueChange = { discountCode = it },
+                        applied = appliedDiscountCode,
+                        error = discountCodeError?.resolve(),
+                        applying = applyingCode,
+                        onApply = { applyCode(giftCard = false) },
+                        onRemove = { appliedDiscountCode = null; discountCodeError = null },
+                    )
+                }
+                if (appliedGiftCardCode != null || codesOpen) {
+                    CodeEntry(
+                        label = stringResource(R.string.checkout_gift_card_code),
+                        value = giftCardCode,
+                        onValueChange = { giftCardCode = it },
+                        applied = appliedGiftCardCode,
+                        error = giftCardCodeError?.resolve(),
+                        applying = applyingCode,
+                        onApply = { applyCode(giftCard = true) },
+                        onRemove = { appliedGiftCardCode = null; giftCardCodeError = null },
+                    )
+                }
+            }
+        }
+
+        if (!needsSignIn && givenAway) {
+            Text(
+                stringResource(R.string.products_gifted_membership_note),
+                style = SessionsType.caption,
+                color = brand.surfacePrimaryTextSubdued,
+            )
+        }
+
+        // How Buy / Subscribe pays, before it's tapped: the web's Payment section,
+        // iPhone's too. The card is entered on Stripe's sheet next, and nothing is
+        // charged until it's confirmed there. Shown once the server has priced the
+        // basket, so a code that covers it all never shows it only to take it away.
+        AnimatedVisibility(
+            visible = !needsSignIn && showsCardPayment(unavailable, preview?.amountDue),
+            enter = sessionsEnter(),
+            exit = sessionsExit(),
+        ) {
+            CheckoutPaymentSection(
+                tagsCardRow = true,
+                testMode = TestCard.isTestMode(product.stripePublishableKey),
+                testCard = testCard,
+                onTestCardChange = { testCard = it },
+                enabled = !working,
+            )
+        }
+
+        if (!needsSignIn && isMembership && needsConsent && !blocksCarryConsent) {
+            // One toggleable row, so TalkBack reads the authorization as the
+            // switch's name (the email opt-in's `SwitchRow` does the same).
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .toggleable(value = consent, role = Role.Switch, onValueChange = { consent = it }),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // The authorization itself, as iPhone and the web's default consent block word it.
+                Text(
+                    membershipBillingConsentDefault(minimumTerm),
+                    style = SessionsType.caption,
+                    color = brand.surfacePrimaryTextSubdued,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(Spacing.md))
+                Switch(
+                    checked = consent,
+                    onCheckedChange = null,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = brand.accentOn,
+                        checkedTrackColor = brand.accent,
+                    ),
+                )
+            }
+        }
+
+        // A guest's own details, the last thing filled in before the price — iPhone's order.
+        val currentGuest = guest
+        if (asGuest && currentGuest != null) GuestBuyerForm(currentGuest, onChange = { guest = it })
+    }
+    // The product, as the session page draws a session: its hero edge to edge across the sheet's
+    // top (the card on its lit stage, or a good's photo), the name under it, then the price, what
+    // it is and what it includes. A bar along the sheet's top holds only its X over the hero, and
+    // takes the name over once it has scrolled under it. Buy stacks the checkout over this sheet.
     SessionsModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = brand.surfacePrimaryBackground,
         shape = brandSheetShape(),
+        // The hero runs to the sheet's top edge; its handle is drawn over it.
+        reservesDragHandle = false,
     ) {
-        // At checkout the bar's summary raises the itemized order out of the bar as a tray over the
-        // dimmed sheet, as the session checkout and add-places do.
-        SummaryTrayScaffold(
-            open = showsSummary,
-            onOpenChange = { showsSummary = it },
-            trayLabel = stringResource(R.string.product_card_checkout_order_summary),
-            enabled = atCheckout,
-            tray = { ProductOrderSummary(product, preview, chrome?.name, iconUrl, currency) },
-            surface = brand.surfacePrimaryBackground,
-            // Paying: the progress line runs along the bar (or the order summary, which Pay keeps
-            // up) — never while Stripe's own sheet stands over the checkout.
-            busy = atCheckout && working && !checkout.isPresentingPayment,
-            modifier = Modifier.fillMaxWidth().semantics { paneTitle = product.name },
-            bar = {
-                PinnedActionBar {
-                    Column(Modifier.animateContentSize(), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        Column(Modifier.fillMaxWidth().fillMaxHeight().semantics { paneTitle = product.name }) {
+            Box(Modifier.fillMaxWidth().weight(1f)) {
+                val scroll = rememberScrollState()
+                val effects = rememberSessionScrollEffects(scroll, SessionCoverBarHeight, reduceMotion)
+                val titleGone by remember(effects) { derivedStateOf { effects.titleProgress() >= 0.5f } }
+                // The title finishes fading once the bar has taken it, so it never reads twice.
+                val handoff by animateFloatAsState(
+                    if (titleGone) 0f else 1f,
+                    tween(if (reduceMotion) SessionsMotion.REDUCED_MS else 180),
+                    label = "product-heading-handoff",
+                )
+                val photo = leadPhoto != null
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val heroHeight = SessionCoverBarHeight + maxWidth * 3f / 4f
+                    // Just enough scroll for the bar to take the name over, however short the
+                    // product: the name's distance to the bar, plus the fade. Measured once the name
+                    // is laid out (its top never depends on this), estimated from the hero until then.
+                    val density = LocalDensity.current
+                    val titleTop = effects.titleTop.takeUnless { it.isNaN() }?.let { with(density) { it.toDp() } }
+                        ?: ((if (product.kind == ProductKind.Physical && !photo) SessionCoverBarHeight else heroHeight) + Spacing.lg)
+                    val runway = maxHeight + (titleTop - SessionCoverBarHeight).coerceAtLeast(0.dp) + SessionHeadingFadeSpan
+                    Column(
+                        Modifier
+                            .fillMaxSize()
+                            .verticalScroll(scroll)
+                            .onPlaced { effects.content = it }
+                            .heightIn(min = runway)
+                            .padding(bottom = Spacing.xl),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.lg),
+                    ) {
                         when {
-                            completed != null -> {
-                                if (books && bookAndClose != null) {
-                                    SessionsButton(bookLabel(term), onClick = bookAndClose)
-                                } else {
-                                    SessionsButton(stringResource(R.string.common_done), onClick = onDismiss)
-                                }
-                            }
-                            product.soldOut -> SessionsButton(stringResource(R.string.products_sold_out), onClick = {}, enabled = false)
-                            product.firstTimeOnly -> {
-                                SessionsButton(stringResource(R.string.products_first_time_only), onClick = {}, enabled = false)
-                                Text(
-                                    // The price board's tooltip says the same, naming the business.
-                                    chrome?.name?.let { stringResource(R.string.products_first_time_only_explainer, it) }
-                                        ?: stringResource(R.string.products_first_time_only_reason),
-                                    style = SessionsType.caption,
-                                    color = brand.surfacePrimaryTextSubdued,
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                            }
-                            !atCheckout -> {
-                                // The verb alone, as the web's and iPhone's product sheets say it: the
-                                // price stands over it, and checkout's Subscribe carries the amount and
-                                // its period ("$168.37/month").
-                                val subscribes = isMembership && !givenAway
-                                val label = stringResource(if (subscribes) R.string.product_subscribe else R.string.product_detail_buy)
-                                SessionsButton(
-                                    label,
-                                    onClick = { beginCheckout() },
-                                )
-                            }
-                            else -> {
-                                val subscribes = isMembership && !givenAway
-                                val due = preview?.amountDue
-                                // "/month" after the amount only while today's charge is what renews: a
-                                // gift card or discount comes off the first period alone.
-                                val carriesPeriod = subscribes && preview?.reducesTodaysCharge != true
-                                // The amount due once the order is priced (tax in); until then the list
-                                // price, which says "+ tax" where checkout will add it — on one line.
-                                val amount = when {
-                                    due == 0 -> null
-                                    due != null -> Money.format(due, currency).let { if (carriesPeriod) priceWithCadence(it, product) else it }
-                                    product.effectivePriceSubunits > 0 -> priceLineText(
-                                        listAmount,
-                                        if (subscribes) priceWithCadence("", product) else null,
-                                        taxNote,
-                                    )
-                                    else -> null
-                                }
-                                // A membership's checkout subscribes, as the web's does: "Subscribe | $168.37/month".
-                                val payVerb = stringResource(if (subscribes) R.string.product_subscribe else R.string.product_card_checkout_pay)
-                                val summaryLabel = stringResource(R.string.product_card_checkout_order_summary)
-                                // The session checkout's bar: the total on one line, its chevron beside the
-                                // label, raising the itemized order; Pay full width under it.
-                                // The recurring line under Total: "Then $50/month" once a gift card or
-                                // discount took today's charge below what renews. Otherwise none: Total
-                                // already says "$168.37/month", and the period is said once.
-                                val cycle = billingCycleOf(product.billingInterval, product.billingCount)
-                                val recurringLine = when {
-                                    !subscribes || cycle == null || carriesPeriod -> null
-                                    else -> stringResource(
-                                        R.string.product_checkout_renews_then,
-                                        priceLineText(listAmount, priceWithCadence("", product), taxNote),
-                                    )
-                                }
-                                // TalkBack hears the amount once, here, with "per month" spoken, and today's
-                                // charge before what renews: "Total, $30.00, Then $50 per month + tax".
-                                val totalLabel = stringResource(R.string.session_booking_total)
-                                val spokenAmount = amount?.let {
-                                    val money = Money.format(due ?: product.effectivePriceSubunits, currency)
-                                    listOfNotNull(if (carriesPeriod) spokenPrice(money, product) else money, taxNote.takeIf { due == null }).joinToString(" ")
-                                } ?: stringResource(R.string.common_free)
-                                val spokenRenewal = if (recurringLine == null) null else stringResource(
-                                    R.string.product_checkout_renews_then,
-                                    listOfNotNull(spokenPrice(listAmount, product), taxNote).joinToString(" "),
-                                )
-                                // Why Subscribe is off, when the buyer can fix it — the same reasons, in
-                                // the same place (the bar's line, over the button), as the web, the
-                                // embeds and iPhone: the required items, the gift's recipient, a guest's
-                                // details.
-                                val blockedReason = when {
-                                    needsSignIn || working -> null
-                                    !blocks.readyToBuy(needsConsent, consent) -> stringResource(R.string.purchase_blocks_incomplete_hint)
-                                    isGift && !giftComplete -> stringResource(R.string.product_checkout_blocked_gift_recipient)
-                                    asGuest && guest?.isComplete != true -> stringResource(R.string.product_checkout_blocked_buyer_details)
-                                    else -> null
-                                }
-                                // Until the server has priced it with its tax, Total is a placeholder the
-                                // size of the taxed figure, never "$149/month + tax" turning into
-                                // "$168.37/month" (iPhone, the web and the embed hold it too).
-                                val pricingTax = taxNote != null && due == null && !previewSettled && !needsSignIn && !unavailable
-                                SummaryToggleRow(
-                                    label = totalLabel,
-                                    value = if (pricingTax) {
-                                        // A stand-in as wide as the taxed figure (a total with tax has cents).
-                                        Money.format(product.effectivePriceSubunits, currency).let { if (carriesPeriod) priceWithCadence(it, product) else it }
-                                    } else {
-                                        amount ?: stringResource(R.string.common_free)
-                                    },
-                                    valuePending = pricingTax,
-                                    open = showsSummary,
-                                    onToggle = { showsSummary = !showsSummary },
-                                    onClickLabel = summaryLabel,
-                                    // What renews after a reduced first charge is never hidden.
-                                    detail = recurringLine ?: blockedReason,
-                                    spokenDescription = listOfNotNull(totalLabel, spokenAmount.takeUnless { pricingTax }, spokenRenewal, blockedReason).joinToString(", "),
-                                    // Said politely as it changes, as the caption under Pay used to be: the
-                                    // reason going away, or a price the quote settled.
-                                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                                )
-                                SessionsButton(
-                                    text = payVerb,
-                                    // The amount is the bar's, heard there: Subscribe is its verb, as on iPhone.
-                                    // A dimmed one says why.
-                                    contentDescription = listOfNotNull(payVerb, blockedReason).joinToString(", "),
-                                    onClick = { pay() },
-                                    enabled = !working &&
-                                        (needsSignIn || (blocks.readyToBuy(needsConsent, consent) && (!isGift || giftComplete) && (!asGuest || guest?.isComplete == true))),
-                                    loading = working,
-                                )
-                                InlineError(error?.resolve())
-                            }
-                        }
-                    }
-                }
-            },
-        ) {
-            AnimatedContent(
-                targetState = atCheckout,
-                transitionSpec = {
-                    // A push forward into the checkout, back out of it.
-                    val forward = targetState
-                    (slideInHorizontally { if (forward) it else -it / 3 } + fadeIn()) togetherWith
-                        (slideOutHorizontally { if (forward) -it / 3 else it } + fadeOut())
-                },
-                label = "product-sheet-stage",
-            ) { checkoutStage ->
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
-                        .padding(bottom = Spacing.lg)
-                        .animateContentSize(),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.md),
-                ) {
-                    if (checkoutStage) {
-                        Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = { atCheckout = false }) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back))
-                            }
-                            Text(
-                                stringResource(R.string.product_card_checkout_title),
-                                style = SessionsType.sectionTitle,
-                                color = brand.surfacePrimaryText,
-                                modifier = Modifier.semantics { heading() },
+                            photo -> SessionPhotoBand(
+                                url = leadPhoto,
+                                placeholderUrl = null,
+                                thumbHash = null,
+                                topInset = SessionCoverBarHeight,
+                                effects = effects,
                             )
+                            product.kind != ProductKind.Physical -> ProductCardStage(
+                                // A picture of what the name under it says: not read (the web's
+                                // stage is aria-hidden too).
+                                Modifier.heightIn(min = heroHeight).clearAndSetSemantics {},
+                                fullBleed = true,
+                                topInset = SessionCoverBarHeight,
+                            ) { ProductOfferCard(product, chrome?.name, iconUrl, currency, zone) }
+                            else -> Spacer(Modifier.height(SessionCoverBarHeight))
                         }
-                        Column(Modifier.padding(horizontal = Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                            CheckoutSummaryCard(product, chrome?.name, iconUrl)
-                            if (showsGiftChoice) {
-                                GiftModeChip(isGift, giftFirst = product.kind == ProductKind.GiftCard, onChange = { isGift = it })
-                            }
-                            if (!needsSignIn && (showsGiftChoice || isGift)) {
-                                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                                    AnimatedVisibility(visible = isGift, enter = sessionsEnter(), exit = sessionsExit()) {
-                                        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                                            Text(stringResource(R.string.product_gift_heading), style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText)
-                                            OutlinedTextField(
-                                                value = recipientName,
-                                                onValueChange = { recipientName = it },
-                                                shape = brandFieldShape(),
-                                                label = { Text(stringResource(R.string.product_gift_recipient_name)) },
-                                                singleLine = true,
-                                                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-                                                modifier = Modifier.fillMaxWidth(),
-                                            )
-                                            OutlinedTextField(
-                                                value = recipientEmail,
-                                                onValueChange = { recipientEmail = it },
-                                                shape = brandFieldShape(),
-                                                label = { Text(stringResource(R.string.product_gift_recipient_email)) },
-                                                singleLine = true,
-                                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                                                modifier = Modifier.fillMaxWidth(),
-                                            )
-                                            OutlinedTextField(
-                                                value = giftMessage,
-                                                onValueChange = { giftMessage = it },
-                                                shape = brandFieldShape(),
-                                                label = { Text(stringResource(R.string.product_gift_message)) },
-                                                minLines = 2,
-                                                modifier = Modifier.fillMaxWidth(),
-                                            )
-                                            GiftSendScheduleField(
-                                                scheduled = giftScheduled,
-                                                onScheduledChange = { giftScheduled = it },
-                                                sendAt = giftSendAt,
-                                                onSendAtChange = { giftSendAt = it },
-                                            )
-                                        }
-                                    }
+                        ProductHeading(
+                            name = product.name,
+                            subheading = subheading,
+                            badge = when {
+                                completed != null -> boughtTag(product, completed!!) to StatusTone.Positive
+                                product.soldOut -> stringResource(R.string.products_sold_out) to StatusTone.Neutral
+                                else -> null
+                            },
+                            businessName = chrome?.name,
+                            iconUrl = iconUrl,
+                            modifier = Modifier
+                                .padding(horizontal = Spacing.lg)
+                                .coverWordsScrollFade(effects, extraAlpha = { handoff }) { top, height ->
+                                    effects.titleTop = top
+                                    effects.titleHeight = height
                                 }
-                            }
-
-                            if (!needsSignIn) {
-                                AnimatedVisibility(visible = showsLeaderboardAlias, enter = sessionsEnter(), exit = sessionsExit()) {
-                                    OutlinedTextField(
-                                        value = leaderboardAlias,
-                                        onValueChange = { leaderboardAlias = it },
-                                        shape = brandFieldShape(),
-                                        label = { Text(stringResource(R.string.product_leaderboard_alias_label)) },
-                                        supportingText = {
-                                            Text(
-                                                aliasBoards.singleOrNull()?.let {
-                                                    stringResource(R.string.product_leaderboard_alias_help_named, it.name)
-                                                } ?: stringResource(R.string.product_leaderboard_alias_help),
-                                            )
-                                        },
-                                        singleLine = true,
-                                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-                                        modifier = Modifier.fillMaxWidth(),
-                                    )
-                                }
-                            }
-
-                            if (!needsSignIn && blocks.rendered.isNotEmpty()) {
-                                // Answers merge back over every block, so a consent block the
-                                // gift hid is still there if the buyer switches back.
-                                PurchaseBlocksForm(
-                                    answers = blocks,
-                                    onChange = { allBlocks = it.copy(blocks = allBlocks.blocks) },
-                                    businessName = chrome?.name.orEmpty(),
-                                )
-                            }
-
-                            // Codes sit behind one "Add a code" row, after the purchase blocks
-                            // and before the renewal consent — iOS's placement, and the web's
-                            // collapsed CheckoutCodes. An applied code always shows.
-                            if (!needsSignIn && showsCodes) {
-                                var codesOpen by remember { mutableStateOf(false) }
-                                val allApplied = appliedDiscountCode != null && appliedGiftCardCode != null
-                                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                                    if (!allApplied) {
-                                        Row(
-                                            Modifier
-                                                .clickable { codesOpen = !codesOpen }
-                                                .padding(vertical = Spacing.xs),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-                                        ) {
-                                            Icon(
-                                                if (codesOpen) Icons.Filled.KeyboardArrowDown else Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                                contentDescription = null,
-                                                tint = brand.accentText,
-                                            )
-                                            Text(
-                                                stringResource(R.string.session_booking_add_code),
-                                                style = SessionsType.caption.copy(fontWeight = FontWeight.SemiBold),
-                                                color = brand.accentText,
-                                            )
-                                        }
-                                    }
-                                    if (appliedDiscountCode != null || codesOpen) {
-                                        CodeEntry(
-                                            label = stringResource(R.string.checkout_discount_code),
-                                            value = discountCode,
-                                            onValueChange = { discountCode = it },
-                                            applied = appliedDiscountCode,
-                                            error = discountCodeError?.resolve(),
-                                            applying = applyingCode,
-                                            onApply = { applyCode(giftCard = false) },
-                                            onRemove = { appliedDiscountCode = null; discountCodeError = null },
-                                        )
-                                    }
-                                    if (appliedGiftCardCode != null || codesOpen) {
-                                        CodeEntry(
-                                            label = stringResource(R.string.checkout_gift_card_code),
-                                            value = giftCardCode,
-                                            onValueChange = { giftCardCode = it },
-                                            applied = appliedGiftCardCode,
-                                            error = giftCardCodeError?.resolve(),
-                                            applying = applyingCode,
-                                            onApply = { applyCode(giftCard = true) },
-                                            onRemove = { appliedGiftCardCode = null; giftCardCodeError = null },
-                                        )
-                                    }
-                                }
-                            }
-
-                            if (!needsSignIn && givenAway) {
-                                Text(
-                                    stringResource(R.string.products_gifted_membership_note),
-                                    style = SessionsType.caption,
-                                    color = brand.surfacePrimaryTextSubdued,
-                                )
-                            }
-
-                            // How Buy / Subscribe pays, before it's tapped: the web's Payment section,
-                            // iPhone's too. The card is entered on Stripe's sheet next, and nothing is
-                            // charged until it's confirmed there. Shown once the server has priced the
-                            // basket, so a code that covers it all never shows it only to take it away.
-                            AnimatedVisibility(
-                                visible = !needsSignIn && showsCardPayment(unavailable, preview?.amountDue),
-                                enter = sessionsEnter(),
-                                exit = sessionsExit(),
-                            ) {
-                                CheckoutPaymentSection(
-                                    tagsCardRow = true,
-                                    testMode = TestCard.isTestMode(product.stripePublishableKey),
-                                    testCard = testCard,
-                                    onTestCardChange = { testCard = it },
-                                    enabled = !working,
-                                )
-                            }
-
-                            if (!needsSignIn && isMembership && needsConsent && !blocksCarryConsent) {
-                                // One toggleable row, so TalkBack reads the authorization as the
-                                // switch's name (the email opt-in's `SwitchRow` does the same).
-                                Row(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .toggleable(value = consent, role = Role.Switch, onValueChange = { consent = it }),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    // The authorization itself, as iPhone and the web's default consent block word it.
-                                    Text(
-                                        membershipBillingConsentDefault(minimumTerm),
-                                        style = SessionsType.caption,
-                                        color = brand.surfacePrimaryTextSubdued,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    Spacer(Modifier.width(Spacing.md))
-                                    Switch(
-                                        checked = consent,
-                                        onCheckedChange = null,
-                                        colors = SwitchDefaults.colors(
-                                            checkedThumbColor = brand.accentOn,
-                                            checkedTrackColor = brand.accent,
-                                        ),
-                                    )
-                                }
-                            }
-
-                            // A guest's own details, the last thing filled in before the price — iPhone's order.
-                            val currentGuest = guest
-                            if (asGuest && currentGuest != null) GuestBuyerForm(currentGuest, onChange = { guest = it })
-                        }
-                    } else {
-                        if (product.kind == ProductKind.Physical && !product.imageUrl.isNullOrBlank()) {
-                            AsyncImage(
-                                model = product.imageUrl,
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxWidth().height(ProductHeroHeight),
-                            )
-                        }
-                        Column(Modifier.padding(horizontal = Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(product.name, style = SessionsType.sectionTitle, color = brand.surfacePrimaryText, modifier = Modifier.semantics { heading() })
-                                // Wraps, so a long "Pass for …" puts the tag on the next line rather than squeezing it to a column.
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                                    verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-                                ) {
-                                    subheading?.let {
-                                        Text(it, style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued, modifier = Modifier.align(Alignment.CenterVertically))
-                                    }
-                                    val done = completed
-                                    when {
-                                        done != null -> StatusBadge(boughtTag(product, done), StatusTone.Positive)
-                                        product.soldOut -> StatusBadge(stringResource(R.string.products_sold_out), StatusTone.Neutral)
-                                        product.introOffer -> StatusBadge(stringResource(R.string.products_intro_offer), StatusTone.Positive)
-                                    }
-                                }
-                            }
-                            if (product.kind != ProductKind.Physical) {
-                                ProductCardStage { ProductOfferCard(product, chrome?.name, iconUrl, currency, zone) }
-                            }
+                                // Once the bar has taken the name, the faded copy isn't read twice.
+                                .then(if (titleGone) Modifier.clearAndSetSemantics {} else Modifier),
+                        )
+                        Column(
+                            Modifier.padding(horizontal = Spacing.lg).animateContentSize(),
+                            verticalArrangement = Arrangement.spacedBy(Spacing.lg),
+                        ) {
                             val done = completed
                             if (done != null) {
                                 ProductPurchasedArea(product, done, currency, if (books) bookAndClose else null)
@@ -829,15 +752,231 @@ fun ProductDetailSheet(
                                 AboutProductRow(product.kind, product.description?.let(::plainMarkdown), onClick = { showsMore = true })
                             } else {
                                 ProductDetailPrice(product, currency, taxNote, minimumTerm?.let(shopCopy::minimumTerm), spokenListPrice)
-                                ProductFactList(productFacts(product, currency, zone))
+                                // What it is, then what it includes: the description leads the facts.
                                 product.description?.takeIf { it.isNotBlank() }?.let { MarkdownText(it, style = SessionsType.rowSubtitle) }
-                                ProductGallery(product.galleryUrls)
+                                ProductFactList(productFacts(product, currency, zone))
+                                ProductGallery(gallery)
                             }
                         }
                     }
                 }
+                SessionPageBar(
+                    statusBarInset = 0.dp,
+                    takesOver = titleGone,
+                    overPhoto = photo,
+                    reduceMotion = reduceMotion,
+                    onBack = { close() },
+                    onShare = null,
+                    backLabel = stringResource(R.string.common_close),
+                    navigationIcon = SessionsIcons.Close,
+                    surface = brand.surfacePrimaryBackground,
+                    pill = {
+                        SessionBarPill(
+                            chrome?.name,
+                            iconUrl,
+                            product.name,
+                            subheading,
+                            mark = {
+                                ProductMiniCard(
+                                    product.kind.cardKind,
+                                    ProductCardIssuer(chrome?.name.orEmpty(), iconUrl),
+                                    artUrl = product.imageUrl?.takeIf { it.isNotBlank() },
+                                    size = ProductMiniCardSize.Row,
+                                )
+                            },
+                        )
+                    },
+                    modifier = Modifier.align(Alignment.TopCenter),
+                )
+                // The sheet's handle, over the hero; it steps aside once the bar takes the name, and
+                // while the checkout stands over this sheet (one handle, Checkout's).
+                val handleAlpha by animateFloatAsState(if (titleGone || atCheckout) 0f else 1f, label = "product-handle")
+                SheetDragHandle(Modifier.align(Alignment.TopCenter).graphicsLayer { alpha = handleAlpha })
             }
+            PinnedActionBar {
+                Column(Modifier.animateContentSize(), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    when {
+                        completed != null -> {
+                            if (books && bookAndClose != null) {
+                                SessionsButton(bookLabel(term), onClick = bookAndClose)
+                            } else {
+                                SessionsButton(stringResource(R.string.common_done), onClick = { close() })
+                            }
+                        }
+                        product.soldOut -> SessionsButton(stringResource(R.string.products_sold_out), onClick = {}, enabled = false)
+                        product.firstTimeOnly -> {
+                            SessionsButton(stringResource(R.string.products_first_time_only), onClick = {}, enabled = false)
+                            Text(
+                                // The price board's tooltip says the same, naming the business.
+                                chrome?.name?.let { stringResource(R.string.products_first_time_only_explainer, it) }
+                                    ?: stringResource(R.string.products_first_time_only_reason),
+                                style = SessionsType.caption,
+                                color = brand.surfacePrimaryTextSubdued,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        else -> {
+                            // The verb alone, as the web's and iPhone's product sheets say it: the
+                            // price stands over it, and checkout's Subscribe carries the amount and
+                            // its period ("$168.37/month").
+                            val subscribes = isMembership && !givenAway
+                            val label = stringResource(if (subscribes) R.string.product_subscribe else R.string.product_detail_buy)
+                            SessionsButton(
+                                label,
+                                onClick = { beginCheckout() },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
 
+    if (atCheckout) {
+        // The checkout, stacked over the product as the session's checkout stacks over "Your
+        // booking": its own sheet, headed Checkout, the X leading back to the product.
+        SessionsModalBottomSheet(
+            onDismissRequest = { if (!working) closeCheckout() },
+            sheetState = checkoutSheet,
+            containerColor = brand.surfacePrimaryBackground,
+            shape = brandSheetShape(),
+            // Back is the sheet's own (below), so the tray's handler, registered after it, puts the
+            // tray away first, and nothing closes the checkout while Pay runs.
+            properties = ModalBottomSheetProperties(shouldDismissOnBackPress = false),
+        ) {
+            BackHandler { if (!working) closeCheckout() }
+            Column(Modifier.fillMaxWidth()) {
+            // One header row above the scroll, so the X stays in reach on a long contract: the X
+            // leading, as the session checkout's, then the heading. It holds still while Pay runs.
+            Row(Modifier.padding(start = Spacing.xs, end = Spacing.lg), verticalAlignment = Alignment.CenterVertically) {
+                SessionsCloseButton(onClick = { closeCheckout() }, enabled = !working)
+                Text(
+                    checkoutTitle,
+                    style = SessionsType.sectionTitle,
+                    color = brand.surfacePrimaryText,
+                    modifier = Modifier.weight(1f).semantics { heading() },
+                )
+            }
+            // The bar's summary raises the itemized order out of the bar as a tray over the dimmed
+            // sheet, as the session checkout and add-places do.
+            SummaryTrayScaffold(
+                open = showsSummary,
+                onOpenChange = { showsSummary = it },
+                trayLabel = stringResource(R.string.product_card_checkout_order_summary),
+                tray = { ProductOrderSummary(product, preview, chrome?.name, iconUrl, currency) },
+                surface = brand.surfacePrimaryBackground,
+                // Paying: the progress line runs along the bar (or the order summary, which Pay keeps
+                // up) — never while Stripe's own sheet stands over the checkout.
+                busy = working && !checkout.isPresentingPayment,
+                modifier = Modifier.fillMaxWidth().weight(1f, fill = false).semantics { paneTitle = checkoutTitle },
+                bar = {
+                    PinnedActionBar {
+                        Column(Modifier.animateContentSize(), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        val subscribes = isMembership && !givenAway
+                        val due = preview?.amountDue
+                        // "/month" after the amount only while today's charge is what renews: a
+                        // gift card or discount comes off the first period alone.
+                        val carriesPeriod = subscribes && preview?.reducesTodaysCharge != true
+                        // The amount due once the order is priced (tax in); until then the list
+                        // price, which says "+ tax" where checkout will add it — on one line.
+                        val amount = when {
+                            due == 0 -> null
+                            due != null -> Money.format(due, currency).let { if (carriesPeriod) priceWithCadence(it, product) else it }
+                            product.effectivePriceSubunits > 0 -> priceLineText(
+                                listAmount,
+                                if (subscribes) priceWithCadence("", product) else null,
+                                taxNote,
+                            )
+                            else -> null
+                        }
+                        // A membership's checkout subscribes, as the web's does: "Subscribe | $168.37/month".
+                        val payVerb = stringResource(if (subscribes) R.string.product_subscribe else R.string.product_card_checkout_pay)
+                        val summaryLabel = stringResource(R.string.product_card_checkout_order_summary)
+                        // The session checkout's bar: the total on one line, its chevron beside the
+                        // label, raising the itemized order; Pay full width under it.
+                        // The recurring line under Total: "Then $50/month" once a gift card or
+                        // discount took today's charge below what renews. Otherwise none: Total
+                        // already says "$168.37/month", and the period is said once.
+                        val cycle = billingCycleOf(product.billingInterval, product.billingCount)
+                        val recurringLine = when {
+                            !subscribes || cycle == null || carriesPeriod -> null
+                            else -> stringResource(
+                                R.string.product_checkout_renews_then,
+                                priceLineText(listAmount, priceWithCadence("", product), taxNote),
+                            )
+                        }
+                        // TalkBack hears the amount once, here, with "per month" spoken, and today's
+                        // charge before what renews: "Total, $30.00, Then $50 per month + tax".
+                        val totalLabel = stringResource(R.string.session_booking_total)
+                        val spokenAmount = amount?.let {
+                            val money = Money.format(due ?: product.effectivePriceSubunits, currency)
+                            listOfNotNull(if (carriesPeriod) spokenPrice(money, product) else money, taxNote.takeIf { due == null }).joinToString(" ")
+                        } ?: stringResource(R.string.common_free)
+                        val spokenRenewal = if (recurringLine == null) null else stringResource(
+                            R.string.product_checkout_renews_then,
+                            listOfNotNull(spokenPrice(listAmount, product), taxNote).joinToString(" "),
+                        )
+                        // Why Subscribe is off, when the buyer can fix it — the same reasons, in
+                        // the same place (the bar's line, over the button), as the web, the
+                        // embeds and iPhone: the required items, the gift's recipient, a guest's
+                        // details.
+                        val blockedReason = when {
+                            needsSignIn || working -> null
+                            !blocks.readyToBuy(needsConsent, consent) -> stringResource(R.string.purchase_blocks_incomplete_hint)
+                            isGift && !giftComplete -> stringResource(R.string.product_checkout_blocked_gift_recipient)
+                            asGuest && guest?.isComplete != true -> stringResource(R.string.product_checkout_blocked_buyer_details)
+                            else -> null
+                        }
+                        // Until the server has priced it with its tax, Total is a placeholder the
+                        // size of the taxed figure, never "$149/month + tax" turning into
+                        // "$168.37/month" (iPhone, the web and the embed hold it too).
+                        val pricingTax = taxNote != null && due == null && !previewSettled && !needsSignIn && !unavailable
+                        SummaryToggleRow(
+                            label = totalLabel,
+                            value = if (pricingTax) {
+                                // A stand-in as wide as the taxed figure (a total with tax has cents).
+                                Money.format(product.effectivePriceSubunits, currency).let { if (carriesPeriod) priceWithCadence(it, product) else it }
+                            } else {
+                                amount ?: stringResource(R.string.common_free)
+                            },
+                            valuePending = pricingTax,
+                            open = showsSummary,
+                            onToggle = { showsSummary = !showsSummary },
+                            onClickLabel = summaryLabel,
+                            // What renews after a reduced first charge is never hidden.
+                            detail = recurringLine ?: blockedReason,
+                            spokenDescription = listOfNotNull(totalLabel, spokenAmount.takeUnless { pricingTax }, spokenRenewal, blockedReason).joinToString(", "),
+                            // Said politely as it changes, as the caption under Pay used to be: the
+                            // reason going away, or a price the quote settled.
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                        SessionsButton(
+                            text = payVerb,
+                            // The amount is the bar's, heard there: Subscribe is its verb, as on iPhone.
+                            // A dimmed one says why.
+                            contentDescription = listOfNotNull(payVerb, blockedReason).joinToString(", "),
+                            onClick = { pay() },
+                            enabled = !working &&
+                                (needsSignIn || (blocks.readyToBuy(needsConsent, consent) && (!isGift || giftComplete) && (!asGuest || guest?.isComplete == true))),
+                            loading = working,
+                        )
+                        InlineError(error?.resolve())
+                        }
+                    }
+                },
+            ) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = Spacing.lg)
+                        .padding(top = Spacing.sm, bottom = Spacing.lg)
+                        .animateContentSize(),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.lg),
+                    content = checkoutBody,
+                )
+            }
+            }
         }
     }
 
@@ -849,19 +988,52 @@ fun ProductDetailSheet(
             shape = brandSheetShape(),
         ) {
             Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.lg).padding(bottom = Spacing.xl),
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = Spacing.xl),
                 verticalArrangement = Arrangement.spacedBy(Spacing.lg),
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(product.name, style = SessionsType.sectionTitle, color = brand.surfacePrimaryText, modifier = Modifier.semantics { heading() })
-                    subheading?.let { Text(it, style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued) }
+                Column(Modifier.padding(horizontal = Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
+                    ProductHeading(product.name, subheading, badge = null, businessName = chrome?.name, iconUrl = iconUrl)
+                    // Under its handle strip, the card on its inset stage, as iPhone's About sheet has it.
+                    if (product.kind != ProductKind.Physical) {
+                        ProductCardStage(Modifier.clearAndSetSemantics {}) { ProductOfferCard(product, chrome?.name, iconUrl, currency, zone) }
+                    }
+                    product.description?.takeIf { it.isNotBlank() }?.let { MarkdownText(it, style = SessionsType.rowSubtitle) }
+                    ProductFactList(productFacts(product, currency, zone))
+                    ProductGallery(gallery)
                 }
-                if (product.kind != ProductKind.Physical) {
-                    ProductCardStage { ProductOfferCard(product, chrome?.name, iconUrl, currency, zone) }
+            }
+        }
+    }
+}
+
+/**
+ * The product's name under its hero, as the session page's title sits under its photo: the name,
+ * then whose it is ("Membership for TREMBLE Ottawa") with its tag beside it where it fits (under it
+ * where it doesn't) — once bought, "Purchased"; sold out, "Sold out".
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ProductHeading(
+    name: String,
+    subheading: String?,
+    badge: Pair<String, StatusTone>?,
+    businessName: String?,
+    iconUrl: String?,
+    modifier: Modifier = Modifier,
+) {
+    val brand = LocalBrandTheme.current
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        Text(name, style = SessionsType.heroTitle, color = brand.surfacePrimaryText, modifier = Modifier.semantics { heading() })
+        if (subheading != null || badge != null) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+            ) {
+                subheading?.let {
+                    // Led by the business's small avatar, as the web's subheading is.
+                    ProductSellerLine(it, businessName, iconUrl, Modifier.align(Alignment.CenterVertically))
                 }
-                ProductFactList(productFacts(product, currency, zone))
-                product.description?.takeIf { it.isNotBlank() }?.let { MarkdownText(it, style = SessionsType.rowSubtitle) }
-                ProductGallery(product.galleryUrls)
+                badge?.let { (text, tone) -> Box(Modifier.align(Alignment.CenterVertically)) { StatusBadge(text, tone) } }
             }
         }
     }

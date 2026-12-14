@@ -183,6 +183,8 @@ data class Product(
     val introOfferEligible: Boolean = true,
     /** The product's photos beyond its featured image, after the sheet's description. */
     val galleryUrls: List<String> = emptyList(),
+    /** Every photo of the product, the featured one included: a good's gallery, as the web's sheet shows it. */
+    val mediaUrls: List<String> = emptyList(),
 ) {
     val onSale: Boolean get() = effectivePriceSubunits < priceSubunits
 

@@ -607,10 +607,15 @@ internal fun SessionPageBar(
     reduceMotion: Boolean,
     onBack: () -> Unit,
     onShare: (() -> Unit)?,
-    shareLabel: String,
     backLabel: String,
+    /** Share's label, when there is a Share. */
+    shareLabel: String = "",
     pill: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    /** The leading button's glyph: back on a page, the close X on a sheet (the product sheet). */
+    navigationIcon: ImageVector = SessionBackIcon,
+    /** What fills in behind the bar: the page's surface, or a sheet's own. */
+    surface: Color = LocalBrandTheme.current.surfaceSecondaryBackground,
     /** "Notify me about new sessions", for the ⋯ menu beside Share. */
     alertOffer: SessionAlertOffer? = null,
 ) {
@@ -631,7 +636,7 @@ internal fun SessionPageBar(
             },
     ) {
         // The page's surface, opaque to the bar's foot and easing out under it.
-        Box(Modifier.matchParentSize().graphicsLayer { alpha = solid }.background(brand.surfaceSecondaryBackground))
+        Box(Modifier.matchParentSize().graphicsLayer { alpha = solid }.background(surface))
         Box(
             Modifier
                 .align(Alignment.BottomCenter)
@@ -639,7 +644,7 @@ internal fun SessionPageBar(
                 .fillMaxWidth()
                 .height(fadeBelow)
                 .graphicsLayer { alpha = solid }
-                .background(Brush.verticalGradient(listOf(brand.surfaceSecondaryBackground, brand.surfaceSecondaryBackground.copy(alpha = 0f)))),
+                .background(Brush.verticalGradient(listOf(surface, surface.copy(alpha = 0f)))),
         )
         // Over the photo, only a wash behind the clock.
         if (overPhoto) {
@@ -648,7 +653,7 @@ internal fun SessionPageBar(
                     .fillMaxWidth()
                     .height(statusBarInset + Spacing.lg)
                     .graphicsLayer { alpha = 1f - solid }
-                    .background(Brush.verticalGradient(listOf(brand.surfaceSecondaryBackground.copy(alpha = 0.7f), brand.surfaceSecondaryBackground.copy(alpha = 0f)))),
+                    .background(Brush.verticalGradient(listOf(surface.copy(alpha = 0.7f), surface.copy(alpha = 0f)))),
             )
         }
         TopAppBar(
@@ -662,7 +667,7 @@ internal fun SessionPageBar(
                 ) { pill() }
             },
             navigationIcon = {
-                SessionBarButton(SessionBackIcon, backLabel, onBack)
+                SessionBarButton(navigationIcon, backLabel, onBack)
             },
             actions = {
                 alertOffer?.let { SessionMoreMenu(it, onShare, shareLabel) }
@@ -758,9 +763,19 @@ private val SessionBarIconSize = 24.dp
  * time under it. TalkBack reads the business with them, as the page's heading.
  */
 @Composable
-internal fun SessionBarPill(businessName: String?, iconUrl: String?, title: String, whenLine: String?) {
+internal fun SessionBarPill(
+    businessName: String?,
+    iconUrl: String?,
+    title: String,
+    whenLine: String?,
+    /** In place of the business's avatar: the product sheet's small card. */
+    mark: (@Composable () -> Unit)? = null,
+) {
     val brand = LocalBrandTheme.current
-    val spoken = listOfNotNull(businessName, title, whenLine).joinToString(", ")
+    // The business once: not again when the line under the title already names it ("Membership
+    // for TREMBLE Ottawa").
+    val spokenBusiness = businessName?.takeUnless { whenLine?.contains(it) == true }
+    val spoken = listOfNotNull(spokenBusiness, title, whenLine).joinToString(", ")
     Row(
         Modifier.clearAndSetSemantics {
             contentDescription = spoken
@@ -768,7 +783,10 @@ internal fun SessionBarPill(businessName: String?, iconUrl: String?, title: Stri
         },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (businessName != null) {
+        if (mark != null) {
+            mark()
+            Spacer(Modifier.width(Spacing.sm + 2.dp))
+        } else if (businessName != null) {
             Avatar(imageUrl = iconUrl, initials = initials(businessName), diameter = 30.dp, brandFill = true, rounded = true)
             Spacer(Modifier.width(Spacing.sm + 2.dp))
         }

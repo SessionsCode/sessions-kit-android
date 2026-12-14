@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
@@ -556,14 +557,24 @@ private fun Punch(used: Boolean, size: Dp, ink: Color, stroke: Dp) {
  * glow behind it, a floor shadow under it, rising into place.
  */
 @Composable
-fun ProductCardStage(modifier: Modifier = Modifier, card: @Composable () -> Unit) {
+fun ProductCardStage(
+    modifier: Modifier = Modifier,
+    /**
+     * Edge to edge across the top of a sheet, as its hero: no rounded card or ring around the
+     * stage, which the sheet's own corners clip. [topInset] is room left above the card (under
+     * the sheet's bar), lit like the rest of the stage.
+     */
+    fullBleed: Boolean = false,
+    topInset: Dp = 0.dp,
+    card: @Composable () -> Unit,
+) {
     val brand = LocalBrandTheme.current
     val accent = brand.accent
     val reduceMotion = rememberReduceMotion()
     var risen by remember { mutableStateOf(reduceMotion) }
     LaunchedEffect(Unit) { risen = true }
     val progress by animateFloatAsState(if (risen) 1f else 0f, spring(dampingRatio = 0.82f, stiffness = 170f), label = "card-rise")
-    val shape = RoundedCornerShape(brand.radii.lg)
+    val shape = if (fullBleed) RectangleShape else RoundedCornerShape(brand.radii.lg)
     Box(
         modifier
             .fillMaxWidth()
@@ -577,7 +588,8 @@ fun ProductCardStage(modifier: Modifier = Modifier, card: @Composable () -> Unit
                     1f to Color.Transparent,
                 ),
             )
-            .border(1.dp, accent.copy(alpha = 0.14f), shape)
+            .then(if (fullBleed) Modifier else Modifier.border(1.dp, accent.copy(alpha = 0.14f), shape))
+            .padding(top = topInset)
             .padding(horizontal = 44.dp, vertical = 32.dp),
         contentAlignment = Alignment.Center,
     ) {

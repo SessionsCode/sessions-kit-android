@@ -170,7 +170,9 @@ internal fun AppointmentBookedView(
                 zone,
                 checkInPlace = query?.let {
                     CheckInPlace(
-                        address = activity.locationAddress,
+                        // The place's name where it has no address, as iPhone and the web
+                        // draw it, rather than a blank line beside the pin.
+                        address = activity.locationAddress ?: activity.locationName,
                         onOpenMaps = {
                             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(it)))) }
                         },

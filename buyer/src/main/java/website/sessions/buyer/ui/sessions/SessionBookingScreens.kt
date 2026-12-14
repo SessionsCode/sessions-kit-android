@@ -4610,7 +4610,9 @@ private fun BookingLanded(
                     checkInActions = checkInActions,
                     checkInPlace = detail.locationName?.let { name ->
                         CheckInPlace(
-                            address = detail.locationAddress,
+                            // The place's name where it has no address, as iPhone and the web
+                            // draw it, rather than a blank line beside the pin.
+                            address = detail.locationAddress ?: name,
                             name = name,
                             onOpenMaps = {
                                 openMaps(context = landedContext, latitude = detail.locationLatitude, longitude = detail.locationLongitude, query = detail.locationAddress ?: name)

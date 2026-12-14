@@ -71,6 +71,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -195,6 +196,21 @@ data class CheckInPlace(
     val name: String? = null,
 )
 
+/**
+ * "390 Bank St, Ottawa, ON K2P 1Y5" as its street line and the rest: "390 Bank St" over
+ * "Ottawa, ON K2P 1Y5". An address with no comma is one line, and a civic number set off by a comma
+ * ("390, rue Bank", as Québec writes it) stays with its street.
+ */
+internal fun splitAddress(address: String): Pair<String, String?> {
+    val parts = address.split(',', '\n').map { it.trim() }.filter { it.isNotEmpty() }.toMutableList()
+    if (parts.isEmpty()) return address.trim() to null
+    if (parts.size > 1 && Regex("^\\d+[A-Za-z]?$").matches(parts[0])) {
+        parts[0] = "${parts[0]}, ${parts[1]}"
+        parts.removeAt(1)
+    }
+    return parts[0] to parts.drop(1).joinToString(", ").ifEmpty { null }
+}
+
 @Composable
 private fun CheckInPlaceRow(place: CheckInPlace) {
     val brand = LocalBrandTheme.current
@@ -257,8 +273,23 @@ private fun CheckInPlaceRow(place: CheckInPlace) {
             Icon(Icons.Outlined.Place, contentDescription = null, tint = brand.accentText, modifier = Modifier.size(20.dp))
         }
         Spacer(Modifier.width(Spacing.sm))
+        // The street on its own line, the city and postcode under it, quieter: a long address reads
+        // at a glance rather than wrapping mid-postcode.
+        val (street, locality) = splitAddress(place.address.orEmpty())
+        // One Text, two styled lines: the street, then the rest in the caption's size and colour.
+        val subdued = brand.surfacePrimaryTextSubdued
+        val captionSize = SessionsType.caption.fontSize
+        val lines = remember(street, locality, subdued, captionSize) {
+            androidx.compose.ui.text.buildAnnotatedString {
+                withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)) { append(street) }
+                locality?.let {
+                    append("\n")
+                    withStyle(androidx.compose.ui.text.SpanStyle(color = subdued, fontSize = captionSize)) { append(keepAddressTailTogether(it)) }
+                }
+            }
+        }
         Text(
-            keepAddressTailTogether(place.address ?: ""),
+            lines,
             style = SessionsType.rowSubtitle,
             color = brand.surfacePrimaryText,
             modifier = Modifier

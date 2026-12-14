@@ -112,6 +112,7 @@
     <string name="purchase_bookings_heading">Bookings</string>
     <string name="purchase_bookings_guest">Guest</string>
     <string name="purchase_bookings_guest_named">Guest: %1$s</string>
+    <string name="purchase_bookings_show_more">Show more</string>
     <string name="session_booking_card">Card</string>
     <!-- A card that paid, by its last four when its brand isn’t known: "Card •••• 4242". -->
     <string name="session_booking_card_ending">Card •••• %1$s</string>

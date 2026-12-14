@@ -115,7 +115,8 @@ internal fun landedChipLines(payment: BookedPayment?, currency: String): List<Bo
  * What paid for a booking, as one resource card on the booked step (the surface the place card and
  * the check-in stub share, [website.sessions.core.design.ResourceCard]): each method's mark, its
  * name and what it has left or owes, and the amount tight beside a ⋮ on the first line's trailing
- * edge; the booking's confirmation code once, under the first line; and an inset hairline between a
+ * edge; the booking's confirmation code once, under the first line (on a split payment, on its own
+ * row after the last method, so it never reads as one pass's code); and an inset hairline between a
  * split payment's methods. The ⋮ holds View receipt and Copy confirmation code (the code under it).
  *
  * Each line opens what paid: a pass or membership its purchase sheet (the account's own, with every
@@ -156,6 +157,9 @@ private fun BookedPaymentCard(
     // With nothing that paid to name, the code is the card's one line.
     val shown = lines.ifEmpty { listOf(BookedPaymentChipLine(id = "code", method = null, label = UiText.Raw(eyebrow))) }
     val hasMenu = receiptUrl != null || code != null
+    // A split payment's code belongs to the booking, not to the first method: its own row after the
+    // last one.
+    val split = lines.size > 1
 
     Row(
         modifier
@@ -177,11 +181,7 @@ private fun BookedPaymentCard(
                 if (index > 0) {
                     // Between a split payment's methods: a hairline from the text column, inset past
                     // the marks.
-                    HorizontalDivider(
-                        Modifier.padding(start = ResourceCard.LeadingColumn + Spacing.sm, top = 6.dp, bottom = 6.dp),
-                        thickness = Dp.Hairline,
-                        color = brand.surfacePrimaryText.copy(alpha = 0.1f),
-                    )
+                    PaymentHairline()
                 }
                 val opens = when (val target = line.target) {
                     is BookedPaymentChipLine.Target.Entitlement -> {
@@ -243,23 +243,17 @@ private fun BookedPaymentCard(
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        if (index == 0 && lines.isNotEmpty() && code != null) {
-                            // A reference, not the news: the booking's code once, a step quieter than
-                            // what paid. The word gives way before the code, which is never cut.
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(
-                                    eyebrow,
-                                    style = SessionsType.caption,
-                                    color = brand.surfacePrimaryTextSubdued,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f, fill = false),
-                                )
-                                Text(code, style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued, maxLines = 1, softWrap = false)
-                            }
+                        if (index == 0 && lines.size == 1 && code != null) {
+                            ConfirmationCodeLine(eyebrow, code)
                         }
                     }
                 }
+            }
+            if (split && code != null) {
+                // The split payment's code, after the last method and its own hairline, in the text
+                // column.
+                PaymentHairline()
+                ConfirmationCodeLine(eyebrow, code, Modifier.padding(start = ResourceCard.LeadingColumn + Spacing.sm))
             }
         }
         if (hasMenu) {
@@ -363,3 +357,34 @@ private fun Tile(line: BookedPaymentChipLine) {
 @Composable
 internal fun currentBusinessIssuer(): ProductCardIssuer? =
     LocalBusiness.current.chrome?.let { ProductCardIssuer(it.name, it.iconUrl) }
+
+/** Between a split payment's methods, and before its code: a hairline from the text column, inset past the marks. */
+@Composable
+private fun PaymentHairline() {
+    val brand = LocalBrandTheme.current
+    HorizontalDivider(
+        Modifier.padding(start = ResourceCard.LeadingColumn + Spacing.sm, top = 6.dp, bottom = 6.dp),
+        thickness = Dp.Hairline,
+        color = brand.surfacePrimaryText.copy(alpha = 0.1f),
+    )
+}
+
+/**
+ * A reference, not the news: the booking's code once, a step quieter than what paid. The word gives
+ * way before the code, which is never cut.
+ */
+@Composable
+private fun ConfirmationCodeLine(eyebrow: String, code: String, modifier: Modifier = Modifier) {
+    val brand = LocalBrandTheme.current
+    Row(modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            eyebrow,
+            style = SessionsType.caption,
+            color = brand.surfacePrimaryTextSubdued,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        Text(code, style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued, maxLines = 1, softWrap = false)
+    }
+}

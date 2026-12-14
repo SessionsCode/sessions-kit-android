@@ -107,6 +107,7 @@
     <string name="purchase_bookings_heading">Réservations</string>
     <string name="purchase_bookings_guest">Invité</string>
     <string name="purchase_bookings_guest_named">Invité : %1$s</string>
+    <string name="purchase_bookings_show_more">Afficher plus</string>
     <string name="session_booking_card">Carte</string>
     <string name="session_booking_card_ending">Carte •••• %1$s</string>
     <string name="session_more_from_business">Aussi chez %1$s</string>

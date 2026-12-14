@@ -333,13 +333,21 @@ class AccountRepository(
     }
 
     /**
-     * Every booking entitlement [id] paid for, newest first: the viewer's wallet is a handful of rows,
-     * so its own is found in the list, as the web's purchase page does.
+     * One page of what entitlement [id] paid for, newest first, starting [after] the cursor a previous
+     * page ended on: read for that entitlement alone on the server, so a years-long membership's sheet
+     * reads 25 rows rather than every booking of every pass in the wallet.
      */
-    suspend fun entitlementBookings(id: Id): List<EntitlementBooking> {
-        val data: EntitlementBookingsData = client.execute(Doc.ENTITLEMENT_BOOKINGS_NAME, Doc.ENTITLEMENT_BOOKINGS, NoVars())
-        val bookings = data.me?.entitlements?.firstOrNull { it.id == id }?.bookings.orEmpty()
-        return bookings.map { booking ->
+    suspend fun entitlementBookings(id: Id, after: String? = null): EntitlementBookingsPage {
+        val data: EntitlementBookingsData = client.execute(
+            Doc.ENTITLEMENT_BOOKINGS_NAME,
+            Doc.ENTITLEMENT_BOOKINGS,
+            buildJsonObject {
+                put("entitlements", JsonArray(listOf(buildJsonObject { put("id", id.raw) })))
+                put("after", after?.let { JsonPrimitive(it) } ?: JsonNull)
+            },
+        )
+        val connection = data.me?.bookings
+        val bookings = connection?.nodes.orEmpty().map { booking ->
             EntitlementBooking(
                 id = booking.id,
                 status = booking.status,
@@ -348,7 +356,9 @@ class AccountRepository(
                 guestName = if (booking.isGuestBooking == true) booking.participant?.name.orEmpty() else null,
                 sessionId = booking.session?.id,
             )
-        }.sortedByDescending { it.startAt }
+        }
+        val next = connection?.pageInfo?.takeIf { it.hasNextPage }?.endCursor
+        return EntitlementBookingsPage(bookings, next)
     }
 
     /** The viewer's orders, newest first; only [businessId]'s when set (white label). */
@@ -857,8 +867,9 @@ data class CalendarFeed(val url: String, val googleUrl: String)
     @Serializable data class GiftCard(val giftCardCode: String? = null)
 }
 @Serializable private data class EntitlementBookingsData(val me: Me? = null) {
-    @Serializable data class Me(val entitlements: List<Entitlement> = emptyList())
-    @Serializable data class Entitlement(val id: Id, val bookings: List<Booking> = emptyList())
+    @Serializable data class Me(val bookings: Connection? = null)
+    @Serializable data class Connection(val nodes: List<Booking> = emptyList(), val pageInfo: PageInfo? = null)
+    @Serializable data class PageInfo(val hasNextPage: Boolean = false, val endCursor: String? = null)
     @Serializable data class Booking(
         val id: Id,
         val status: String,
@@ -869,6 +880,20 @@ data class CalendarFeed(val url: String, val googleUrl: String)
     @Serializable data class Participant(val name: String? = null)
     @Serializable data class Session(val id: Id, val name: String? = null, val startAt: String? = null, val activity: Activity? = null)
     @Serializable data class Activity(val name: String? = null)
+}
+
+/** The bookings an entitlement paid for read so far, and the cursor the next page starts after (null at the end). */
+data class EntitlementBookingsPage(
+    val bookings: List<EntitlementBooking> = emptyList(),
+    val nextCursor: String? = null,
+) {
+    val hasMore: Boolean get() = nextCursor != null
+
+    /** These rows, then [next]'s, without repeating one both carry. */
+    fun appending(next: EntitlementBookingsPage): EntitlementBookingsPage {
+        val seen = bookings.mapTo(HashSet()) { it.id }
+        return EntitlementBookingsPage(bookings + next.bookings.filter { it.id !in seen }, next.nextCursor)
+    }
 }
 
 /**

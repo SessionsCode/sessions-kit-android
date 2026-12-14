@@ -373,7 +373,9 @@ fun AccountScreen(
     }
 
     val merchantName = chrome?.name ?: stringResource(R.string.merchant_name_fallback)
-    purchases.Host(status, remember(chrome?.timezone) { DateFormatters(chrome?.timezone) }, handle) { merchantName }
+    CompositionLocalProvider(LocalOpenSession provides navController.sessionOpener()) {
+        purchases.Host(status, remember(chrome?.timezone) { DateFormatters(chrome?.timezone) }, handle) { merchantName }
+    }
 }
 
 /**
@@ -1322,7 +1324,9 @@ fun PurchasesScreen(navController: NavController) {
         }
     }
 
-    purchases.Host(status, zone, handle) { it.businessName ?: merchantName }
+    CompositionLocalProvider(LocalOpenSession provides navController.sessionOpener()) {
+        purchases.Host(status, zone, handle) { it.businessName ?: merchantName }
+    }
 }
 
 /**
@@ -1394,5 +1398,12 @@ fun AccountPart(
         }
     }
     val merchantName = chrome?.name ?: stringResource(R.string.merchant_name_fallback)
-    purchases.Host(status, zone, handle) { merchantName }
+    CompositionLocalProvider(LocalOpenSession provides navController.sessionOpener()) {
+        purchases.Host(status, zone, handle) { merchantName }
+    }
+}
+
+/** A purchase sheet's booking row opening its session's page (`LocalOpenSession`). */
+internal fun NavController.sessionOpener(): (Id, String) -> Unit = { id, title ->
+    navigate(Routes.session(id.raw, title = title))
 }

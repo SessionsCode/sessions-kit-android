@@ -493,13 +493,15 @@ internal object AccountDocuments {
     """
 
     const val ENTITLEMENT_BOOKINGS_NAME = "NativeEntitlementBookings"
-    /** Every booking a pass or membership paid for, for its purchase sheet (the web's purchase page's list). */
+    /**
+     * One pass's or membership's bookings, newest first, a page at a time, for its purchase sheet (the
+     * web's purchase page's list): read for that entitlement alone, not every pass in the wallet.
+     */
     val ENTITLEMENT_BOOKINGS = """
-        query NativeEntitlementBookings {
+        query NativeEntitlementBookings(${'$'}entitlements: [EntityRef!], ${'$'}after: String) {
           me {
-            entitlements(includeInactive: true) {
-              id
-              bookings {
+            bookings(entitlements: ${'$'}entitlements, first: 25, after: ${'$'}after, sort: startDesc) {
+              nodes {
                 id
                 status
                 isGuestBooking
@@ -511,6 +513,7 @@ internal object AccountDocuments {
                   activity { id name }
                 }
               }
+              pageInfo { hasNextPage endCursor }
             }
           }
         }

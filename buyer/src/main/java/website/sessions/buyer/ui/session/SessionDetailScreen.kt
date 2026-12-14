@@ -125,6 +125,8 @@ import website.sessions.buyer.data.SessionDetail
 import website.sessions.buyer.data.SessionOtherDates
 import website.sessions.buyer.data.StaffDetail
 import website.sessions.buyer.ui.Routes
+import website.sessions.buyer.ui.account.LocalOpenSession
+import website.sessions.buyer.ui.account.sessionOpener
 import website.sessions.buyer.ui.schedule.PendingClassSchedule
 import website.sessions.core.design.Avatar
 import website.sessions.buyer.ui.PinnedActionBar
@@ -177,7 +179,6 @@ import website.sessions.core.design.Peekable
  * dates, with Book pinned below. The top bar takes the title once the heading
  * has scrolled away.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SessionDetailScreen(
     id: String,
@@ -185,6 +186,21 @@ fun SessionDetailScreen(
     openBookingOnLoad: Boolean = false,
     /** The session's title when the opener knew it, for the top bar before it loads. */
     title: String? = null,
+) {
+    // A pass's purchase sheet opened from the booked payment card lists its bookings, each opening
+    // its own session's page from here.
+    CompositionLocalProvider(LocalOpenSession provides navController.sessionOpener()) {
+        SessionDetailContent(id, navController, openBookingOnLoad, title)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SessionDetailContent(
+    id: String,
+    navController: NavController,
+    openBookingOnLoad: Boolean,
+    title: String?,
 ) {
     val container = Deps.current
     val session = container.session

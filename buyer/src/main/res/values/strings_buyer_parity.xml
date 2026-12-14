@@ -64,6 +64,12 @@
 
     <!-- The viewer's place on a schedule row, as the web's schedule tags it. -->
     <string name="schedule_row_booked">Booked</string>
+    <!-- The Booked tag, saying what the viewer holds: their spots ("Spots 4, 6, 9"), or their party with no spot map ("You + 2"). -->
+    <string name="schedule_row_booked_spot">Spot %1$s</string>
+    <string name="schedule_row_booked_spots">Spots %1$s</string>
+    <string name="schedule_row_booked_seat">Seat %1$s</string>
+    <string name="schedule_row_booked_seats">Seats %1$s</string>
+    <string name="schedule_row_booked_party">You + %1$d</string>
     <string name="schedule_row_waitlisted">Waitlisted</string>
     <string name="schedule_row_waitlisted_at">#%1$d on waitlist</string>
     <string name="schedule_row_offered">Spot offered</string>

@@ -60,16 +60,18 @@ internal object GraphQlDocuments {
             # From now on: without `starting` the list opens on classes that already ended.
             sessions(starting: { upcoming: true }, first: 50) {
               id name startAt endAt cost: price
-              activity { id name description structure isRecurring coverImage { url(width: 320) thumbhash } }
+              activity { id name description structure type isRecurring coverImage { url(width: 320) thumbhash } }
               registration { status restrictions { individuals { allowed } } waitlist { enabled } }
               # How full the room is (never a count): the row's Few left / Full tag.
               availability
               location { id name address }
               staff { staffMember { id name { full } initials profileImage { url(width: 96) thumbhash } } }
               # The viewer's own place, so the session page's preview reserves its card,
-              # and whether the door has checked them in ("Checked in" on the row).
-              myBooking { id status checkedInAt }
+              # whether the door has checked them in ("Checked in" on the row), and what it
+              # holds: the Booked tag names the spots ("Spots 4, 6, 9") or the party ("You + 2").
+              myBooking { id status checkedInAt admissions spot { label } tickets { spot { label } } }
               myWaitlistBooking { id status waitlistPosition offeredAt }
+              myGuestBookings { id spot { label } }
             }
             # Every product, intro offers too: one the viewer can no longer buy is still
             # listed, marked for first-time visitors (`viewerEligibleForIntroOffers`).

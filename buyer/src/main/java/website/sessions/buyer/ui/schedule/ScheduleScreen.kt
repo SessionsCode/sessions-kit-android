@@ -34,6 +34,13 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.ui.graphics.vector.ImageVector
 import website.sessions.buyer.data.ScheduleRoom
+import website.sessions.buyer.data.ScheduleHolding
+import website.sessions.core.vocabulary.LocalVocabulary
+import website.sessions.core.vocabulary.VocabularyTerm
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -87,7 +94,6 @@ import website.sessions.core.design.ScheduleViewMode
 import website.sessions.core.design.rememberScheduleViewMode
 import website.sessions.buyer.app.AppPhase
 import androidx.compose.runtime.saveable.rememberSaveable
-import website.sessions.core.design.CoverThumbnail
 import website.sessions.core.design.ButtonVariant
 import website.sessions.core.design.EmptyState
 import website.sessions.core.design.LoadStateContent
@@ -101,7 +107,6 @@ import website.sessions.core.design.Spacing
 import website.sessions.core.util.DateFormatters
 import website.sessions.buyer.data.ScheduleSession
 import website.sessions.buyer.data.StaffRef
-import website.sessions.core.design.SessionCoverImage
 import website.sessions.buyer.ui.Routes
 import website.sessions.buyer.ui.session.SessionPages
 import website.sessions.buyer.ui.session.SessionPreview
@@ -654,9 +659,9 @@ fun ScheduleRowSkeleton() {
 /**
  * One session on a schedule: its times, title, instructors with their photos,
  * the place's dot and name (under the instructors) for a business with more
- * than one location, and one tag for the row's state in the web schedule's
- * words and tones (Checked in, Booked, #3 on waitlist, Spot offered; else
- * Full, Waitlist, 1 left, Few left). A session the viewer is booked on stands
+ * than one location, and one tag at the row's end for its state in the web
+ * schedule's words and tones (Checked in, Booked, #3 on waitlist, Spot
+ * offered; else Full, Waitlist, 1 left, Few left). No cover photo. A session the viewer is booked on stands
  * out: a faint wash of the accent, a short accent bar at its leading edge and
  * the tag filled with the accent. Go's business page lists its inline schedule
  * with it too. No price on the row — the same row on every buyer client (the
@@ -683,9 +688,9 @@ fun ScheduleRow(
         title = session.title,
         start = formatters.time(session.startAt),
         end = session.endAt?.let(formatters::time),
-        tag = rowStateBadge(session.viewerBooking, session.room)?.let { if (booked) it.copy(filled = true) else it },
+        tag = rowStateBadge(session.viewerBooking, session.room, session.holding)
+            ?.let { if (booked) it.copy(filled = true) else it },
         instructors = session.instructors,
-        cover = session.cover,
         onClick = {
             SessionZoom.tap(zoomRow)
             onClick()
@@ -698,9 +703,12 @@ fun ScheduleRow(
 
 /**
  * A schedule row's layout, for anything the schedule lists as a session — its own rows and the
- * viewer's bookings on Account › Schedule: the accent start over the end, the title with its one
- * tag under it, the instructors with their photos, the place's dot under them, the cover and a
- * chevron. [booked] washes the row in the accent with a bar at its leading edge.
+ * viewer's bookings on Account › Schedule: the accent start over the end, the title with the row's
+ * one tag at the end of its line, the instructors with their photos, the place's dot under them,
+ * and a chevron. Only the title shares its width with the tag, which is held to [TagMaxWidth] and
+ * shortens past it; the lines under the title run the row's full width, under the tag. At a large
+ * font scale the tag goes under the title instead. [booked] washes the row in the accent with a
+ * bar at its leading edge; the card clips both to its corners.
  */
 @Composable
 internal fun ScheduleRowLayout(
@@ -709,7 +717,6 @@ internal fun ScheduleRowLayout(
     end: String?,
     tag: RowStateTag?,
     instructors: List<StaffRef>,
-    cover: SessionCoverImage?,
     onClick: () -> Unit,
     place: PlaceMarker? = null,
     booked: Boolean = false,
@@ -726,6 +733,10 @@ internal fun ScheduleRowLayout(
     isPast: Boolean = false,
 ) {
     val brand = LocalBrandTheme.current
+    val tagUnderTitle = tag != null && LocalDensity.current.fontScale >= TagUnderTitleFontScale
+    val badge: (@Composable () -> Unit)? = tag?.let {
+        { if (it.filled) FilledRowTag(it) else StatusBadge(it.label, it.tone, it.icon, singleLine = true) }
+    }
     Box(
         modifier
             .fillMaxWidth()
@@ -756,31 +767,46 @@ internal fun ScheduleRowLayout(
             ScheduleTimeColumn(start = start, end = end)
             Spacer(Modifier.width(Spacing.md))
 
-            // Center column: title, the viewer's place, instructors, location.
+            // Center column: the title and the row's tag, instructors, location.
             Column(Modifier.weight(1f)) {
-                if (matchup != null) {
-                    // The club leads a fixture on a list spanning businesses; the team lines are its title.
-                    business?.let { BusinessLine(it, businessPlace) }
-                    if (business != null) Spacer(Modifier.height(Spacing.xs))
-                    Box(Modifier.clearAndSetSemantics { contentDescription = title }) {
-                        FixtureTeamLines(matchup.first, null, matchup.second, null)
-                    }
-                } else {
-                    Text(
-                        title,
-                        style = SessionsType.rowTitleStrong,
-                        color = brand.surfacePrimaryText,
-                    )
+                // The tag only ever takes width from the title's first line: beside the title when
+                // the whole title fits on that one line, else under it, with the title on the full
+                // width and held to two lines. Every line below runs the full width either way.
+                TitleAndTag(
+                    tagUnderTitle = tagUnderTitle,
+                    title = {
+                        if (matchup != null) {
+                            // The club leads a fixture on a list spanning businesses; the team
+                            // lines are its title.
+                            Column {
+                                business?.let {
+                                    BusinessLine(it, businessPlace)
+                                    Spacer(Modifier.height(Spacing.xs))
+                                }
+                                Box(Modifier.clearAndSetSemantics { contentDescription = title }) {
+                                    FixtureTeamLines(matchup.first, null, matchup.second, null)
+                                }
+                            }
+                        } else {
+                            Text(
+                                title,
+                                style = SessionsType.rowTitleStrong,
+                                color = brand.surfacePrimaryText,
+                                maxLines = if (badge != null) TaggedTitleMaxLines else Int.MAX_VALUE,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    },
+                    // Booked (or what the viewer holds — "Spots 4, 6, 9"), #3 on waitlist, Spot
+                    // offered, Full, Few left.
+                    tag = badge?.let { { Box(Modifier.widthIn(max = TagMaxWidth)) { it() } } },
+                )
+                // Whose session it is, at the row's full width under the title.
+                if (matchup == null) {
                     business?.let {
                         Spacer(Modifier.height(2.dp))
                         BusinessLine(it, businessPlace)
                     }
-                }
-                // The viewer's own place under its name, as the web's schedule tags it: Booked,
-                // #3 on waitlist, Spot offered.
-                tag?.let {
-                    Spacer(Modifier.height(Spacing.xs))
-                    if (it.filled) FilledRowTag(it) else StatusBadge(it.label, it.tone, it.icon)
                 }
                 if (instructors.isNotEmpty()) {
                     Spacer(Modifier.height(Spacing.xs))
@@ -817,11 +843,6 @@ internal fun ScheduleRowLayout(
                 }
             }
 
-            // The class's cover art, when it has one.
-            cover?.let {
-                Spacer(Modifier.width(Spacing.sm))
-                CoverThumbnail(it, 48.dp)
-            }
             Spacer(Modifier.width(Spacing.sm))
             Icon(
                 Icons.Default.ChevronRight,
@@ -832,6 +853,63 @@ internal fun ScheduleRowLayout(
     }
 }
 
+/**
+ * A row's title and its tag. Beside each other, the tag at the line's end and level with the
+ * title's top, while the title fits on one line in what the tag leaves; otherwise (or with
+ * [tagUnderTitle]) the title takes the full width and the tag goes on its own line under it.
+ */
+@Composable
+private fun TitleAndTag(
+    tagUnderTitle: Boolean,
+    title: @Composable () -> Unit,
+    tag: (@Composable () -> Unit)?,
+) {
+    val gap = Spacing.sm
+    val stackGap = Spacing.xs
+    Layout(
+        contents = listOf(title, tag ?: {}),
+    ) { (titleMeasurables, tagMeasurables), constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val titleMeasurable = titleMeasurables.first()
+        val tagMeasurable = tagMeasurables.firstOrNull()
+        if (tagMeasurable == null) {
+            val titlePlaceable = titleMeasurable.measure(loose)
+            val width = if (constraints.hasBoundedWidth) constraints.maxWidth else titlePlaceable.width
+            return@Layout layout(width, titlePlaceable.height) { titlePlaceable.place(0, 0) }
+        }
+        val gapPx = gap.roundToPx()
+        val titleOneLine = titleMeasurable.maxIntrinsicWidth(Constraints.Infinity)
+        // The tag's own width, from its intrinsics rather than a measure: the row's
+        // IntrinsicSize.Min pass hands a measured child the full width.
+        val tagWidth = minOf(
+            tagMeasurable.maxIntrinsicWidth(Constraints.Infinity),
+            TagMaxWidth.roundToPx(),
+            if (constraints.hasBoundedWidth) constraints.maxWidth else Constraints.Infinity,
+        )
+        val tagPlaceable = tagMeasurable.measure(loose.copy(minWidth = 0, maxWidth = tagWidth))
+        val width = if (constraints.hasBoundedWidth) constraints.maxWidth else titleOneLine + gapPx + tagWidth
+        val besideWidth = width - tagWidth - gapPx
+        val fitsBeside = !tagUnderTitle && besideWidth > 0 && titleOneLine <= besideWidth
+        if (fitsBeside) {
+            val titlePlaceable = titleMeasurable.measure(loose.copy(maxWidth = besideWidth))
+            layout(width, maxOf(titlePlaceable.height, tagPlaceable.height)) {
+                titlePlaceable.place(0, 0)
+                tagPlaceable.placeRelative(width - tagWidth, 0)
+            }
+        } else {
+            val titlePlaceable = titleMeasurable.measure(loose)
+            val tagTop = titlePlaceable.height + stackGap.roundToPx()
+            layout(width, tagTop + tagPlaceable.height) {
+                titlePlaceable.place(0, 0)
+                tagPlaceable.placeRelative(0, tagTop)
+            }
+        }
+    }
+}
+
+/** The most lines a title runs to when it has a tag: past one line the tag goes under it. */
+private const val TaggedTitleMaxLines = 2
+
 /** A session the viewer holds a confirmed place on: the schedule draws it in the accent. */
 internal val ScheduleSession.isViewerBooked: Boolean get() = viewerBooking?.status == "confirmed"
 
@@ -841,6 +919,18 @@ private const val PastRowAlpha = 0.6f
 /** The booked row's wash — the web's `--qui-color-accent` at 8% — and its leading bar's width. */
 private const val BookedWashAlpha = 0.08f
 private val BookedBarWidth = 3.dp
+
+/**
+ * The font scale from which a row's tag goes under its title rather than squeezing it at the end:
+ * the system's 1.3 step, about iOS's `.xxxLarge`.
+ */
+private const val TagUnderTitleFontScale = 1.3f
+
+/**
+ * The widest the tag grows beside the title — room for the longest label the spot rule makes
+ * ("Places A4, A6 +1") — the same as iPhone's `tagMaxWidth`; a longer one shortens with an ellipsis.
+ */
+private val TagMaxWidth = 150.dp
 
 /** The booked row's tag: the accent filled, its words and glyph in the accent's own ink. */
 @Composable
@@ -858,7 +948,13 @@ private fun FilledRowTag(tag: RowStateTag) {
             val size = with(LocalDensity.current) { 12.sp.toDp() }
             Icon(it, contentDescription = null, tint = brand.accentOn, modifier = Modifier.size(size))
         }
-        Text(tag.label, style = SessionsType.caption.copy(fontWeight = FontWeight.SemiBold), color = brand.accentOn)
+        Text(
+            tag.label,
+            style = SessionsType.caption.copy(fontWeight = FontWeight.SemiBold),
+            color = brand.accentOn,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -877,7 +973,11 @@ internal data class RowStateTag(
  * session the viewer isn't in.
  */
 @Composable
-internal fun rowStateBadge(booking: ViewerBooking?, room: ScheduleRoom?): RowStateTag? = when {
+internal fun rowStateBadge(
+    booking: ViewerBooking?,
+    room: ScheduleRoom?,
+    holding: ScheduleHolding = ScheduleHolding.None,
+): RowStateTag? = when {
     booking != null && (booking.offered || booking.status == "offered") ->
         RowStateTag(stringResource(R.string.schedule_row_offered), StatusTone.Neutral)
     booking?.status == "waitlisted" -> RowStateTag(
@@ -889,7 +989,7 @@ internal fun rowStateBadge(booking: ViewerBooking?, room: ScheduleRoom?): RowSta
     booking?.status == "confirmed" && booking.checkedIn ->
         RowStateTag(stringResource(R.string.schedule_row_checked_in), StatusTone.Accent, Icons.Outlined.CheckCircle)
     booking?.status == "confirmed" ->
-        RowStateTag(stringResource(R.string.schedule_row_booked), StatusTone.Accent, Icons.Filled.Check)
+        RowStateTag(bookedLabel(holding), StatusTone.Accent, Icons.Filled.Check)
     else -> when (room) {
         ScheduleRoom.WaitlistOpen ->
             RowStateTag(stringResource(R.string.schedule_row_waitlist), StatusTone.Neutral, Icons.Outlined.Schedule)
@@ -991,7 +1091,6 @@ fun ScheduleBookingRow(
     waitlistPosition: Int?,
     checkedIn: Boolean,
     instructors: List<StaffRef>,
-    cover: SessionCoverImage?,
     business: BookingRowBusiness,
     businessPlace: String?,
     matchup: Pair<String, String>?,
@@ -1013,7 +1112,6 @@ fun ScheduleBookingRow(
         end = end,
         tag = tag,
         instructors = instructors,
-        cover = if (matchup == null) cover else null,
         onClick = onClick,
         business = business,
         businessPlace = businessPlace,
@@ -1021,6 +1119,31 @@ fun ScheduleBookingRow(
         party = party,
         isPast = isPast,
     )
+}
+
+/**
+ * A confirmed place's words: the spots the viewer holds ("Spots 4, 6, 9"), the party with no map
+ * ("You + 2"), else "Booked" — [ScheduleHolding]'s rule, as every client's row says it.
+ */
+@Composable
+internal fun bookedLabel(holding: ScheduleHolding): String {
+    val labels = holding.spotLabels
+    if (labels.isNotEmpty()) {
+        val list = ScheduleHolding.spotList(labels)
+        val seats = holding.seats ?: (LocalVocabulary.current.spot == VocabularyTerm.Seat)
+        val one = labels.size == 1
+        return stringResource(
+            when {
+                seats && one -> R.string.schedule_row_booked_seat
+                seats -> R.string.schedule_row_booked_seats
+                one -> R.string.schedule_row_booked_spot
+                else -> R.string.schedule_row_booked_spots
+            },
+            list,
+        )
+    }
+    if (holding.partySize > 1) return stringResource(R.string.schedule_row_booked_party, holding.partySize - 1)
+    return stringResource(R.string.schedule_row_booked)
 }
 
 /**

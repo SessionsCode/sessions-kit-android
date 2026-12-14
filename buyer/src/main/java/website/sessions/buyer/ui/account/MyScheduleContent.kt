@@ -86,8 +86,8 @@ internal fun BookingDayGroups(rows: List<AccountBooking>, zone: DateFormatters, 
 
 /**
  * One booking as the business schedule draws a row ([ScheduleRowLayout]): its start and end, the
- * title with the viewer's tag under it in the schedule's words and tones, the instructors, the
- * cover and a chevron. A league fixture keeps its team and meta lines.
+ * title, the instructors, the viewer's tag at the row's end in the schedule's words and tones,
+ * and a chevron. A league fixture keeps its team and meta lines.
  */
 @Composable
 private fun BookingScheduleRow(booking: AccountBooking, zone: DateFormatters, onClick: () -> Unit) {
@@ -101,7 +101,6 @@ private fun BookingScheduleRow(booking: AccountBooking, zone: DateFormatters, on
             end = booking.endAt?.let(zone::time),
             tag = bookingScheduleTag(booking),
             instructors = booking.instructors,
-            cover = booking.cover,
             onClick = {
                 SessionZoom.tap(zoomRow)
                 onClick()

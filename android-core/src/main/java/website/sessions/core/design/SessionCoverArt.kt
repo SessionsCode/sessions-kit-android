@@ -50,18 +50,6 @@ fun SessionCoverArt(cover: SessionCoverImage, modifier: Modifier = Modifier) {
     }
 }
 
-/** A session's cover art in a small rounded square, as a row's thumbnail. */
-@Composable
-fun CoverThumbnail(cover: SessionCoverImage, size: Dp, modifier: Modifier = Modifier) {
-    val brand = LocalBrandTheme.current
-    SessionCoverArt(
-        cover,
-        modifier
-            .size(size)
-            .clip(RoundedCornerShape(minOf(size * 0.24f, brand.radii.md))),
-    )
-}
-
 /** What a ThumbHash says without decoding the picture: its average colour. */
 object ThumbHash {
     /** The average colour of a base64 ThumbHash, or null when there's none or it doesn't parse. */

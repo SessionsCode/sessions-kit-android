@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -305,10 +306,18 @@ enum class StatusTone { Neutral, Positive, Warning, Critical, Accent, Celebratio
 
 /**
  * [icon] replaces the dot, as a web `Tag`'s `icon` does; [iconAtEnd] puts it after the word, as a
- * held place's "Booked ✓" draws it ([BookedBadge]).
+ * held place's "Booked ✓" draws it ([BookedBadge]). [singleLine] holds the word to one line,
+ * shortened with an ellipsis when the badge is given less than its width.
  */
 @Composable
-fun StatusBadge(text: String, tone: StatusTone, icon: ImageVector? = null, iconAtEnd: Boolean = false) {
+fun StatusBadge(
+    text: String,
+    tone: StatusTone,
+    icon: ImageVector? = null,
+    iconAtEnd: Boolean = false,
+    singleLine: Boolean = false,
+) {
+    val maxLines = if (singleLine) 1 else Int.MAX_VALUE
     val brand = LocalBrandTheme.current
     val color = when (tone) {
         StatusTone.Neutral -> brand.surfacePrimaryTextSubdued
@@ -330,7 +339,14 @@ fun StatusBadge(text: String, tone: StatusTone, icon: ImageVector? = null, iconA
         // In sp, so it grows with the caption at larger font sizes.
         val size = with(LocalDensity.current) { 12.sp.toDp() }
         if (icon != null && iconAtEnd) {
-            Text(text, style = SessionsType.caption.copy(fontWeight = FontWeight.SemiBold), color = ink)
+            Text(
+                text,
+                style = SessionsType.caption.copy(fontWeight = FontWeight.SemiBold),
+                color = ink,
+                maxLines = maxLines,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
             Spacer(Modifier.width(Spacing.xs))
             Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(size))
             return@Row
@@ -341,7 +357,14 @@ fun StatusBadge(text: String, tone: StatusTone, icon: ImageVector? = null, iconA
             Box(Modifier.size(6.dp).clip(brand.radii.roundShape).background(color))
         }
         Spacer(Modifier.width(Spacing.xs))
-        Text(text, style = SessionsType.caption.copy(fontWeight = FontWeight.SemiBold), color = ink)
+        Text(
+            text,
+            style = SessionsType.caption.copy(fontWeight = FontWeight.SemiBold),
+            color = ink,
+            maxLines = maxLines,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
     }
 }
 

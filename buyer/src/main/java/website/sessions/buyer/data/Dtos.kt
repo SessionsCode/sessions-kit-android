@@ -160,7 +160,20 @@ internal fun BrandDto?.toBrandTheme(): BrandTheme {
     /** The viewer's held place; a queued or offered one is [myWaitlistBooking]. */
     val myBooking: RowBookingDto? = null,
     val myWaitlistBooking: RowBookingDto? = null,
+    /** Guests the viewer booked: one person each, maybe on a spot. */
+    val myGuestBookings: List<RowGuestBookingDto> = emptyList(),
 ) {
+    /** What the viewer's confirmed place holds, for the row's Booked tag. */
+    val holding: ScheduleHolding
+        get() {
+            val booking = myBooking ?: return ScheduleHolding.None
+            return ScheduleHolding(
+                spotLabels = booking.spotLabels + myGuestBookings.mapNotNull { it.spot?.label },
+                partySize = (booking.admissions ?: 1).coerceAtLeast(1) + myGuestBookings.size,
+                seats = activity?.type?.let { Vocabulary.activityIsPerformance(it) },
+            )
+        }
+
     /**
      * The web's `hidesFromPublicCalendar`: a league's fixtures live on the
      * league page, and only a game individuals can still sign up for (a
@@ -175,6 +188,8 @@ internal fun BrandDto?.toBrandTheme(): BrandTheme {
     val name: String? = null,
     val description: String? = null,
     val structure: String? = null,
+    /** The activity's type ("performance.theater"): a performance's spots are seats. */
+    val type: String? = null,
     val isRecurring: Boolean = false,
     /** The activity's cover art: the schedule row's thumbnail. */
     val coverImage: ImageUrlDto? = null,
@@ -187,7 +202,16 @@ internal fun BrandDto?.toBrandTheme(): BrandTheme {
     @Contextual val offeredAt: Instant? = null,
     /** Set once the door has checked the party in. */
     @Contextual val checkedInAt: Instant? = null,
+    /** How many people the party admits. */
+    val admissions: Int? = null,
+    val spot: RowSpotDto? = null,
+    /** Each of a party's tickets, with its own spot on a map. */
+    val tickets: List<RowTicketDto> = emptyList(),
 ) {
+    /** Its spots: each ticket's, else the booking's one. */
+    val spotLabels: List<String>
+        get() = tickets.mapNotNull { it.spot?.label }.ifEmpty { listOfNotNull(spot?.label) }
+
     fun toViewerBooking() = ViewerBooking(
         status.lowercase(),
         waitlistPosition,
@@ -195,6 +219,9 @@ internal fun BrandDto?.toBrandTheme(): BrandTheme {
         checkedIn = checkedInAt != null,
     )
 }
+@Serializable internal data class RowSpotDto(val label: String? = null)
+@Serializable internal data class RowTicketDto(val spot: RowSpotDto? = null)
+@Serializable internal data class RowGuestBookingDto(val id: Id, val spot: RowSpotDto? = null)
 @Serializable internal data class LocationLiteDto(val id: Id, val name: String? = null, val address: String? = null)
 @Serializable internal data class StaffWrapDto(val staffMember: StaffMemberLiteDto? = null)
 @Serializable internal data class StaffMemberLiteDto(
@@ -223,6 +250,7 @@ internal fun SessionRowDto.toSchedule() = ScheduleSession(
     locationId = location?.id,
     cover = SessionCoverImage.of(activity?.coverImage?.url, activity?.coverImage?.thumbhash),
     room = ScheduleRoom.of(availability, waitlistEnabled = registration?.waitlist?.enabled ?: false),
+    holding = holding,
 )
 
 @Serializable internal data class ProductDto(

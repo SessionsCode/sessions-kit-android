@@ -55,6 +55,11 @@
     <string name="product_detail_price_was">auparavant %1$s</string>
 
     <string name="schedule_row_booked">Réservé</string>
+    <string name="schedule_row_booked_spot">Place %1$s</string>
+    <string name="schedule_row_booked_spots">Places %1$s</string>
+    <string name="schedule_row_booked_seat">Siège %1$s</string>
+    <string name="schedule_row_booked_seats">Sièges %1$s</string>
+    <string name="schedule_row_booked_party">Vous + %1$d</string>
     <string name="schedule_row_waitlisted">En liste d’attente</string>
     <string name="schedule_row_waitlisted_at">N°%1$d sur la liste d’attente</string>
     <string name="schedule_row_offered">Place offerte</string>

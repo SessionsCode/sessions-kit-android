@@ -95,7 +95,71 @@ data class ScheduleSession(
     val cover: SessionCoverImage? = null,
     /** How full it is, for a viewer with no place: the row's Few left / Full tag. */
     val room: ScheduleRoom? = null,
+    /** What the viewer's confirmed place holds — spots, guests — for the row's Booked tag. */
+    val holding: ScheduleHolding = ScheduleHolding.None,
 )
+
+/**
+ * What the viewer holds on a session they booked, as the schedule row's Booked tag says it: the
+ * spots on a spot map ("Spot 9", "Spots 4, 6, 9"), the party with no map ("You + 2"), else
+ * "Booked". The same rule as the web's and the embed's `buildBookedTagLabel`
+ * (`packages/internals/source/booking-display.ts`) and iPhone's `ScheduleHolding`.
+ */
+class ScheduleHolding(spotLabels: List<String>, partySize: Int, val seats: Boolean? = null) {
+    /** Every spot the places sit on — the viewer's and each guest's — unique, in natural order. */
+    val spotLabels: List<String> = spotLabels.filter { it.isNotEmpty() }.distinct().sortedWith(NaturalOrder)
+
+    /** How many people the places admit: the viewer's party and each guest. */
+    val partySize: Int = partySize.coerceAtLeast(1)
+
+    override fun equals(other: Any?) =
+        other is ScheduleHolding && other.spotLabels == spotLabels && other.partySize == partySize && other.seats == seats
+
+    override fun hashCode() = listOf(spotLabels, partySize, seats).hashCode()
+
+    companion object {
+        /**
+         * "2" before "10": digits compare as numbers, the rest as text. Declared before [None],
+         * whose constructor sorts with it: a companion initializes in order.
+         */
+        private val NaturalOrder = Comparator<String> { a, b ->
+            val chunk = Regex("\\d+|\\D+")
+            val left = chunk.findAll(a).map { it.value }.toList()
+            val right = chunk.findAll(b).map { it.value }.toList()
+            for (i in 0 until minOf(left.size, right.size)) {
+                val x = left[i]
+                val y = right[i]
+                val order = if (x[0].isDigit() && y[0].isDigit()) {
+                    x.toBigInteger().compareTo(y.toBigInteger())
+                } else {
+                    x.compareTo(y, ignoreCase = true)
+                }
+                if (order != 0) return@Comparator order
+            }
+            left.size - right.size
+        }
+
+        val None = ScheduleHolding(emptyList(), 1)
+
+        /** The longest run of labels spelled out before the rest become "+N" (the web's budget). */
+        const val SPOT_CHARACTERS = 7
+
+        /** "4, 6, 9", or "A4, A6 +1" once the labels run past the budget. */
+        fun spotList(labels: List<String>): String {
+            var shown = 0
+            var length = 0
+            for (label in labels) {
+                val next = length + (if (shown > 0) 2 else 0) + label.length
+                if (shown > 0 && next > SPOT_CHARACTERS) break
+                length = next
+                shown += 1
+            }
+            val list = labels.take(shown).joinToString(", ")
+            val rest = labels.size - shown
+            return if (rest > 0) "$list +$rest" else list
+        }
+    }
+}
 
 /**
  * How full a session is, as a schedule row says it to a viewer with no place

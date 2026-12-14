@@ -2,6 +2,7 @@ package website.sessions.core.design
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import kotlinx.serialization.Serializable
 
 enum class BrandColorScheme { Light, Dark }
@@ -32,6 +33,32 @@ class BrandTheme(
 
     /** Every token, by name. */
     val tokenValues: Map<String, String> get() = map
+
+    /**
+     * This theme wearing [other]'s accent (its fill, its ink on the fill and its ink on a page),
+     * keeping its own surfaces: a row of one business's on a list spanning businesses, its time in
+     * that business's colour. This theme unchanged when [other] is null.
+     */
+    fun withAccentOf(other: BrandTheme?): BrandTheme {
+        if (other == null) return this
+        val keys = setOf("--sessions-color-accent", "--sessions-color-accent-on", "--sessions-color-accent-text")
+        if (other.map.keys.none { it in keys }) return this
+        val tokens = map.filterKeys { it !in keys } + other.map.filterKeys { it in keys }
+        return BrandTheme(colorScheme, tokens.map { (name, value) -> BrandToken(name, value) })
+    }
+
+    /**
+     * [withAccentOf], but only where [other]'s accent reads on this theme's page — 3:1 against
+     * its primary surface, its accent or its text accent — so a list spanning businesses (Go's
+     * Schedule) paints each row's time in its business's colour without one that disappears
+     * (a near-black accent on a dark page). Otherwise this theme, unchanged.
+     */
+    fun withReadableAccentOf(other: BrandTheme?): BrandTheme {
+        if (other == null) return this
+        val page = surfacePrimaryBackground.toArgb()
+        val readable = listOf(other.accent, other.accentText).any { AvatarPalette.contrast(it.toArgb(), page) >= 3.0 }
+        return if (readable) withAccentOf(other) else this
+    }
 
     /** This theme with some tokens replaced, keeping its scheme and the rest. */
     fun overriding(overrides: Map<String, String>): BrandTheme =

@@ -349,3 +349,53 @@ internal fun FilterRow(
         )
     }
 }
+
+/**
+ * The viewer's own schedule across businesses' filter sheet (Go's Schedule tab), opened from the
+ * top bar's filter action: how it's laid out (View), then Business (only when the schedule spans
+ * more than one, each with its mark), Activity, Staff and Time of day. Each choice applies at
+ * once; Reset turns every facet off, never the layout.
+ */
+@Composable
+fun MyScheduleFilterSheet(
+    businesses: List<ScheduleBusinessOption>,
+    activities: List<String>,
+    staff: List<StaffRef>,
+    filters: MyScheduleFilters,
+    onChange: (MyScheduleFilters) -> Unit,
+    mode: ScheduleViewMode,
+    onModeChange: (ScheduleViewMode) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    fun <T> Set<T>.toggled(value: T): Set<T> = if (value in this) this - value else this + value
+    ScheduleFilterSheetFrame(onDismiss = onDismiss, onReset = { onChange(MyScheduleFilters()) }) {
+        FilterGroupHeader(stringResource(CoreR.string.design_schedule_mode_label))
+        FilterSegments(
+            options = ScheduleViewMode.entries.map { it to stringResource(it.label) },
+            selected = mode,
+            onSelect = onModeChange,
+            icon = { it.icon },
+        )
+        if (businesses.isNotEmpty()) {
+            FilterGroupHeader(stringResource(R.string.schedule_filter_business))
+            businesses.forEach { business ->
+                FilterRow(
+                    label = business.name,
+                    selected = business.name in filters.businesses,
+                    onToggle = { onChange(filters.copy(businesses = filters.businesses.toggled(business.name))) },
+                    leading = {
+                        Avatar(business.iconUrl, website.sessions.core.design.initials(business.name), diameter = 28.dp, rounded = true, brandFill = true)
+                    },
+                )
+            }
+        }
+        if (activities.isNotEmpty()) {
+            FilterGroupHeader(stringResource(R.string.schedule_filter_activity))
+            activities.forEach { name ->
+                FilterRow(name, name in filters.activities, onToggle = { onChange(filters.copy(activities = filters.activities.toggled(name))) })
+            }
+        }
+        StaffFilter(staff, filters.staff, onToggle = { onChange(filters.copy(staff = filters.staff.toggled(it))) })
+        TimeOfDayFilter(filters.times, onToggle = { onChange(filters.copy(times = filters.times.toggled(it))) })
+    }
+}

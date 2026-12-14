@@ -29,4 +29,9 @@
     <string name="schedule_mine_no_match">No bookings match</string>
     <!-- The account's own schedule, signed out. -->
     <string name="schedule_mine_signed_out_title">Sign in to see your bookings</string>
+    <string name="schedule_filter_business">Business</string>
+    <plurals name="schedule_party_places">
+        <item quantity="one">%d place</item>
+        <item quantity="other">%d places</item>
+    </plurals>
 </resources>

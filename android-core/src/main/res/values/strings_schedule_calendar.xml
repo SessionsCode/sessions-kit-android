@@ -12,4 +12,17 @@
     <string name="design_schedule_week_empty">Nothing booked this week</string>
     <string name="design_schedule_day_empty">Nothing booked this day</string>
     <string name="design_schedule_day_booked">Booked</string>
+    <string name="design_schedule_week_this">This week</string>
+    <string name="design_schedule_week_next">Next week</string>
+    <string name="design_schedule_week_last">Last week</string>
+    <string name="design_schedule_today">Today</string>
+    <string name="design_schedule_tomorrow">Tomorrow</string>
+    <plurals name="design_schedule_week_count">
+        <item quantity="one">%d session</item>
+        <item quantity="other">%d sessions</item>
+    </plurals>
+    <plurals name="design_schedule_day_count">
+        <item quantity="one">%d session</item>
+        <item quantity="other">%d sessions</item>
+    </plurals>
 </resources>

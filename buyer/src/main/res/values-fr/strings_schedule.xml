@@ -29,4 +29,10 @@
     <string name="schedule_mine_no_match">Aucune réservation ne correspond</string>
     <!-- The account's own schedule, signed out. -->
     <string name="schedule_mine_signed_out_title">Connectez-vous pour voir vos réservations</string>
+    <string name="schedule_filter_business">Entreprise</string>
+    <plurals name="schedule_party_places">
+        <item quantity="one">%d place</item>
+        <item quantity="many">%d places</item>
+        <item quantity="other">%d places</item>
+    </plurals>
 </resources>

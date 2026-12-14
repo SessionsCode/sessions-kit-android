@@ -45,6 +45,16 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import website.sessions.core.orders.OrderSearchField
+import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.People
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import website.sessions.buyer.ui.account.BookingRowBusiness
+import website.sessions.buyer.ui.leagues.FixtureTeamLines
+import website.sessions.core.design.BookingSummaryPerson
 import androidx.compose.material.icons.outlined.EventBusy
 import androidx.compose.material.icons.outlined.FilterAlt
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -69,7 +79,10 @@ import androidx.navigation.NavController
 import website.sessions.buyer.R
 import website.sessions.buyer.app.Deps
 import website.sessions.core.design.Avatar
-import website.sessions.core.design.ScheduleCalendar
+import website.sessions.core.design.ScheduleWeek
+import website.sessions.core.design.rememberScheduleCalendarState
+import website.sessions.core.design.scheduleCalendar
+import website.sessions.core.design.scheduleWeekSections
 import website.sessions.core.design.ScheduleViewMode
 import website.sessions.core.design.rememberScheduleViewMode
 import website.sessions.buyer.app.AppPhase
@@ -254,6 +267,10 @@ fun ScheduleScreen(
         bookingViewModel.load(handle)
     }
 
+    // Week and Month's picked day, kept while the layout or the filters change.
+    val calendar = rememberScheduleCalendarState()
+    val noneUpcoming = vocabularyText().scheduleNoneUpcoming
+
     ScreenScaffold(
         onBack = onBack,
         title = stringResource(R.string.tab_schedule),
@@ -317,17 +334,26 @@ fun ScheduleScreen(
                         }
                     }
                 } else {
-                    val groups = sessions.groupBy { formatters.dayKey(it.startAt) }
+                    val weeks = remember(sessions, formatters.zone) { ScheduleWeek.group(sessions, { it.startAt }, formatters.zone) }
+                    val openSession: (ScheduleSession) -> Unit = { sessionItem ->
+                        SessionPages.open(navController, sessionItem.id.raw, sessions) { SessionPreview.of(it, data.sessions) }
+                    }
+                    val dayCard: @Composable (List<ScheduleSession>) -> Unit = { daySessions ->
+                        ScheduleDayCard(daySessions, formatters, markers, onOpen = openSession)
+                    }
+                    // The bar's height pads the list rather than its content, so a pinned week header
+                    // (or the calendar's strip) stays under the bar, not behind it.
                     LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = listPadding,
-                        verticalArrangement = Arrangement.spacedBy(Spacing.lg),
+                        modifier = Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()),
+                        contentPadding = PaddingValues(top = Spacing.lg, bottom = padding.calculateBottomPadding() + Spacing.lg),
                     ) {
-                        item(key = "search") { searchField() }
+                        item(key = "search") {
+                            Box(Modifier.padding(horizontal = Spacing.lg).padding(bottom = Spacing.lg)) { searchField() }
+                        }
                         if (mode != ScheduleViewMode.List) {
-                            // The business's sessions on a week or a month.
-                            item(key = "calendar") {
-                                if (sessions.isEmpty()) {
+                            // The business's sessions on a week or a month, its header pinned.
+                            if (sessions.isEmpty()) {
+                                item(key = "calendar-empty") {
                                     ScheduleEmptyState(
                                         filtersActive = narrowed,
                                         onClearFilters = {
@@ -336,34 +362,29 @@ fun ScheduleScreen(
                                         },
                                         modifier = Modifier.padding(top = Spacing.xl),
                                     )
-                                } else {
-                                    ScheduleCalendar(
-                                        mode = mode,
-                                        items = sessions,
-                                        date = { it.startAt },
-                                        key = { it.id.raw },
-                                        zone = formatters.zone,
-                                    ) { sessionItem ->
-                                        SessionsCard(Modifier.fillMaxWidth(), padding = 0.dp) {
-                                            ScheduleRow(
-                                                session = sessionItem,
-                                                formatters = formatters,
-                                                place = sessionItem.locationId?.raw?.let(markers::get),
-                                                onClick = {
-                                                    SessionPages.open(navController, sessionItem.id.raw, sessions) { SessionPreview.of(it, data.sessions) }
-                                                },
-                                            )
-                                        }
-                                    }
                                 }
+                            } else {
+                                scheduleCalendar(
+                                    state = calendar,
+                                    mode = mode,
+                                    items = sessions,
+                                    date = { it.startAt },
+                                    zone = formatters.zone,
+                                    emptyDay = noneUpcoming,
+                                    day = dayCard,
+                                )
                             }
                             return@LazyColumn
                         }
                         if (shownBookable.isNotEmpty()) {
-                            item(key = "booking") { BookingList(shownBookable, navController) }
+                            item(key = "booking") {
+                                Box(Modifier.padding(horizontal = Spacing.lg).padding(bottom = Spacing.lg)) { BookingList(shownBookable, navController) }
+                            }
                         }
                         if (shownLeagues.isNotEmpty()) {
-                            item(key = "leagues") { LeaguesList(shownLeagues, navController) }
+                            item(key = "leagues") {
+                                Box(Modifier.padding(horizontal = Spacing.lg).padding(bottom = Spacing.lg)) { LeaguesList(shownLeagues, navController) }
+                            }
                         }
                         if (sessions.isEmpty() && narrowed) {
                             item(key = "filtered-empty") {
@@ -371,7 +392,7 @@ fun ScheduleScreen(
                                     title = vocabularyText().scheduleNoMatching,
                                     icon = Icons.Outlined.FilterAlt,
                                     compact = true,
-                                    modifier = Modifier.animateItem(),
+                                    modifier = Modifier.animateItem().padding(horizontal = Spacing.lg),
                                 ) {
                                     SessionsButton(
                                         stringResource(R.string.schedule_clear_filters),
@@ -385,32 +406,9 @@ fun ScheduleScreen(
                                 }
                             }
                         }
-                        groups.forEach { (_, daySessions) ->
-                            val first = daySessions.first()
-                            item(key = "header-${first.id.raw}") {
-                                SectionHeader(formatters.dayHeader(first.startAt), Modifier.animateItem())
-                            }
-                            item(key = "card-${first.id.raw}") {
-                                SessionsCard(modifier = Modifier.animateItem(), padding = 0.dp) {
-                                    Column {
-                                        daySessions.forEachIndexed { index, sessionItem ->
-                                            key(sessionItem.id.raw) {
-                                                // Two booked rows in a row read as one band of the accent: no hairline between them.
-                                                if (index > 0 && !(daySessions[index - 1].isViewerBooked && sessionItem.isViewerBooked)) ScheduleDivider()
-                                                ScheduleRow(
-                                                    session = sessionItem,
-                                                    formatters = formatters,
-                                                    place = sessionItem.locationId?.raw?.let(markers::get),
-                                                    onClick = {
-                                                        SessionPages.open(navController, sessionItem.id.raw, sessions) { SessionPreview.of(it, data.sessions) }
-                                                    },
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                        // By week, each under a header pinned while its days scroll ("This week",
+                        // "Next week", "Dec 21 – 27"), then by day.
+                        scheduleWeekSections(weeks, keyPrefix = "schedule") { day -> dayCard(day.items) }
                     }
                 }
             }
@@ -437,7 +435,7 @@ fun ScheduleScreen(
  * is on — the web's Filter button, in Material's place for it.
  */
 @Composable
-internal fun ScheduleFilterAction(active: Boolean, onClick: () -> Unit) {
+fun ScheduleFilterAction(active: Boolean, onClick: () -> Unit) {
     val brand = LocalBrandTheme.current
     IconButton(onClick = onClick) {
         BadgedBox(badge = { if (active) Badge(containerColor = brand.accent) }) {
@@ -479,6 +477,36 @@ private fun ScheduleEmptyState(
     }
 }
 
+/**
+ * A day's sessions in one card, divided rows — the list's day and the calendar's picked day alike.
+ * Two booked rows in a row read as one band of the accent: no hairline between them.
+ */
+@Composable
+private fun ScheduleDayCard(
+    daySessions: List<ScheduleSession>,
+    formatters: DateFormatters,
+    markers: Map<String, PlaceMarker>,
+    onOpen: (ScheduleSession) -> Unit,
+) {
+    val now = remember(daySessions) { java.time.Instant.now() }
+    SessionsCard(Modifier.fillMaxWidth(), padding = 0.dp) {
+        Column {
+            daySessions.forEachIndexed { index, sessionItem ->
+                key(sessionItem.id.raw) {
+                    if (index > 0 && !(daySessions[index - 1].isViewerBooked && sessionItem.isViewerBooked)) ScheduleDivider()
+                    ScheduleRow(
+                        session = sessionItem,
+                        formatters = formatters,
+                        place = sessionItem.locationId?.raw?.let(markers::get),
+                        isPast = (sessionItem.endAt ?: sessionItem.startAt) < now,
+                        onClick = { onOpen(sessionItem) },
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 fun ScheduleDivider() {
     val brand = LocalBrandTheme.current
@@ -492,8 +520,8 @@ fun ScheduleDivider() {
 }
 
 /**
- * The schedule while it loads: two day groups — a section header over a card
- * of rows — in the loaded list's own padding, spacing, card and row layout.
+ * The schedule while it loads: a week's header, then two days — a day heading over a card of
+ * rows — in the loaded list's own padding, spacing, card and row layout.
  */
 @Composable
 private fun ScheduleSkeleton(contentPadding: PaddingValues) {
@@ -503,9 +531,11 @@ private fun ScheduleSkeleton(contentPadding: PaddingValues) {
             .padding(contentPadding),
         verticalArrangement = Arrangement.spacedBy(Spacing.lg),
     ) {
+        // The list's first week header, then its days.
+        SkeletonText(10, SessionsType.sectionTitle, modifier = Modifier.padding(vertical = Spacing.sm))
         listOf(3, 2).forEachIndexed { group, rows ->
             key(group) {
-                SkeletonText(18, SessionsType.sectionTitle)
+                SkeletonText(18, SessionsType.rowTitleStrong)
                 SessionsCard(Modifier.fillMaxWidth(), padding = 0.dp) {
                     Column {
                         repeat(rows) { index ->
@@ -572,6 +602,8 @@ fun ScheduleRow(
      * scoped to one of them: "● Downtown". Null draws no place line.
      */
     place: PlaceMarker? = null,
+    /** It has ended: drawn quieter. */
+    isPast: Boolean = false,
 ) {
     val booked = session.isViewerBooked
     // The row the session page grows out of, once tapped, and shrinks back into.
@@ -590,6 +622,7 @@ fun ScheduleRow(
         },
         place = place,
         booked = booked,
+        isPast = isPast,
     )
 }
 
@@ -611,12 +644,24 @@ internal fun ScheduleRowLayout(
     place: PlaceMarker? = null,
     booked: Boolean = false,
     modifier: Modifier = Modifier,
+    /** Whose session it is, as a line with the business's mark — a schedule spanning businesses (Go's). */
+    business: BookingRowBusiness? = null,
+    /** Where, after the business's name on its line ("TREMBLE Ottawa · Bank Street"); left out when it repeats the name. */
+    businessPlace: String? = null,
+    /** A league fixture's sides (home, away), drawn as its team lines in place of the title, the business above them. */
+    matchup: Pair<String, String>? = null,
+    /** The places the viewer holds on it with guests: their faces and "3 places". Null for a place of one. */
+    party: ScheduleParty? = null,
+    /** It has ended: drawn quieter, as the web's schedule dims a session that's over. */
+    isPast: Boolean = false,
 ) {
     val brand = LocalBrandTheme.current
     Box(
         modifier
             .fillMaxWidth()
             .height(IntrinsicSize.Min)
+            // Over, but still listed (today's earlier classes, the Past weeks): quieter.
+            .alpha(if (isPast) PastRowAlpha else 1f)
             .then(if (booked) Modifier.background(brand.accent.copy(alpha = BookedWashAlpha)) else Modifier),
     ) {
         if (booked) {
@@ -643,11 +688,24 @@ internal fun ScheduleRowLayout(
 
             // Center column: title, the viewer's place, instructors, location.
             Column(Modifier.weight(1f)) {
-                Text(
-                    title,
-                    style = SessionsType.rowTitleStrong,
-                    color = brand.surfacePrimaryText,
-                )
+                if (matchup != null) {
+                    // The club leads a fixture on a list spanning businesses; the team lines are its title.
+                    business?.let { BusinessLine(it, businessPlace) }
+                    if (business != null) Spacer(Modifier.height(Spacing.xs))
+                    Box(Modifier.clearAndSetSemantics { contentDescription = title }) {
+                        FixtureTeamLines(matchup.first, null, matchup.second, null)
+                    }
+                } else {
+                    Text(
+                        title,
+                        style = SessionsType.rowTitleStrong,
+                        color = brand.surfacePrimaryText,
+                    )
+                    business?.let {
+                        Spacer(Modifier.height(2.dp))
+                        BusinessLine(it, businessPlace)
+                    }
+                }
                 // The viewer's own place under its name, as the web's schedule tags it: Booked,
                 // #3 on waitlist, Spot offered.
                 tag?.let {
@@ -683,6 +741,10 @@ internal fun ScheduleRowLayout(
                         )
                     }
                 }
+                party?.let {
+                    Spacer(Modifier.height(Spacing.sm))
+                    SchedulePartyChip(it)
+                }
             }
 
             // The class's cover art, when it has one.
@@ -702,6 +764,9 @@ internal fun ScheduleRowLayout(
 
 /** A session the viewer holds a confirmed place on: the schedule draws it in the accent. */
 internal val ScheduleSession.isViewerBooked: Boolean get() = viewerBooking?.status == "confirmed"
+
+/** An ended session's row, as the web's schedule dims one. */
+private const val PastRowAlpha = 0.6f
 
 /** The booked row's wash — the web's `--qui-color-accent` at 8% — and its leading bar's width. */
 private const val BookedWashAlpha = 0.08f
@@ -763,6 +828,129 @@ internal fun rowStateBadge(booking: ViewerBooking?, room: ScheduleRoom?): RowSta
         ScheduleRoom.FewLeft -> RowStateTag(stringResource(R.string.schedule_row_few_left), StatusTone.Warning)
         null -> null
     }
+}
+
+/** Whose session it is: the business's mark and name (and the place, when it isn't the name), quiet. */
+@Composable
+private fun BusinessLine(business: BookingRowBusiness, place: String?) {
+    val brand = LocalBrandTheme.current
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        Avatar(
+            business.iconUrl,
+            website.sessions.core.design.initials(business.name),
+            modifier = Modifier.clearAndSetSemantics {},
+            diameter = 18.dp,
+            rounded = true,
+            brandFill = true,
+        )
+        Text(
+            scheduleBusinessLine(business.name, place),
+            style = SessionsType.caption.copy(fontWeight = FontWeight.Medium),
+            color = brand.surfacePrimaryTextSubdued,
+            maxLines = 2,
+        )
+    }
+}
+
+/** "Business · Place", or the business alone when the place only repeats its name. */
+internal fun scheduleBusinessLine(business: String, place: String?): String {
+    val trimmed = place?.trim().orEmpty()
+    if (trimmed.isEmpty()) return business
+    val same = java.text.Collator.getInstance().apply { strength = java.text.Collator.PRIMARY }.compare(trimmed, business.trim()) == 0
+    return if (same) business else "$business · $trimmed"
+}
+
+/**
+ * The places the viewer holds on one session — theirs and their guests' — as one row draws them
+ * rather than a row each: [guests] (everyone besides the viewer; an unnamed place still counts in
+ * [places]) and every place, the viewer's own included. iPhone's `ScheduleParty`.
+ */
+data class ScheduleParty(val guests: List<BookingSummaryPerson>, val places: Int)
+
+/** A party on a schedule row: the guests' faces overlapping (or a two-people glyph), then "3 places", in a quiet capsule. */
+@Composable
+private fun SchedulePartyChip(party: ScheduleParty) {
+    val brand = LocalBrandTheme.current
+    val places = pluralStringResource(R.plurals.schedule_party_places, party.places, party.places)
+    val names = party.guests.map { it.name }.filter { it.isNotBlank() }
+    val spoken = if (names.isEmpty()) places else "$places: ${names.joinToString(", ")}"
+    val named = party.guests.filter { it.name.isNotBlank() || it.imageUrl != null }
+    Row(
+        Modifier
+            .clip(CircleShape)
+            .background(brand.surfacePrimaryText.copy(alpha = 0.06f))
+            .padding(start = 3.dp, end = Spacing.sm, top = 3.dp, bottom = 3.dp)
+            .clearAndSetSemantics { contentDescription = spoken },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+    ) {
+        if (named.isNotEmpty()) {
+            // Overlapping, each ringed in the surface so the next reads in front.
+            Row(horizontalArrangement = Arrangement.spacedBy((-6).dp)) {
+                named.take(3).forEach { face ->
+                    Box(Modifier.border(1.5.dp, brand.surfacePrimaryBackground, CircleShape)) {
+                        Avatar(face.imageUrl, website.sessions.core.design.initials(face.name), diameter = 20.dp)
+                    }
+                }
+            }
+        } else {
+            Icon(
+                Icons.Filled.People,
+                contentDescription = null,
+                tint = brand.accentText,
+                modifier = Modifier.padding(start = Spacing.xs).size(14.dp),
+            )
+        }
+        Text(places, style = SessionsType.captionStrong, color = brand.surfacePrimaryText)
+    }
+}
+
+/**
+ * One of the viewer's own bookings on a schedule spanning businesses (Go's Schedule tab), as the
+ * business's Schedule draws a session: the time in the business's accent (provide its theme
+ * around this), the name or a fixture's team lines, the business's mark and name, who runs it,
+ * and the party. A confirmed place is the normal case — every row is theirs — so only a
+ * waitlist, an offer or a check-in says so.
+ */
+@Composable
+fun ScheduleBookingRow(
+    title: String,
+    start: String,
+    end: String?,
+    status: String?,
+    waitlistPosition: Int?,
+    checkedIn: Boolean,
+    instructors: List<StaffRef>,
+    cover: SessionCoverImage?,
+    business: BookingRowBusiness,
+    businessPlace: String?,
+    matchup: Pair<String, String>?,
+    party: ScheduleParty?,
+    isPast: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val raw = status?.lowercase()
+    val tag = when (raw) {
+        "confirmed" -> if (checkedIn) rowStateBadge(ViewerBooking(raw, waitlistPosition, checkedIn = true), null) else null
+        "waitlisted", "offered" -> rowStateBadge(ViewerBooking(raw, waitlistPosition, offered = raw == "offered"), null)
+        else -> null
+    }
+    ScheduleRowLayout(
+        modifier = modifier,
+        title = title,
+        start = start,
+        end = end,
+        tag = tag,
+        instructors = instructors,
+        cover = if (matchup == null) cover else null,
+        onClick = onClick,
+        business = business,
+        businessPlace = businessPlace,
+        matchup = matchup,
+        party = party,
+        isPast = isPast,
+    )
 }
 
 /**

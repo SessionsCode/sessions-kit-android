@@ -62,3 +62,49 @@ private fun String.folded(): String =
 object PendingScheduleSearch {
     val text = MutableStateFlow<String?>(null)
 }
+
+/** A business to filter a schedule spanning businesses by: its name and its mark. */
+data class ScheduleBusinessOption(val name: String, val iconUrl: String?)
+
+/**
+ * The facets on the viewer's own schedule across businesses (Go's Schedule tab), as iPhone's
+ * `ScheduleFilters` keeps them there: whose sessions (by business name), the class, who runs it
+ * and the time of day. Empty sets mean no filter.
+ */
+data class MyScheduleFilters(
+    val businesses: Set<String> = emptySet(),
+    val activities: Set<String> = emptySet(),
+    val staff: Set<String> = emptySet(),
+    val times: Set<TimeOfDay> = emptySet(),
+) {
+    val isActive: Boolean get() = businesses.isNotEmpty() || activities.isNotEmpty() || staff.isNotEmpty() || times.isNotEmpty()
+
+    /** Whether a session at [business] of [activity], run by [instructors], starting at [start], passes. */
+    fun matches(business: String?, activity: String?, instructors: List<String>, start: Instant?, zone: ZoneId): Boolean {
+        val businessOk = businesses.isEmpty() || business in businesses
+        val activityOk = activities.isEmpty() || activity in activities
+        val staffOk = staff.isEmpty() || instructors.any { it in staff }
+        val timeOk = times.isEmpty() || (start != null && TimeOfDay.of(start, zone) in times)
+        return businessOk && activityOk && staffOk && timeOk
+    }
+
+    companion object {
+        /** Each business once, by name, sorted; none when the list spans only one (a facet of one picks nothing). */
+        fun businessOptions(options: List<ScheduleBusinessOption>): List<ScheduleBusinessOption> {
+            val unique = options.distinctBy { it.name }
+            return if (unique.size > 1) unique.sortedBy { it.name } else emptyList()
+        }
+
+        val Saver = androidx.compose.runtime.saveable.listSaver<MyScheduleFilters, ArrayList<String>>(
+            save = { listOf(ArrayList(it.businesses), ArrayList(it.activities), ArrayList(it.staff), ArrayList(it.times.map(TimeOfDay::name))) },
+            restore = { lists ->
+                MyScheduleFilters(
+                    lists[0].toSet(),
+                    lists[1].toSet(),
+                    lists[2].toSet(),
+                    lists[3].mapNotNull { name -> TimeOfDay.entries.firstOrNull { it.name == name } }.toSet(),
+                )
+            },
+        )
+    }
+}

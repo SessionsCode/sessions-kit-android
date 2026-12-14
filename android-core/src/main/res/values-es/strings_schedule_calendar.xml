@@ -11,4 +11,19 @@
     <string name="design_schedule_week_empty">Nada reservado esta semana</string>
     <string name="design_schedule_day_empty">Nada reservado este día</string>
     <string name="design_schedule_day_booked">Reservado</string>
+    <string name="design_schedule_week_this">Esta semana</string>
+    <string name="design_schedule_week_next">La próxima semana</string>
+    <string name="design_schedule_week_last">La semana pasada</string>
+    <string name="design_schedule_today">Hoy</string>
+    <string name="design_schedule_tomorrow">Mañana</string>
+    <plurals name="design_schedule_week_count">
+        <item quantity="one">%d sesión</item>
+        <item quantity="many">%d sesiones</item>
+        <item quantity="other">%d sesiones</item>
+    </plurals>
+    <plurals name="design_schedule_day_count">
+        <item quantity="one">%d sesión</item>
+        <item quantity="many">%d sesiones</item>
+        <item quantity="other">%d sesiones</item>
+    </plurals>
 </resources>

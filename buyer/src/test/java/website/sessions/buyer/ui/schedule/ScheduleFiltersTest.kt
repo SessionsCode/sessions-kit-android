@@ -88,4 +88,44 @@ class ScheduleFiltersTest {
         model.clearFilters()
         assertEquals("EVEN", model.search.value)
     }
+
+    @Test fun myScheduleFiltersMatchEveryFacet() {
+        val start = Instant.parse("2026-12-08T14:00:00Z") // 9:00 in Toronto
+        val all = MyScheduleFilters()
+        assertFalse(all.isActive)
+        assertTrue(all.matches("TREMBLE", "Spin", emptyList(), start, toronto))
+        val tremble = MyScheduleFilters(businesses = setOf("TREMBLE"))
+        assertTrue(tremble.isActive)
+        assertTrue(tremble.matches("TREMBLE", "Spin", emptyList(), start, toronto))
+        assertFalse(tremble.matches("Rideau Rec", "Spin", emptyList(), start, toronto))
+        assertFalse(MyScheduleFilters(staff = setOf("Gene")).matches("TREMBLE", "Spin", listOf("Ana"), start, toronto))
+        assertTrue(MyScheduleFilters(times = setOf(TimeOfDay.Morning)).matches("TREMBLE", null, emptyList(), start, toronto))
+        assertFalse(MyScheduleFilters(times = setOf(TimeOfDay.Evening)).matches("TREMBLE", null, emptyList(), start, toronto))
+        assertTrue(MyScheduleFilters(activities = setOf("Spin")).matches("TREMBLE", "Spin", emptyList(), start, toronto))
+        assertFalse(MyScheduleFilters(activities = setOf("Yoga")).matches("TREMBLE", "Spin", emptyList(), start, toronto))
+    }
+
+    @Test fun myScheduleFiltersSurviveSaveAndRestore() {
+        val filters = MyScheduleFilters(
+            businesses = setOf("TREMBLE"),
+            activities = setOf("Spin"),
+            staff = setOf("Ana"),
+            times = setOf(TimeOfDay.Evening),
+        )
+        val saved = with(MyScheduleFilters.Saver) { androidx.compose.runtime.saveable.SaverScope { true }.save(filters) }!!
+        assertEquals(filters, MyScheduleFilters.Saver.restore(saved))
+    }
+
+    @Test fun businessFacetOnlyAcrossBusinesses() {
+        val tremble = ScheduleBusinessOption("TREMBLE", null)
+        assertEquals(emptyList<ScheduleBusinessOption>(), MyScheduleFilters.businessOptions(listOf(tremble, tremble)))
+        val rideau = ScheduleBusinessOption("Rideau Rec", "/icon.png")
+        assertEquals(listOf(rideau, tremble), MyScheduleFilters.businessOptions(listOf(tremble, rideau, tremble)))
+    }
+
+    @Test fun businessLineDropsAPlaceThatRepeatsTheName() {
+        assertEquals("TREMBLE Ottawa", scheduleBusinessLine("TREMBLE Ottawa", "tremble ottawa"))
+        assertEquals("TREMBLE Ottawa · Bank Street", scheduleBusinessLine("TREMBLE Ottawa", "Bank Street"))
+        assertEquals("TREMBLE Ottawa", scheduleBusinessLine("TREMBLE Ottawa", "  "))
+    }
 }

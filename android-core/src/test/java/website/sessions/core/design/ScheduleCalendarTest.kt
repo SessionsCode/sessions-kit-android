@@ -11,22 +11,30 @@ class ScheduleCalendarTest {
     private val november = monthOf(today)
 
     @Test fun todayWhenSomethingIsBookedOnIt() {
-        assertEquals(today, defaultMonthDay(november, today, setOf(LocalDate.of(2026, 11, 2), today)))
+        assertEquals(today, defaultScheduleDay(november, today, setOf(LocalDate.of(2026, 11, 2), today)))
     }
 
     @Test fun nextBookedDayFromToday() {
         val booked = setOf(LocalDate.of(2026, 11, 2), LocalDate.of(2026, 11, 27))
-        assertEquals(LocalDate.of(2026, 11, 27), defaultMonthDay(november, today, booked))
+        assertEquals(LocalDate.of(2026, 11, 27), defaultScheduleDay(november, today, booked))
     }
 
     @Test fun todayWhenNothingLiesAhead() {
-        assertEquals(today, defaultMonthDay(november, today, setOf(LocalDate.of(2026, 11, 2))))
+        assertEquals(today, defaultScheduleDay(november, today, setOf(LocalDate.of(2026, 11, 2))))
     }
 
     @Test fun anotherMonthStartsFromItsFirstDay() {
         val december = monthOf(LocalDate.of(2026, 12, 10))
-        assertEquals(LocalDate.of(2026, 12, 4), defaultMonthDay(december, today, setOf(LocalDate.of(2026, 12, 4))))
-        assertEquals(LocalDate.of(2026, 12, 1), defaultMonthDay(december, today, emptySet()))
+        assertEquals(LocalDate.of(2026, 12, 4), defaultScheduleDay(december, today, setOf(LocalDate.of(2026, 12, 4))))
+        assertEquals(LocalDate.of(2026, 12, 1), defaultScheduleDay(december, today, emptySet()))
+    }
+
+    @Test fun aWeekPicksTheSameWay() {
+        val week = weekOf(today, DayOfWeek.MONDAY)
+        assertEquals(LocalDate.of(2026, 11, 26), defaultScheduleDay(week, today, setOf(LocalDate.of(2026, 11, 26))))
+        assertEquals(today, defaultScheduleDay(week, today, emptySet()))
+        val next = weekOf(today.plusWeeks(1), DayOfWeek.MONDAY)
+        assertEquals(LocalDate.of(2026, 11, 30), defaultScheduleDay(next, today, emptySet()))
     }
 
     @Test fun weekStartsOnTheLocalesFirstDay() {

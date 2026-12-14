@@ -79,7 +79,9 @@ import website.sessions.core.design.sessionsExit
  * With the card chosen ([cardSelected]): in test mode the test card chooser, which stands in for
  * the card form; live, the line that says the card comes next, on Stripe's sheet. Both sit inside
  * the card's row ([CardPaymentDetails]); an [options] list that draws them itself sets
- * [cardFormInOptions].
+ * [cardFormInOptions]. [cardExtra] closes the card's row, under its form: the discount and
+ * gift-card codes, which only ever take money off what the card pays (an [options] list puts them
+ * in its own card row).
  */
 @Composable
 fun CheckoutPaymentSection(
@@ -93,6 +95,8 @@ fun CheckoutPaymentSection(
     tagsCardRow: Boolean = false,
     /** [options] holds the card's form inside the card's row, so it isn't drawn under the list. */
     cardFormInOptions: Boolean = false,
+    /** Last in the card's row, under its form (the codes). */
+    cardExtra: (@Composable () -> Unit)? = null,
     options: (@Composable () -> Unit)? = null,
 ) {
     val brand = LocalBrandTheme.current
@@ -104,7 +108,12 @@ fun CheckoutPaymentSection(
                     selected = true,
                     cardBrand = if (testMode) testCard.brand else null,
                     tagsTestMode = tags,
-                    details = { CardPaymentDetails(testMode, testCard, onTestCardChange, enabled) },
+                    details = {
+                        Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                            CardPaymentDetails(testMode, testCard, onTestCardChange, enabled)
+                            cardExtra?.invoke()
+                        }
+                    },
                 ) {},
             ),
         )

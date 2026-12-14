@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavController
 import website.sessions.buyer.R
+import website.sessions.buyer.app.AppPhase
 import website.sessions.buyer.app.Deps
 import website.sessions.buyer.data.BusinessChrome
 import website.sessions.buyer.data.GuestCheckoutPolicy
@@ -48,6 +49,8 @@ import website.sessions.buyer.data.shopSectionPhotos
 import website.sessions.buyer.data.toShopItem
 import website.sessions.core.util.businessZone
 import website.sessions.buyer.ui.rememberViewModel
+import website.sessions.buyer.ui.account.RedeemGiftCardSheet
+import website.sessions.buyer.ui.home.RedeemGiftCardRow
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -66,6 +69,11 @@ fun ProductsScreen(
     val refreshing by vm.refreshing.collectAsState()
 
     var selected by remember { mutableStateOf<Product?>(null) }
+    var showRedeem by remember { mutableStateOf(false) }
+    val phase by session.phase.collectAsState()
+    // Redeem a gift card at the foot of the board, as at the foot of Home and the web's Shop page:
+    // a signed-in buyer, at a business that sells gift cards.
+    val redeems = phase is AppPhase.SignedIn && chrome?.hasGiftCards == true
 
     LaunchedEffect(handle) { vm.load(handle) }
 
@@ -144,6 +152,11 @@ fun ProductsScreen(
                         )
                     }
                 }
+                if (redeems) {
+                    item(key = "redeem-gift-card") {
+                        RedeemGiftCardRow(onRedeem = { showRedeem = true })
+                    }
+                }
             }
             }
         }
@@ -157,6 +170,8 @@ fun ProductsScreen(
             onBook = { navController.navigate(Routes.SCHEDULE) { launchSingleTop = true } },
         )
     }
+
+    if (showRedeem) RedeemGiftCardSheet(onDismiss = { showRedeem = false })
 }
 
 /**

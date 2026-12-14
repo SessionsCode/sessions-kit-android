@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.SheetValue
 import androidx.compose.ui.platform.LocalDensity
@@ -550,18 +551,19 @@ fun ProductDetailSheet(
             )
         }
 
-        // Codes sit behind one "Add a code" row, after the purchase blocks
-        // and before the renewal consent — iOS's placement, and the web's
-        // collapsed CheckoutCodes. An applied code always shows.
-        if (!needsSignIn && showsCodes) {
-            var codesOpen by remember { mutableStateOf(false) }
+        // The discount and gift-card codes sit in the card's row (below), as they take money off
+        // what the card pays: one "Add a code" row folding both fields, and an applied code always
+        // shows.
+        val showsCodeEntry = !needsSignIn && showsCodes
+        var codesOpen by remember { mutableStateOf(false) }
+        val codes: @Composable () -> Unit = {
             val allApplied = appliedDiscountCode != null && appliedGiftCardCode != null
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 if (!allApplied) {
                     Row(
                         Modifier
-                            .clickable { codesOpen = !codesOpen }
-                            .padding(vertical = Spacing.xs),
+                            .clickable(role = Role.Button) { codesOpen = !codesOpen }
+                            .minimumInteractiveComponentSize(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
                     ) {
@@ -603,6 +605,7 @@ fun ProductDetailSheet(
                 }
             }
         }
+        val cardShown = !needsSignIn && showsCardPayment(unavailable, preview?.amountDue)
 
         if (!needsSignIn && givenAway) {
             Text(
@@ -617,7 +620,7 @@ fun ProductDetailSheet(
         // charged until it's confirmed there. Shown once the server has priced the
         // basket, so a code that covers it all never shows it only to take it away.
         AnimatedVisibility(
-            visible = !needsSignIn && showsCardPayment(unavailable, preview?.amountDue),
+            visible = cardShown,
             enter = sessionsEnter(),
             exit = sessionsExit(),
         ) {
@@ -627,8 +630,16 @@ fun ProductDetailSheet(
                 testCard = testCard,
                 onTestCardChange = { testCard = it },
                 enabled = !working,
+                cardExtra = codes.takeIf { showsCodeEntry },
             )
         }
+        // A code that covers the whole price takes the card away with it, so then an applied one
+        // stays in the card's place, removable.
+        AnimatedVisibility(
+            visible = showsCodeEntry && !cardShown && (appliedDiscountCode != null || appliedGiftCardCode != null),
+            enter = sessionsEnter(),
+            exit = sessionsExit(),
+        ) { codes() }
 
         if (!needsSignIn && isMembership && needsConsent && !blocksCarryConsent) {
             // One toggleable row, so TalkBack reads the authorization as the

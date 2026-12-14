@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.toArgb
 import website.sessions.buyer.ui.widget.BookingSurfaces
 import website.sessions.buyer.ui.widget.NextBooking
 import androidx.compose.ui.zIndex
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -4941,6 +4942,49 @@ private fun SessionCheckoutContent(
                 val guestBuyer = s.guestBuyer
                 if (s.asGuestBuyer && guestBuyer != null) GuestBuyerForm(guestBuyer, onChange = vm::updateGuestBuyer)
 
+                // The discount and gift-card codes ride only a card checkout for the session itself, as
+                // the tip and the donation do — last in the card's row, under its form, so they leave
+                // with it when a pass or credit is chosen.
+                val showsCodes = s.paysByCard && s.subtotal > 0 && !s.joinsWaitlist
+                val codes: @Composable () -> Unit = {
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        Text(
+                            stringResource(R.string.session_booking_add_code),
+                            style = SessionsType.rowTitleStrong,
+                            color = brand.accentText,
+                            modifier = Modifier.clickable(role = Role.Button) { showCodes = !showCodes }.minimumInteractiveComponentSize(),
+                        )
+                        AnimatedVisibility(visible = showCodes, enter = sessionsEnter(), exit = sessionsExit()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                                val caps = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false)
+                                OutlinedTextField(
+                                    s.discountCode,
+                                    vm::setDiscountCode,
+                                    Modifier.fillMaxWidth(),
+                                    shape = brandFieldShape(),
+                                    label = { Text(stringResource(R.string.session_booking_discount_code)) },
+                                    singleLine = true,
+                                    keyboardOptions = caps,
+                                )
+                                OutlinedTextField(
+                                    s.giftCardCode,
+                                    vm::setGiftCardCode,
+                                    Modifier.fillMaxWidth(),
+                                    shape = brandFieldShape(),
+                                    label = { Text(stringResource(R.string.session_booking_gift_card_code)) },
+                                    singleLine = true,
+                                    keyboardOptions = caps,
+                                )
+                                SessionsButton(
+                                    stringResource(R.string.session_booking_apply),
+                                    onClick = { vm.requote() },
+                                    variant = ButtonVariant.Secondary,
+                                )
+                            }
+                        }
+                    }
+                }
+
                 // The web's Payment section: how Pay pays, and in test mode the test card it pays
                 // with — for the session, or for a priced pass bought with it.
                 val chargesCard = !s.joinsWaitlist &&
@@ -4996,7 +5040,12 @@ private fun SessionCheckoutContent(
                                     stringResource(R.string.checkout_payment_card),
                                     s.paysByCard,
                                     cardBrand = if (testMode) testCard.brand else null,
-                                    details = { CardPaymentDetails(testMode, testCard, { testCard = it }) },
+                                    details = {
+                                        Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                                            CardPaymentDetails(testMode, testCard, { testCard = it })
+                                            if (showsCodes) codes()
+                                        }
+                                    },
                                 ) { vm.selectCredit(null) },
                         )
                     }
@@ -5006,50 +5055,8 @@ private fun SessionCheckoutContent(
                             testMode = testMode,
                             testCard = testCard,
                             onTestCardChange = { testCard = it },
+                            cardExtra = codes.takeIf { showsCodes },
                         )
-                    }
-                }
-
-                AnimatedVisibility(
-                    visible = s.paysByCard && s.subtotal > 0 && !s.joinsWaitlist,
-                    enter = sessionsEnter(),
-                    exit = sessionsExit(),
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        Text(
-                            stringResource(R.string.session_booking_add_code),
-                            style = SessionsType.rowTitleStrong,
-                            color = brand.accentText,
-                            modifier = Modifier.clickable { showCodes = !showCodes },
-                        )
-                        AnimatedVisibility(visible = showCodes, enter = sessionsEnter(), exit = sessionsExit()) {
-                            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                                val caps = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false)
-                                OutlinedTextField(
-                                    s.discountCode,
-                                    vm::setDiscountCode,
-                                    Modifier.fillMaxWidth(),
-                                    shape = brandFieldShape(),
-                                    label = { Text(stringResource(R.string.session_booking_discount_code)) },
-                                    singleLine = true,
-                                    keyboardOptions = caps,
-                                )
-                                OutlinedTextField(
-                                    s.giftCardCode,
-                                    vm::setGiftCardCode,
-                                    Modifier.fillMaxWidth(),
-                                    shape = brandFieldShape(),
-                                    label = { Text(stringResource(R.string.session_booking_gift_card_code)) },
-                                    singleLine = true,
-                                    keyboardOptions = caps,
-                                )
-                                SessionsButton(
-                                    stringResource(R.string.session_booking_apply),
-                                    onClick = { vm.requote() },
-                                    variant = ButtonVariant.Secondary,
-                                )
-                            }
-                        }
                     }
                 }
 

@@ -81,17 +81,7 @@ fun HomeFooter(
         modifier.fillMaxWidth().padding(horizontal = Spacing.lg),
         verticalArrangement = Arrangement.spacedBy(Spacing.xl),
     ) {
-        if (onRedeem != null) {
-            FooterSection(header = null) {
-                // It opens a sheet, not a page: no chevron.
-                FooterRow(
-                    title = stringResource(R.string.account_link_redeem),
-                    trailing = FooterTrailing.None,
-                    leading = { FooterGlyph(Icons.Outlined.CardGiftcard) },
-                    onClick = onRedeem,
-                )
-            }
-        }
+        if (onRedeem != null) RedeemGiftCardRow(onRedeem)
         if (page.policies.isNotEmpty()) {
             FooterSection(header = stringResource(R.string.about_policies)) {
                 page.policies.forEachIndexed { index, policy ->
@@ -130,6 +120,26 @@ fun HomeFooter(
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * "Redeem a gift card", one row in a section of its own, opening [onRedeem]'s sheet: the lead of
+ * Home's footer, and the foot of the products page (the web's Shop page draws the same button under
+ * its board). iOS's `BusinessHomeFooter` lead.
+ */
+@Composable
+fun RedeemGiftCardRow(onRedeem: () -> Unit, modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxWidth()) {
+        FooterSection(header = null) {
+            // It opens a sheet, not a page: no chevron.
+            FooterRow(
+                title = stringResource(R.string.account_link_redeem),
+                trailing = FooterTrailing.None,
+                leading = { FooterGlyph(Icons.Outlined.CardGiftcard) },
+                onClick = onRedeem,
+            )
         }
     }
 }

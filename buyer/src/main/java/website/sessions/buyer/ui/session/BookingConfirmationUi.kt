@@ -85,7 +85,26 @@ import website.sessions.buyer.R
 import website.sessions.buyer.data.BookedGuest
 import website.sessions.buyer.data.AddedGuests
 import website.sessions.buyer.data.AddedGuestsWords
-import website.sessions.buyer.ui.booking.GuestBookingSheet
+import website.sessions.buyer.ui.booking.GuestBookingMenuItems
+import website.sessions.buyer.ui.LocalBusiness
+import website.sessions.buyer.ui.booking.BookingManagementSheets
+import website.sessions.buyer.ui.booking.hasGuestMenu
+import website.sessions.buyer.ui.booking.rememberBookingManagement
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.ui.platform.LocalConfiguration
 import website.sessions.buyer.data.absoluteAssetUrl
@@ -324,16 +343,17 @@ fun addedGuestsWords(): AddedGuestsWords {
 /**
  * The places the viewer booked for others on a session, as ONE done step of the booked timeline: a
  * person-add medallion, "Added: Goo Bar and 2 guests", their spots under it, then a compact row per
- * guest booking (face, name or "Guest 1", spot, chevron) opening that booking's own sheet
- * ([GuestBookingSheet]), each with its payment card (code and receipt) under it. iPhone's
- * `BookedGuestsStep`, the web's `AddedGuestsStep`.
+ * guest booking (face, name or "Guest 1", spot), each with its payment card (code and receipt) under it.
+ * A row is not a button: a long press offers that guest's own booking's actions ([BookedGuestRow]);
+ * their check-in codes stack in the check-in step's stub. iPhone's `BookedGuestsStep`, the web's
+ * `AddedGuestsStep`.
  */
 @Composable
 internal fun BookedGuestsStep(
     guests: List<BookedGuest>,
     continues: Boolean,
     saysSeats: Boolean = false,
-    /** A guest's booking changed from its sheet: the session reloads. */
+    /** A guest's booking changed from its menu's sheets: the session reloads. */
     onChanged: () -> Unit = {},
     /**
      * The step heads its timeline (booked only for guests, no booked step above it): the larger accent
@@ -359,7 +379,6 @@ internal fun BookedGuestsStep(
                 else -> stringResource(R.string.session_booking_spots, labels.joinToString(", "))
             }
         }
-    var opened by remember { mutableStateOf<Int?>(null) }
     TimelineRow(
         icon = Icons.Outlined.PersonAdd,
         title = heading,
@@ -371,61 +390,106 @@ internal fun BookedGuestsStep(
         extra = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 guests.forEachIndexed { index, guest ->
-                    BookedGuestRow(guest, rowNames[index], saysSeats) { opened = index }
+                    // Leading its own card, no check-in step below stacks the guests' codes, so
+                    // each row's menu offers theirs.
+                    key(guest.id) { BookedGuestRow(guest, rowNames[index], saysSeats, offersCode = lead, onChanged = onChanged) }
                 }
             }
         },
     )
-    opened?.let { index ->
-        guests.getOrNull(index)?.let { guest ->
-            GuestBookingSheet(guest, title = rowNames[index], onChanged = onChanged, onDismiss = { opened = null })
-        }
-    }
-}
-
-/** One guest booking under the "Added" step: their face, name and spot, then its payment card. */
-@Composable
-private fun BookedGuestRow(guest: BookedGuest, name: String, saysSeats: Boolean, onOpen: () -> Unit) {
-    val brand = LocalBrandTheme.current
-    val origin = website.sessions.buyer.app.Deps.current.origin
-    val spot = guest.spotLabel?.let { stringResource(if (saysSeats) R.string.session_booking_seat else R.string.session_booking_spot, it) }
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 44.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .clickable(onClickLabel = stringResource(R.string.booking_guest_view), role = Role.Button, onClick = onOpen),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-        ) {
-            Avatar(
-                imageUrl = guest.avatarUrl?.let { absoluteAssetUrl(origin, it) },
-                initials = initials(name),
-                diameter = 28.dp,
-            )
-            Text(
-                name,
-                style = SessionsType.rowTitle,
-                color = brand.surfacePrimaryText,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            spot?.let { Text(it, style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued, maxLines = 1) }
-            Icon(
-                Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = brand.surfacePrimaryTextSubdued,
-            )
-        }
-        GuestPaymentChip(guest)
-    }
 }
 
 /**
+ * One guest booking under the "Added" step: their face, name and spot, drawn as plain text rather than
+ * a button, then its payment card. The guest's booking loads with the row, so a long press offers only
+ * what it can still do ([GuestBookingMenuItems]), each opening the same sheet as on the viewer's own
+ * booking; with nothing to offer the row has no menu at all. The same actions are in TalkBack's actions
+ * menu. iPhone's `BookedGuestRow`, the web's `AddedGuestRows`.
+ */
+@Composable
+private fun BookedGuestRow(guest: BookedGuest, name: String, saysSeats: Boolean, offersCode: Boolean, onChanged: () -> Unit) {
+    val brand = LocalBrandTheme.current
+    val origin = website.sessions.buyer.app.Deps.current.origin
+    val spot = guest.spotLabel?.let { stringResource(if (saysSeats) R.string.session_booking_seat else R.string.session_booking_spot, it) }
+    val management = rememberBookingManagement(guest.id, onChanged)
+    // Their code sheet names them, not "you".
+    LaunchedEffect(management, guest) { management.holder = guest }
+    val booking by management.vm.booking.collectAsState()
+    val hasMenu = booking?.hasGuestMenu(offersCode) == true
+    var menu by remember { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
+    val moreActions = stringResource(R.string.common_more_actions)
+    val focus = remember { MutableInteractionSource() }
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        Box {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 44.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .then(
+                        if (hasMenu) {
+                            Modifier
+                                .pointerInput(Unit) {
+                                    detectTapGestures(onLongPress = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        menu = true
+                                    })
+                                }
+                                // A hardware keyboard, D-pad or switch reaches it too: focus, then
+                                // Enter, Space, the D-pad's centre or the Menu key.
+                                .onPreviewKeyEvent { event ->
+                                    val opens = event.type == KeyEventType.KeyUp && event.key in menuKeys
+                                    if (opens) menu = true
+                                    opens
+                                }
+                                // Focused, the row shows it, as a clickable row would.
+                                .indication(focus, LocalIndication.current)
+                                .focusable(interactionSource = focus)
+                                .semantics(mergeDescendants = true) {
+                                    onLongClick(label = moreActions) { menu = true; true }
+                                }
+                        } else {
+                            Modifier.semantics(mergeDescendants = true) {}
+                        },
+                    ),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+            ) {
+                Avatar(
+                    imageUrl = guest.avatarUrl?.let { absoluteAssetUrl(origin, it) },
+                    initials = initials(name),
+                    diameter = 28.dp,
+                )
+                Text(
+                    name,
+                    style = SessionsType.rowTitle,
+                    color = brand.surfacePrimaryText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                spot?.let { Text(it, style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued, maxLines = 1) }
+            }
+            DropdownMenu(
+                expanded = menu && hasMenu,
+                onDismissRequest = { menu = false },
+                containerColor = brand.surfacePrimaryBackground,
+            ) {
+                GuestBookingMenuItems(management, offersCode) { menu = false }
+            }
+        }
+        GuestPaymentChip(guest)
+    }
+    BookingManagementSheets(management, LocalBusiness.current.chrome?.name.orEmpty())
+}
+
+/** The keys that open a focused guest row's menu. */
+private val menuKeys = setOf(Key.Enter, Key.NumPadEnter, Key.Spacebar, Key.DirectionCenter, Key.Menu)
+
+/**
  * A guest booking's payment card — what paid, its code and ⋯ View receipt — under its row on the
- * "Added" step and on its own sheet ([GuestBookingSheet]). Just booked, before the session's read
+ * "Added" step. Just booked, before the session's read
  * has the guest's payment, it says what the checkout knew paid.
  */
 @Composable

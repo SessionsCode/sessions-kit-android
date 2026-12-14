@@ -82,7 +82,6 @@
     <string name="check_in_menu">Show check-in code</string>
     <string name="check_in_actions">Check-in actions</string>
     <string name="check_in_heading">Check-in code</string>
-    <string name="check_in_subheading">Staff will scan this to check you in.</string>
     <string name="check_in_qr_label">Your check-in code</string>
     <string name="tickets_show_tickets">Show tickets</string>
     <string name="tickets_carousel">Your tickets</string>

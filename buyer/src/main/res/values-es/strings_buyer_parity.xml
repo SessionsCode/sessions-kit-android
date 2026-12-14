@@ -95,7 +95,5 @@
         <item quantity="many">%1$d códigos</item>
         <item quantity="other">%1$d códigos</item>
     </plurals>
-    <string name="booking_guest_view">Ver reserva</string>
     <string name="check_in_qr_label_guest">Código de entrada de %1$s</string>
-    <string name="check_in_whose_code">De quién es el código</string>
 </resources>

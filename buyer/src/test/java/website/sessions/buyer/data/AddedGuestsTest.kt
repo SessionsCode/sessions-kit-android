@@ -42,13 +42,18 @@ class AddedGuestsTest {
     @Test
     fun saysNothingWithoutGuests() {
         assertNull(heading())
-        assertNull(AddedGuests.codesCaption(emptyList(), words))
     }
 
     @Test
-    fun captionsTheCodes() {
-        assertEquals("You and Goo Bar · 2 codes", AddedGuests.codesCaption(listOf("Goo Bar"), words))
-        assertEquals("You and 2 guests · 3 codes", AddedGuests.codesCaption(listOf(null, null), words))
+    fun sortsTheStubsSpotsInNumberOrder() {
+        assertEquals(listOf("4", "6", "9"), AddedGuests.sortedSpots(listOf("9", "6", null, "4")))
+        assertEquals(listOf("2", "12", "A1", "B3"), AddedGuests.sortedSpots(listOf("12", "2", "B3", "A1")))
+        assertEquals(emptyList<String>(), AddedGuests.sortedSpots(listOf(null)))
+        // Labelled spots count the way people do: A2 before A10.
+        assertEquals(
+            listOf("A1", "A2", "A3", "A10", "A12"),
+            AddedGuests.sortedSpots(listOf("A10", "A2", "A12", "A1", "A3")),
+        )
     }
 
     @Test
@@ -56,14 +61,6 @@ class AddedGuestsTest {
         val names = listOf("Goo Bar", null, "Sam Lee", null)
         assertEquals(listOf("Goo Bar", "Guest 1", "Sam Lee", "Guest 2"), AddedGuests.rowNames(names, words))
         assertEquals(listOf("Goo", "Guest 1", "Sam", "Guest 2"), AddedGuests.firstNames(names, words))
-    }
-
-    @Test
-    fun captionsAGuestHeldBookingsCodesWithoutYou() {
-        assertEquals("Goo Bar and Sam Lee · 2 codes", AddedGuests.codesCaption(listOf("Goo Bar", "Sam Lee"), words, heldByGuest = true))
-        assertEquals("Goo Bar and 1 guest · 2 codes", AddedGuests.codesCaption(listOf("Goo Bar", null), words, heldByGuest = true))
-        // A guest's lone code needs no caption of whose.
-        assertNull(AddedGuests.codesCaption(listOf("Goo Bar"), words, heldByGuest = true))
     }
 
     @Test

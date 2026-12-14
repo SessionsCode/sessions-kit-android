@@ -44,17 +44,29 @@ object AddedGuests {
         items(names, words).takeIf { it.isNotEmpty() }?.let { words.added(words.join(it)) }
 
     /**
-     * The check-in stub's caption with guests: "You and Goo Bar · 2 codes"; null with none. With
-     * [heldByGuest] the codes are all guests' — a place booked only for others, [names] holding the
-     * booking's own guest first — and nobody is "You": "Goo Bar and Sam Lee · 2 codes".
+     * The check-in stub's spots, in number order whoever holds them: "4", "6", "9", then labelled ones
+     * the way people count them — "A2" before "A10", as iPhone's `localizedStandardCompare` and the
+     * web's numeric `localeCompare` order them; nulls left out.
      */
-    fun codesCaption(names: List<String?>, words: AddedGuestsWords, heldByGuest: Boolean = false): String? {
-        if (heldByGuest) {
-            if (names.size < 2) return null
-            return words.join(items(names, words)) + " · " + words.codes(names.size)
+    fun sortedSpots(labels: List<String?>): List<String> =
+        labels.filterNotNull().sortedWith(compareBy<String> { it.toIntOrNull() ?: Int.MAX_VALUE }.then(NaturalOrder))
+
+    /** Text compared run by run, each run of digits by its value: "A2" < "A10" < "B1". */
+    private val NaturalOrder = Comparator<String> { a, b ->
+        val runs = Regex("\\d+|\\D+")
+        val x = runs.findAll(a).map { it.value }.toList()
+        val y = runs.findAll(b).map { it.value }.toList()
+        for (i in 0 until minOf(x.size, y.size)) {
+            val p = x[i]
+            val q = y[i]
+            val order = if (p[0].isDigit() && q[0].isDigit()) {
+                p.trimStart('0').length.compareTo(q.trimStart('0').length).takeIf { it != 0 } ?: p.trimStart('0').compareTo(q.trimStart('0'))
+            } else {
+                p.compareTo(q, ignoreCase = true)
+            }
+            if (order != 0) return@Comparator order
         }
-        if (names.isEmpty()) return null
-        return words.join(listOf(words.you) + items(names, words)) + " · " + words.codes(names.size + 1)
+        x.size.compareTo(y.size)
     }
 
     /**

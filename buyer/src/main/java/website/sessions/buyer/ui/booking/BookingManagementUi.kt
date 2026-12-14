@@ -3,11 +3,7 @@ package website.sessions.buyer.ui.booking
 import website.sessions.buyer.data.BookedGuest
 import website.sessions.buyer.data.AddedGuests
 import website.sessions.buyer.ui.session.addedGuestsWords
-import website.sessions.buyer.ui.session.GuestPaymentChip
 import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.outlined.SwapHoriz
@@ -39,6 +35,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -357,13 +355,16 @@ fun CheckInRowButtons(management: BookingManagement) {
 
 /**
  * The check-in code on the check-in step, as a small ticket stub: the code on its own white card,
- * and what it is for, opening the full code. The web's `CheckInTimelineAction`. Nothing for a
- * ticket order, whose tickets each carry their own code. With guests booked on bookings of their
- * own, it says "Check-in codes" and whose ("You and Goo Bar · 2 codes"), and opens on a switcher.
+ * its heading and, with guests' codes too, how many ("3 codes"), opening the full code. Whose codes
+ * they are is the "Added" step's to say, so the stub never repeats the names. Every code's spot
+ * follows ("PLACES 4, 6, 9"), never cut short: when it and the spot map's button don't share a
+ * line, the button wraps under it. The web's `CheckInTimelineAction`. Nothing for a ticket order,
+ * whose tickets each carry their own code.
  *
  * It hugs its content — at least [CheckInStubMinWidth], never wider than the column, leading
  * aligned — with the chevron at its own trailing edge.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CheckInStub(management: BookingManagement) {
     val booking by management.vm.booking.collectAsState()
@@ -376,15 +377,9 @@ fun CheckInStub(management: BookingManagement) {
     val guests = management.guests
     val words = addedGuestsWords()
     val heading = stringResource(if (guests.isEmpty()) R.string.check_in_heading else R.string.check_in_heading_many)
-    // Held by a guest, every code is a guest's, theirs first.
-    val holder = management.holder
-    val caption = (
-        if (holder != null) {
-            AddedGuests.codesCaption(listOf(holder.name) + guests.map { it.name }, words, heldByGuest = true)
-        } else {
-            AddedGuests.codesCaption(guests.map { it.name }, words)
-        }
-        ) ?: stringResource(R.string.check_in_subheading)
+    // This booking's code and each guest's; with one, nothing to count.
+    val caption = if (guests.isEmpty()) null else words.codes(guests.size + 1)
+    val spots = AddedGuests.sortedSpots(listOf(b.spotLabel) + guests.map { it.spotLabel })
     Row(
         Modifier
             .widthIn(min = CheckInStubMinWidth)
@@ -410,20 +405,32 @@ fun CheckInStub(management: BookingManagement) {
         }
         Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(heading, style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText)
-            Text(caption, style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued)
-            // The spot it checks in to, as the web's stub says it.
-            b.spotLabel?.let { spot ->
-                Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                    Text(
-                        stringResource(if (b.spotIsSeat) R.string.tickets_seat else R.string.manage_spot).uppercase(),
-                        style = SessionsType.caption.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, letterSpacing = 0.6.sp),
-                        color = brand.surfacePrimaryTextSubdued,
-                    )
-                    Text(spot, style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText, maxLines = 1)
-                    // The way to see it in the room, on the spot's own line, as the web's stub has it.
+            caption?.let { Text(it, style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued) }
+            // Where the codes check in to, and the way to see it in the room: on one line while both
+            // fit, else the button under the spots — the spots are never cut short.
+            if (spots.isNotEmpty()) {
+                val noun = when {
+                    spots.size == 1 -> stringResource(if (b.spotIsSeat) R.string.tickets_seat else R.string.manage_spot)
+                    else -> stringResource(if (b.spotIsSeat) CoreR.string.vocab_term_seat_other else CoreR.string.vocab_term_spot_other)
+                }
+                FlowRow(
+                    Modifier.padding(top = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+                ) {
+                    Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                        Text(
+                            noun.uppercase(),
+                            style = SessionsType.caption.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, letterSpacing = 0.6.sp),
+                            color = brand.surfacePrimaryTextSubdued,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                        Text(spots.joinToString(", "), style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText)
+                    }
                     Row(
                         Modifier
-                            .padding(start = Spacing.xs)
+                            .align(Alignment.CenterVertically)
                             .clip(brand.radii.roundShape)
                             .background(brand.surfacePrimaryText.copy(alpha = 0.08f))
                             .clickable { management.showsSpotMap = true }
@@ -1845,20 +1852,31 @@ private fun Context.findActivity(): Activity? = when (this) {
 }
 
 @Composable
-private fun GoogleWalletButton(url: String?) {
+private fun GoogleWalletButton(url: String?, shown: Boolean = true) {
     url ?: return
     val context = LocalContext.current
-    SessionsButton(
-        text = stringResource(R.string.tickets_wallet_add_google),
-        variant = ButtonVariant.Secondary,
-        onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } },
-    )
+    // Hidden, it keeps its room — invisible, out of reach and unread — so what's above it holds still.
+    Box(
+        Modifier
+            .alpha(if (shown) 1f else 0f)
+            .then(if (shown) Modifier else Modifier.clearAndSetSemantics {}),
+    ) {
+        SessionsButton(
+            text = stringResource(R.string.tickets_wallet_add_google),
+            variant = ButtonVariant.Secondary,
+            enabled = shown,
+            onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } },
+        )
+    }
 }
 
 /**
- * "Check-in code": the code at the sheet's centre, whose it is over it once there are several, the
- * spot under it the way a pass prints its seat, then the wallet. iPhone's `CheckInCodeSheet`, the
- * web's `CheckInQRSheet`.
+ * "Check-in code": the booking's one code, the spot under it the way a pass prints its seat, then the
+ * wallet. With guests booked on bookings of their own, "Check-in codes" pages sideways through every
+ * code the way the tickets sheet pages its passes — the viewer's own first, then each guest's — each
+ * page naming whose code it is over the code, its spot under it, and "2 of 3". The wallet's button,
+ * the viewer's own code's alone, keeps its room on every page so a swipe never moves the sheet.
+ * iPhone's `CheckInCodeSheet`, the web's `CheckInQRSheet`.
  */
 @Composable
 private fun CheckInCodeSheet(
@@ -1871,125 +1889,99 @@ private fun CheckInCodeSheet(
     val brand = LocalBrandTheme.current
     val words = addedGuestsWords()
     FullBrightness()
-    // The viewer's own code first, then each guest's: "You", then their first names ("Guest 1"…).
-    // A guest's booking is checked in with its own code, as the viewer's is. Held by a guest (a
-    // place booked only for others), every code is a guest's, the holder's first.
-    var shown by remember { mutableStateOf(0) }
-    val guest = guests.getOrNull(shown - 1)
+    // The viewer's own code first, then each guest's: "You", then their names ("Guest 1"…). A
+    // guest's booking is checked in with its own code, as the viewer's is. Held by a guest (a place
+    // booked only for others), every code is a guest's, the holder's first.
     val owners = AddedGuests.codeOwners(listOfNotNull(holder).map { it.name } + guests.map { it.name }, words, heldByGuest = holder != null)
+    val total = guests.size + 1
+    val pager = rememberPagerState { total }
     BrandSheet(
         title = stringResource(if (guests.isEmpty()) R.string.check_in_menu else R.string.check_in_menu_many),
         onDismiss = onDismiss,
     ) {
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xl)) {
-            if (guests.isNotEmpty()) {
-                val labels = owners.map { it.second }
-                val whose = stringResource(R.string.check_in_whose_code)
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().semantics { contentDescription = whose }) {
-                    labels.forEachIndexed { index, label ->
-                        SegmentedButton(
-                            selected = shown == index,
-                            onClick = { shown = index },
-                            shape = SegmentedButtonDefaults.itemShape(index, labels.size),
-                        ) {
-                            Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
+            HorizontalPager(state = pager, pageSpacing = Spacing.md) { page ->
+                val guest = guests.getOrNull(page - 1)
+                // Named once there's more than one code, or for the guest whose own booking this is.
+                val title = owners[page].first.takeIf { total > 1 || holder != null }
+                SessionsCard(Modifier.fillMaxWidth(), padding = Spacing.lg) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                        if (title != null || total > 1) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(title.orEmpty(), style = SessionsType.sectionTitle, color = brand.surfacePrimaryText, modifier = Modifier.weight(1f))
+                                if (total > 1) Note(stringResource(R.string.tickets_position, page + 1, total))
+                            }
+                        }
+                        val url = if (guest == null) booking.checkInUrl(container.environment.host) else booking.checkInUrl(container.environment.host, bookingId = guest.id)
+                        val label = if (guest == null && holder == null) stringResource(R.string.check_in_qr_label) else stringResource(R.string.check_in_qr_label_guest, owners[page].first)
+                        url?.let { CheckInQr(it, label, booking, size = 240.dp) }
+                        (if (guest == null) booking.spotLabel else guest.spotLabel)?.let { spot ->
+                            Row(Modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.Bottom) {
+                                Text(
+                                    stringResource(if (booking.spotIsSeat) R.string.tickets_seat else R.string.manage_spot).uppercase(),
+                                    style = SessionsType.caption.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp),
+                                    color = brand.surfacePrimaryTextSubdued,
+                                    modifier = Modifier.alignByBaseline(),
+                                )
+                                Spacer(Modifier.width(Spacing.sm))
+                                Text(spot, style = SessionsType.heroTitle, color = brand.surfacePrimaryText, modifier = Modifier.alignByBaseline())
+                            }
                         }
                     }
                 }
             }
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                // Whose code is showing.
-                if (guests.isNotEmpty()) {
-                    Text(
-                        owners[shown].first,
-                        style = SessionsType.rowTitleStrong,
-                        color = brand.surfacePrimaryText,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-                if (guest == null) {
-                    val label = if (holder != null) stringResource(R.string.check_in_qr_label_guest, owners[0].first) else stringResource(R.string.check_in_qr_label)
-                    booking.checkInUrl(container.environment.host)?.let { CheckInQr(it, label, booking, size = 280.dp) }
-                } else {
-                    booking.checkInUrl(container.environment.host, bookingId = guest.id)?.let {
-                        CheckInQr(it, stringResource(R.string.check_in_qr_label_guest, owners[shown].first), booking, size = 280.dp)
-                    }
-                }
-                (if (guest == null) booking.spotLabel else guest.spotLabel)?.let { label ->
-                    Row(Modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.Bottom) {
-                        Text(
-                            stringResource(if (booking.spotIsSeat) R.string.tickets_seat else R.string.manage_spot).uppercase(),
-                            style = SessionsType.caption.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp),
-                            color = brand.surfacePrimaryTextSubdued,
-                            modifier = Modifier.alignByBaseline(),
-                        )
-                        Spacer(Modifier.width(Spacing.sm))
-                        Text(label, style = SessionsType.heroTitle, color = brand.surfacePrimaryText, modifier = Modifier.alignByBaseline())
-                    }
-                }
-            }
-            if (guest == null && holder == null) GoogleWalletButton(booking.googleWalletUrl)
+            // The wallet pass is the viewer's own booking's: on a guest's page its room stays, empty, so
+            // the sheet holds still.
+            if (holder == null) GoogleWalletButton(booking.googleWalletUrl, shown = pager.currentPage == 0)
         }
     }
 }
 
 /**
- * A guest's own booking — a child of the viewer's, booked for someone else — opened from its row on
- * the booked timeline's "Added" step: who and where, its check-in code, what paid for it (its
- * payment card, with View receipt), and what can be changed on it (Update, Change spot), each opening the same sheet the viewer's own booking does. The session
- * screen's booking card is the app's booking screen, so a guest's booking opens here, over it.
+ * A guest's own booking's actions — a child of the viewer's, booked for someone else — for the long-press
+ * menu on its row in the booked timeline's "Added" step. What the door asks of them leads as the row's
+ * View — a ticket order's Show tickets, or, when [offersCode] (no check-in step on the page stacks the
+ * guests' codes), their check-in code — then Update, Reschedule and Change spot
+ * ([BookingManagementMenuItems]), each opening the same sheet the viewer's own booking does. Never
+ * Cancel: a guest's place is given back from Update. iPhone's `GuestActionsMenu`.
  */
 @Composable
-fun GuestBookingSheet(guest: BookedGuest, title: String, onChanged: () -> Unit, onDismiss: () -> Unit) {
-    val container = Deps.current
-    val brand = LocalBrandTheme.current
-    val management = rememberBookingManagement(guest.id, onChanged)
+fun GuestBookingMenuItems(management: BookingManagement, offersCode: Boolean, close: () -> Unit) {
     val booking by management.vm.booking.collectAsState()
-    val merchantName = LocalBusiness.current.chrome?.name.orEmpty()
-    BrandSheet(title = title, onDismiss = onDismiss) {
-        val b = booking
-        if (b == null) {
-            SkeletonView(Modifier.fillMaxWidth().height(260.dp))
-            return@BrandSheet
-        }
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
-            if (b.showsDoorCode && !b.showsTickets) {
-                Text(stringResource(R.string.check_in_subheading), style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued, textAlign = TextAlign.Center)
-                b.checkInUrl(container.environment.host)?.let { CheckInQr(it, stringResource(R.string.check_in_qr_label_guest, title), b) }
-            }
-            (b.spotLabel ?: guest.spotLabel)?.let { label ->
-                Row {
-                    Text(stringResource(if (b.spotIsSeat) R.string.tickets_seat else R.string.manage_spot), style = SessionsType.rowTitle, color = brand.surfacePrimaryTextSubdued)
-                    Spacer(Modifier.width(Spacing.xs))
-                    Text(label, style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText)
-                }
-            }
-            // What paid for their place, its code and ⋯ View receipt, as under their row.
-            GuestPaymentChip(guest)
-            if (b.showsDoorCode && b.showsTickets) {
-                SessionsButton(
-                    text = stringResource(R.string.tickets_show_tickets),
-                    variant = ButtonVariant.Secondary,
-                    onClick = { management.sheet = BookingSheet.Tickets },
+    val b = booking ?: return
+    val brand = LocalBrandTheme.current
+    b.guestDoorSheet(offersCode)?.let { door ->
+        DropdownMenuItem(
+            text = {
+                Text(
+                    stringResource(if (door == BookingSheet.Tickets) R.string.tickets_show_tickets else R.string.check_in_menu),
+                    color = brand.surfacePrimaryText,
                 )
-            }
-            if (b.canUpdate) {
-                SessionsButton(text = stringResource(R.string.manage_update), variant = ButtonVariant.Secondary, onClick = { management.sheet = BookingSheet.Update })
-            }
-            if (b.canReschedule) {
-                SessionsButton(text = stringResource(R.string.manage_reschedule), variant = ButtonVariant.Secondary, onClick = { management.sheet = BookingSheet.Reschedule })
-            }
-            if (b.canChangeSpot) {
-                SessionsButton(
-                    text = stringResource(if (b.spotIsSeat) R.string.manage_change_seat else R.string.manage_change_spot),
-                    variant = ButtonVariant.Secondary,
-                    onClick = { management.sheet = BookingSheet.ChangeSpot },
+            },
+            leadingIcon = {
+                Icon(
+                    if (door == BookingSheet.Tickets && b.isPerformance) Icons.Filled.ConfirmationNumber else Icons.Filled.QrCode2,
+                    contentDescription = null,
+                    tint = brand.surfacePrimaryText,
                 )
-            }
-        }
+            },
+            onClick = { close(); management.sheet = door },
+        )
     }
-    BookingManagementSheets(management, merchantName)
+    BookingManagementMenuItems(management, close)
 }
+
+/** What the door asks of a guest, when their row's menu offers it: their tickets, or their code. */
+internal fun ManagedBooking.guestDoorSheet(offersCode: Boolean): BookingSheet? = when {
+    !showsDoorCode -> null
+    showsTickets -> BookingSheet.Tickets
+    offersCode -> BookingSheet.CheckIn
+    else -> null
+}
+
+/** Whether a guest booking's long-press menu has anything in it: with nothing, the row has no menu. */
+internal fun ManagedBooking.hasGuestMenu(offersCode: Boolean): Boolean =
+    guestDoorSheet(offersCode) != null || canUpdate || canReschedule || canChangeSpot
 
 private fun ManagedTicket.title(seatName: (String, String) -> String, ticketName: (Int) -> String): String = when {
     rowLabel != null && seatLabel != null -> seatName(rowLabel, seatLabel)

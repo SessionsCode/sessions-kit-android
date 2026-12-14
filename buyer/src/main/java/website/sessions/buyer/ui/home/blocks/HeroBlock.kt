@@ -35,6 +35,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -51,11 +53,11 @@ import website.sessions.buyer.data.HeroAlignY
 import website.sessions.buyer.data.HeroBackgroundKind
 import website.sessions.buyer.data.HeroBlockConfig
 import website.sessions.buyer.data.HeroCta
-import website.sessions.buyer.data.HeroCtaVariant
 import website.sessions.buyer.data.HeroScrimLevel
 import website.sessions.buyer.data.HeroTextBackdrop
 import website.sessions.buyer.data.HomeBlockVideo
 import website.sessions.buyer.data.repeatsName
+import website.sessions.buyer.data.strongIndex
 
 /**
  * How the hero sets its secondary line, for a host drawing it ([HeroBlock]'s
@@ -305,37 +307,76 @@ private val HEADLINE_SIZE = 30.sp
 /** The top shade's depth: the app bar's height and a little past it. */
 private val TOP_SHADE_HEIGHT = 112.dp
 
-/** Side by side while they fit; wrapping onto new lines when they don't. */
-@OptIn(ExperimentalLayoutApi::class)
+/** The hero's calls to action, laid out as [HeroCtaLayout] lays them. */
 @Composable
 private fun HeroCtaRow(ctas: List<HeroCta>, textIsDark: Boolean, horizontal: Alignment.Horizontal, onCta: (HeroCta) -> Unit) {
-    FlowRow(
-        Modifier.padding(top = Spacing.xs),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm, horizontal),
-        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-    ) {
-        ctas.forEach { cta -> HeroCtaButton(cta, textIsDark) { onCta(cta) } }
+    val strong = ctas.strongIndex()
+    HeroCtaLayout(ctas.size, Modifier.padding(top = Spacing.xs), horizontal) { index, fill ->
+        val cta = ctas[index]
+        HeroCtaButton(cta, index == strong, textIsDark, fill) { onCta(cta) }
     }
 }
 
 /**
- * Hero CTAs sit over arbitrary backdrops: primary is a solid accent chip,
- * secondary a translucent chip with a hairline that stays legible on photos.
+ * Hero CTAs sit over arbitrary backdrops: the strong one is a solid accent
+ * button, the rest a translucent one with a hairline that stays legible on
+ * photos.
  */
 @Composable
-private fun HeroCtaButton(cta: HeroCta, textIsDark: Boolean, onClick: () -> Unit) {
+private fun HeroCtaButton(cta: HeroCta, primary: Boolean, textIsDark: Boolean, fill: Boolean, onClick: () -> Unit) {
     val brand = LocalBrandTheme.current
-    val primary = cta.variant != HeroCtaVariant.Secondary
     val onMedia = if (textIsDark) Color.Black else Color.White
     Box(
         Modifier
+            .then(if (fill) Modifier.fillMaxWidth() else Modifier)
+            .heightIn(min = HERO_CTA_MIN_HEIGHT)
             .clip(brand.radii.roundShape)
             .background(if (primary) brand.accent else onMedia.copy(alpha = 0.18f))
             .then(if (primary) Modifier else Modifier.border(BorderStroke(1.dp, onMedia.copy(alpha = 0.5f)), brand.radii.roundShape))
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = Spacing.lg, vertical = Spacing.sm + 2.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Text(cta.label, style = SessionsType.rowTitleStrong, color = if (primary) brand.accentOn else onMedia, maxLines = 1)
+        Text(
+            cta.label,
+            style = SessionsType.rowTitleStrong,
+            color = if (primary) brand.accentOn else onMedia,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/** A header button's least height: Material's 48dp touch target. */
+internal val HERO_CTA_MIN_HEIGHT = 48.dp
+
+/**
+ * How a header's calls to action sit. On a phone, one column: each button the
+ * content's full width, stacked in the operator's order, so one, two or three
+ * line up with the account card under the header. Wider, side by side, wrapping
+ * onto new lines when they don't fit. [item] draws button `index`; `fill` says
+ * whether it takes the column's width.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun HeroCtaLayout(
+    count: Int,
+    modifier: Modifier = Modifier,
+    horizontal: Alignment.Horizontal = Alignment.Start,
+    item: @Composable (index: Int, fill: Boolean) -> Unit,
+) {
+    val phone = LocalConfiguration.current.screenWidthDp < 600
+    if (phone) {
+        Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            repeat(count) { item(it, true) }
+        }
+    } else {
+        FlowRow(
+            modifier,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm, horizontal),
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+        ) {
+            repeat(count) { item(it, false) }
+        }
     }
 }
 

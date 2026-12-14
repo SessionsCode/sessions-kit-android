@@ -36,7 +36,8 @@ class BusinessPagePreviewTest {
                         ctas = listOf(
                             HeroCta("Book", HeroCtaVariant.Primary),
                             HeroCta("Passes", HeroCtaVariant.Secondary),
-                            HeroCta("Gift", HeroCtaVariant.Secondary),
+                            // A second "primary" draws outlined: one filled button.
+                            HeroCta("Gift", HeroCtaVariant.Primary),
                             HeroCta("Fourth", HeroCtaVariant.Secondary),
                         ),
                     ),

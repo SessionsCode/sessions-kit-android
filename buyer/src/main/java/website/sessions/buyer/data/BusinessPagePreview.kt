@@ -78,7 +78,10 @@ data class BusinessPagePreview(
                 tagline = profileTagline(hero?.headline, page.businessName),
                 subheadline = hero?.subheadline?.takeIf { it.isNotEmpty() }
                     ?: page.heroLocationName?.takeUnless { repeatsName(it, page.businessName) },
-                ctas = hero?.ctas.orEmpty().take(3).map { Cta(it.label, it.variant != HeroCtaVariant.Secondary) },
+                ctas = hero?.ctas.orEmpty().take(3).let { shown ->
+                    val strong = shown.strongIndex()
+                    shown.mapIndexed { index, cta -> Cta(cta.label, index == strong) }
+                },
                 knowsText = true,
             )
         }

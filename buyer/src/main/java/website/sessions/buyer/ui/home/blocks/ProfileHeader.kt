@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -69,6 +68,7 @@ import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -78,11 +78,11 @@ import website.sessions.buyer.data.BusinessPagePreview
 import website.sessions.buyer.data.HeroBackgroundKind
 import website.sessions.buyer.data.HeroBlockConfig
 import website.sessions.buyer.data.HeroCta
-import website.sessions.buyer.data.HeroCtaVariant
 import website.sessions.buyer.data.HomeAssets
 import website.sessions.buyer.data.HomeStatusTag
 import website.sessions.buyer.data.profileTagline
 import website.sessions.buyer.data.repeatsName
+import website.sessions.buyer.data.strongIndex
 import website.sessions.buyer.ui.home.BusinessNavMenuAnchor
 import website.sessions.buyer.ui.home.BusinessNavPage
 import website.sessions.buyer.ui.home.LocalBusinessNav
@@ -476,31 +476,41 @@ private fun ProfileName(name: String, onReselect: (() -> Unit)?) {
     }
 }
 
-/** The calls to action on the page: a solid accent chip, then outlined ones in the page's ink. */
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * The calls to action on the page: one solid accent button (the first marked
+ * primary), the rest outlined in the page's ink. On a phone, one column, each
+ * button the content's full width, lined up with the account card under the
+ * header; wider, a row that wraps.
+ */
 @Composable
 private fun ProfileCtaRow(ctas: List<HeroCta>, onCta: (HeroCta) -> Unit) {
-    FlowRow(
-        Modifier.padding(top = Spacing.xs),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-    ) {
-        ctas.forEach { cta -> ProfileCtaChip(cta.label, cta.variant != HeroCtaVariant.Secondary, onClick = { onCta(cta) }) }
+    val strong = ctas.strongIndex()
+    HeroCtaLayout(ctas.size, Modifier.padding(top = Spacing.xs)) { index, fill ->
+        val cta = ctas[index]
+        ProfileCtaChip(cta.label, index == strong, onClick = { onCta(cta) }, fill = fill)
     }
 }
 
 @Composable
-private fun ProfileCtaChip(label: String, primary: Boolean, onClick: (() -> Unit)?, modifier: Modifier = Modifier) {
+private fun ProfileCtaChip(label: String, primary: Boolean, onClick: (() -> Unit)?, fill: Boolean, modifier: Modifier = Modifier) {
     val brand = LocalBrandTheme.current
     Box(
         modifier
+            .then(if (fill) Modifier.fillMaxWidth() else Modifier)
+            .heightIn(min = HERO_CTA_MIN_HEIGHT)
             .clip(brand.radii.roundShape)
             .background(if (primary) brand.accent else brand.surfacePrimaryBackground)
             .then(if (primary) Modifier else Modifier.border(BorderStroke(1.dp, brand.surfacePrimaryBorder), brand.radii.roundShape))
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
             .padding(horizontal = Spacing.lg, vertical = Spacing.sm + 2.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Text(label, style = SessionsType.rowTitleStrong, color = if (primary) brand.accentOn else brand.surfacePrimaryText, maxLines = 1)
+        Text(
+            label,
+            style = SessionsType.rowTitleStrong,
+            color = if (primary) brand.accentOn else brand.surfacePrimaryText,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
@@ -553,12 +563,10 @@ fun ProfileHeaderSkeleton(preview: BusinessPagePreview?, barInset: Dp, origin: S
                 preview.subheadline?.let { Text(it, style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued) }
                 if (preview.ctas.isNotEmpty()) {
                     // Dimmed until the page can act on them.
-                    FlowRow(
-                        Modifier.padding(top = Spacing.xs).graphicsLayer { alpha = 0.6f },
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-                    ) {
-                        preview.ctas.take(3).forEach { ProfileCtaChip(it.label, it.primary, onClick = null) }
+                    val shown = preview.ctas.take(3)
+                    // Inert placeholders: TalkBack reads the buttons once, when they land.
+                    HeroCtaLayout(shown.size, Modifier.padding(top = Spacing.xs).graphicsLayer { alpha = 0.6f }.clearAndSetSemantics {}) { index, fill ->
+                        ProfileCtaChip(shown[index].label, shown[index].primary, onClick = null, fill = fill)
                     }
                 }
             } else {

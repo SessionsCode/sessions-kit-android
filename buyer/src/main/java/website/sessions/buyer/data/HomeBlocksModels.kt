@@ -137,6 +137,14 @@ enum class HeroCtaVariant(override val wire: String) : WireEnum {
     object Serializer : ForwardCompatibleEnumSerializer<HeroCtaVariant>("HeroCtaVariant", HeroCtaVariant.entries, HeroCtaVariant.Unknown)
 }
 
+/**
+ * Which call to action draws filled: the first the operator marked primary,
+ * and only that one. Two or three filled buttons compete with each other and
+ * with the account card under them, so a later "primary" draws as a
+ * secondary. -1 when none is. The web's `heroCtaStrongIndex`.
+ */
+fun List<HeroCta>.strongIndex(): Int = indexOfFirst { it.variant == HeroCtaVariant.Primary }
+
 /** Where a CTA (hero, rich text, banner, media slide) leads. */
 @Serializable(with = HeroCtaTargetKind.Serializer::class)
 enum class HeroCtaTargetKind(override val wire: String) : WireEnum {

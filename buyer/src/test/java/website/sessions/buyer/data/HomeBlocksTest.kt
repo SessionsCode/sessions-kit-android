@@ -74,6 +74,16 @@ class HomeBlocksTest {
         assertEquals("faq-1", hero.ctas[2].targetValue)
     }
 
+    @Test fun onlyTheFirstPrimaryCtaDrawsStrong() {
+        val p = HeroCtaVariant.Primary
+        val s = HeroCtaVariant.Secondary
+        assertEquals(1, listOf(HeroCta("Pricing", s), HeroCta("Reserve", p), HeroCta("Intro", p)).strongIndex())
+        assertEquals(0, listOf(HeroCta("Reserve", p), HeroCta("Intro", p)).strongIndex())
+        // None marked primary, or a variant this build doesn't know: no filled button.
+        assertEquals(-1, listOf(HeroCta("Pricing", s), HeroCta("Go", HeroCtaVariant.Unknown)).strongIndex())
+        assertEquals(-1, emptyList<HeroCta>().strongIndex())
+    }
+
     @Test fun anUnknownBlockKindFallsBackInsteadOfThrowing() {
         val block = decode("""{ "id": "x", "kind": "spinningGlobe", "visible": true, "staffIds": [] }""")
         assertEquals(HomeBlockKind.Unknown, block.kind)

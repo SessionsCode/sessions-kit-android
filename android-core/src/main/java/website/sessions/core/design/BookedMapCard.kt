@@ -304,6 +304,13 @@ fun BookedMapCard(
     /** Makes the card one button that opens the whole map; [openLabel] says so to TalkBack. */
     onOpen: (() -> Unit)? = null,
     openLabel: String? = null,
+    /**
+     * Stands in for the card while its room is read: the room's spots where they sit, in the card's
+     * quiet tone over the skeleton's sweep, with the party's own lit — no faces and no capsule,
+     * which come with the booking's people. Built from the room's outline, at the framing the room
+     * will take, so the room fades in over it with nothing moving.
+     */
+    placeholder: Boolean = false,
 ) {
     val brand = LocalBrandTheme.current
     val measurer = rememberTextMeasurer()
@@ -330,8 +337,17 @@ fun BookedMapCard(
                     Modifier
                 },
             )
-            .semantics(mergeDescendants = true) { this.contentDescription = contentDescription },
+            .then(
+                if (placeholder) {
+                    // Read as loading, not as a map to act on.
+                    Modifier.clearAndSetSemantics {}
+                } else {
+                    Modifier.semantics(mergeDescendants = true) { this.contentDescription = contentDescription }
+                },
+            ),
     ) {
+        // A placeholder's surface carries the skeleton's sweep, under the room's spots.
+        if (placeholder) Box(Modifier.matchParentSize().skeletonShimmer())
         val roomInset = with(density) { 12.dp.toPx() }
         val fullWidth = with(density) { maxWidth.toPx() }
         val fullHeight = with(density) { maxHeight.toPx() }
@@ -370,13 +386,13 @@ fun BookedMapCard(
             Canvas(Modifier.fillMaxSize()) {
                 draw(shownSpots.map { it.withoutNumberUnder(partyOccupants) }, shownStage, shownMarkings, geometry, brand, measurer)
             }
-            SpotOccupantFaces(shownSpots, partyOccupants, geometry)
+            if (!placeholder) SpotOccupantFaces(shownSpots, partyOccupants, geometry)
         }
         val corner = SpotMapPartyLayout.capsuleCorner(
             shownSpots.filter { bareSpotId(it.id) in lit }.map { it.x to it.y },
             view,
         )
-        PartyCapsule(people, places, Modifier.align(corner.alignment).padding(10.dp).clearAndSetSemantics {})
+        if (!placeholder) PartyCapsule(people, places, Modifier.align(corner.alignment).padding(10.dp).clearAndSetSemantics {})
     }
 }
 

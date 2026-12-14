@@ -159,13 +159,32 @@ internal fun BookedPartyMapArea(
     // alone: a label can land before the booking confirms its spot is on the map.
     val holdsSpots = managed?.onSpotMap == true
     val container = Deps.current
-    // The room this session last drew, handed on from the booking sheet or an earlier visit: no
-    // skeleton while the fresh read lands.
-    var map by remember(sessionId) { mutableStateOf(BookedPartyMapCache[sessionId.raw]) }
+    // The room this session last drew, handed on from the booking sheet or an earlier visit — this
+    // run's, else the one kept from before a relaunch: no skeleton while the fresh read lands.
+    var map by remember(sessionId) {
+        mutableStateOf(
+            BookedPartyMapCache[sessionId.raw]
+                ?: container.sessionBooking.keptBookedPartyMap(sessionId)?.also { BookedPartyMapCache[sessionId.raw] = it },
+        )
+    }
     var settled by remember(sessionId) { mutableStateOf(false) }
+    // The room's shape with the viewer's spots in it, from one small read beside the room's own
+    // (or kept from an earlier one): drawn until the room lands, so the card opens on the room's
+    // real outline rather than an empty box.
+    var outline by remember(sessionId) { mutableStateOf(if (map == null) container.sessionBooking.keptBookedRoomOutline(sessionId) else null) }
     // While the booking is still read, the room this session last drew stands in, as on iPhone;
     // once it says its spot isn't on the map, there is no room to show.
     if (!holdsSpots && (managed != null || map == null)) return
+    LaunchedEffect(sessionId, holdsSpots) {
+        if (!holdsSpots || map != null) return@LaunchedEffect
+        val read = try {
+            container.sessionBooking.bookedRoomOutline(sessionId)
+        } catch (e: Exception) {
+            e.rethrowIfCancellation()
+            null
+        }
+        if (map == null && read != null) outline = read
+    }
     LaunchedEffect(sessionId, booking.id, holdsSpots) {
         if (!holdsSpots) return@LaunchedEffect
         map = try {
@@ -219,6 +238,25 @@ internal fun BookedPartyMapArea(
                     }
                 }
             }
+            // Not drawn yet, but its outline is known: the room's spots where they sit, quiet and
+            // shimmering, with the viewer's own lit where the room will light them.
+            !settled && holdsSpots && outline != null -> outline?.let { shape ->
+                BookedMapCard(
+                    spots = shape.spots,
+                    stage = shape.stage,
+                    markings = shape.markings,
+                    highlight = shape.viewerSpotIds,
+                    occupants = emptyMap(),
+                    people = emptyList(),
+                    places = null,
+                    contentDescription = "",
+                    closeUp = true,
+                    placeholder = true,
+                )
+            }
+            // Not read this run nor kept from the last day's reads (the response cache's max age), and
+            // no outline yet: the card's own box, shimmering, with no room drawn in it — what the room
+            // holds isn't known yet, so it draws no spots rather than a room that isn't the one coming.
             !settled -> SkeletonView(Modifier.fillMaxWidth().height(BOOKED_MAP_CARD_HEIGHT), shape = LocalBrandTheme.current.radii.mdShape)
         }
     }

@@ -1803,7 +1803,16 @@ class SessionBookingRepository(
     }
 
     /** The room [session]'s booked party sits in, for the booked view's picture of it; null with no map. */
-    suspend fun bookedPartyMap(session: Id): BookedPartyMap? = loadBookedPartyMap(this, client, session)
+    suspend fun bookedPartyMap(session: Id): BookedPartyMap? = fetchBookedPartyMap(this, client, session)
+
+    /** The booked room as last read, from the kept answers alone; null when never read. */
+    fun keptBookedPartyMap(session: Id): BookedPartyMap? = website.sessions.buyer.data.keptBookedPartyMap(this, client, session)
+
+    /** The room's outline — its spots placed from the map's rules, the viewer's among them — for the booked card while the room is read; null with no map. */
+    suspend fun bookedRoomOutline(session: Id): BookedPartyMap? = fetchBookedRoomOutline(client, session)
+
+    /** The outline as last read, from the kept answers alone; null when never read. */
+    fun keptBookedRoomOutline(session: Id): BookedPartyMap? = website.sessions.buyer.data.keptBookedRoomOutline(client, session)
 
     suspend fun sectionSeats(
         session: Id,

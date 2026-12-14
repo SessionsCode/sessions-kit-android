@@ -5,7 +5,14 @@ import website.sessions.core.design.SPOT_ICON_FILL
 import website.sessions.core.design.SpotMapMarking
 import website.sessions.core.design.SpotMapSpot
 import website.sessions.core.design.SpotMapStageShape
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import website.sessions.core.graphql.GraphQlClient
+import website.sessions.core.graphql.cachingResponses
+import website.sessions.core.graphql.fromResponseCache
 import website.sessions.core.graphql.execute
 import website.sessions.core.model.Id
 
@@ -26,7 +33,8 @@ data class BookedPartyMap(
 /**
  * The booked room each session last drew, for the app's run: a page opened again, or straight after
  * its booking sheet closes (which leaves the room it just drew here), draws the room at once rather
- * than a skeleton, then confirms it with a fresh read. iPhone's `BookedRoomCache`.
+ * than a skeleton, then confirms it with a fresh read. A session not drawn yet this run opens on
+ * the room built from the client's kept answers ([keptBookedPartyMap]). iPhone's `BookedRoomCache`.
  */
 object BookedPartyMapCache {
     private val rooms = java.util.concurrent.ConcurrentHashMap<String, BookedPartyMap>()
@@ -92,15 +100,26 @@ internal fun Seat.toMapSpot(fallbackCell: Float): SpotMapSpot = SpotMapSpot(
 
 /**
  * Reads [session]'s room for its booked view: the map's shape, then each assigned section's
- * spots (`SessionSectionSpots`, the picker's own document). Null when the session has no map.
+ * spots (`SessionSectionSpots`, the picker's own document), the sections side by side. Null when
+ * the session has no map. Every read is under a key that never changes for the session, so the
+ * answers are kept ([cachingResponses] around it) and [keptBookedPartyMap] draws the room again at
+ * once, even after a relaunch.
  */
 internal suspend fun loadBookedPartyMap(repository: SessionBookingRepository, client: GraphQlClient, session: Id): BookedPartyMap? {
     val data: BookedPartyMapData = client.execute(BookedPartyMapDocuments.NAME, BookedPartyMapDocuments.DOCUMENT, BookedPartyMapVars(session))
     val spotMap = data.session?.spotMap ?: return null
     val layout = spotMap.map
-    val seats = layout.sections.filter { it.assignment == "assigned" }.sortedBy { it.sortOrder }.flatMap { section ->
-        // A holder key of its own: the picture reads the room, it never holds a seat.
-        repository.sectionSeats(session, section.id, holderKey = "booked:${SpotIds.bare(session.raw)}", selected = null, sectionName = section.name)?.seats.orEmpty()
+    val sections = layout.sections.filter { it.assignment == "assigned" }.sortedBy { it.sortOrder }
+    // A few at a time: a class has one or two sections, an arena dozens.
+    val reads = Semaphore(BOOKED_SECTION_READS)
+    val seats = coroutineScope {
+        sections.map { section ->
+            async {
+                // A key that holds nothing and never changes for the session: the picture reads
+                // the room, it never holds a seat, and its answer is kept under the same key.
+                reads.withPermit { repository.sectionSeats(session, section.id, holderKey = "booked:${SpotIds.bare(session.raw)}", selected = null, sectionName = section.name) }?.seats.orEmpty()
+            }
+        }.awaitAll().flatten()
     }
     if (seats.isEmpty()) return null
     // A seat whose block isn't known keeps one map unit of room, as the picker's disc.
@@ -124,3 +143,17 @@ internal suspend fun loadBookedPartyMap(repository: SessionBookingRepository, cl
         viewerSpotIds = spotMap.viewerSpotIds.map { SpotIds.bare(it.raw) }.toSet(),
     )
 }
+
+/** How many of the booked room's section reads run at once. */
+private const val BOOKED_SECTION_READS = 4
+
+/** [loadBookedPartyMap], keeping its answers for [keptBookedPartyMap]. */
+internal suspend fun fetchBookedPartyMap(repository: SessionBookingRepository, client: GraphQlClient, session: Id): BookedPartyMap? =
+    cachingResponses { loadBookedPartyMap(repository, client, session) }
+
+/**
+ * The room as it was last read, from the kept answers alone — no network, safe on the main thread —
+ * so the booked card opens on it before its first frame. Null when any read was never kept.
+ */
+internal fun keptBookedPartyMap(repository: SessionBookingRepository, client: GraphQlClient, session: Id): BookedPartyMap? =
+    fromResponseCache { loadBookedPartyMap(repository, client, session) }

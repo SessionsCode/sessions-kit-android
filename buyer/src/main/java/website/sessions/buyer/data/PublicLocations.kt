@@ -276,8 +276,9 @@ data class OrganizationPlaceNear(val country: String?, val region: String?)
 /**
  * An organization's businesses as switcher rows — the web's `organizationPlaces`
  * and iOS's `PublicPlaceSwitcherData.organizationPlaces`. Listed under their
- * region when they span more than one (the visitor's region first), else with
- * no heading; [heading] replaces the regions with one group.
+ * region when they span more than one (the visitor's region first), named
+ * with its country ("Ontario, Canada"), else with no heading; [heading]
+ * replaces the regions with one group.
  */
 fun organizationPlaces(
     businesses: List<OrganizationPlaceBusiness>,
@@ -287,8 +288,16 @@ fun organizationPlaces(
     excluding: String? = null,
     heading: String? = null,
     near: OrganizationPlaceNear? = null,
+    /** A country's name for its ISO code ("CA" → "Canada"), in the reader's language. */
+    countryName: (String) -> String? = ::displayCountryName,
 ): List<PlaceSwitcherPlace> {
-    data class Row(val business: OrganizationPlaceBusiness, val region: String?, val isNear: Boolean, val detail: String?)
+    data class Row(
+        val business: OrganizationPlaceBusiness,
+        val region: String?,
+        val isNear: Boolean,
+        val detail: String?,
+        val regionLabel: String?,
+    )
     val rows = businesses.filter { it.id != excluding }.map { business ->
         val first = business.locations.firstOrNull()
         val region = first?.regionName ?: first?.regionCode
@@ -299,7 +308,13 @@ fun organizationPlaces(
                 (location.regionCode?.uppercase() == wanted || location.regionName?.uppercase() == wanted)
         }
         val detail = if (business.locationCount > 1) locationCount(business.locationCount) else first?.city ?: region
-        Row(business, region, isNear, detail)
+        val countryLabel = first?.country?.takeIf { it.isNotBlank() }?.let(countryName)
+        val regionLabel = when {
+            region == null -> countryLabel
+            countryLabel == null -> region
+            else -> "$region, $countryLabel"
+        }
+        Row(business, region, isNear, detail, regionLabel)
     }
     // A brand's businesses usually wear one mark; on every row it tells nothing
     // apart, so rows only carry marks when those differ.
@@ -319,10 +334,14 @@ fun organizationPlaces(
             name = row.business.name,
             detail = row.detail,
             isCurrent = row.business.id == currentBusinessId,
-            heading = heading ?: if (byRegion) row.region else null,
+            heading = heading ?: if (byRegion) row.regionLabel else null,
             imageUrl = if (showIcons) row.business.iconUrl else null,
             badge = if (row.isNear) nearLabel else null,
             businessHandle = row.business.handle,
         )
     }
 }
+
+/** A country's name for its ISO code ("CA" → "Canada") in the device's language; null for an unknown code. */
+fun displayCountryName(code: String): String? =
+    java.util.Locale("", code.uppercase(java.util.Locale.ROOT)).displayCountry.takeIf { it.isNotBlank() && !it.equals(code, ignoreCase = true) }

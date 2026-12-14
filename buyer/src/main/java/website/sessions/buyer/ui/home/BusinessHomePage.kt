@@ -72,7 +72,6 @@ import website.sessions.buyer.ui.leagues.LeaguesList
 import website.sessions.buyer.ui.leagues.LeaguesSectionViewModel
 import website.sessions.buyer.ui.locations.HeroPlaceLine
 import website.sessions.buyer.ui.locations.rememberHomeLocationSwitcher
-import website.sessions.buyer.ui.locations.rememberOrganizationSwitcher
 import website.sessions.buyer.ui.products.ProductDetailSheet
 import website.sessions.buyer.ui.products.guestCheckoutFor
 import website.sessions.buyer.ui.rememberViewModel
@@ -222,13 +221,9 @@ fun BusinessHomePage(navController: NavController, host: BusinessHomeHost) {
         }
     }
 
-    // The business's locations, and — where the app can open them — the
-    // brand's other businesses and its own page.
-    val placeSwitcher = rememberOrganizationSwitcher(
-        rememberHomeLocationSwitcher(pageStatus.valueOrNull, selectedLocationId),
-        chrome?.organization?.takeIf { host.onOpenOrganization != null || host.onOpenBusiness != null },
-        chrome?.id?.raw,
-    )
+    // The business's own locations. The brand's other businesses are in the
+    // name's menu (`BusinessNav`), so the chip under the name doesn't repeat them.
+    val placeSwitcher = rememberHomeLocationSwitcher(pageStatus.valueOrNull, selectedLocationId)
     val brand = LocalBrandTheme.current
     // The header as it last drew here, else what the row that opened the page
     // knew (Go's Discover card), else the business's kept name and mark (or

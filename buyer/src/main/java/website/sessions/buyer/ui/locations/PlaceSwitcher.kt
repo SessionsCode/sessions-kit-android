@@ -515,65 +515,6 @@ fun rememberHomeLocationSwitcher(page: HomePage?, selectedId: String?): PlaceSwi
 }
 
 /**
- * The switcher for a business in an organization: on per-location pages,
- * [locations] (the business's own) then "More from <brand>"; otherwise the
- * brand's businesses by region, under "5 Harbour Yoga locations". Returns
- * [locations] unchanged when there's no brand or nothing else in it.
- */
-@Composable
-fun rememberOrganizationSwitcher(
-    locations: PlaceSwitcherData?,
-    organization: OrganizationLink?,
-    currentBusinessId: String?,
-): PlaceSwitcherData? {
-    val allOrganization = organization?.let { stringResource(R.string.location_switcher_all_organization, it.name) }
-    if (organization == null || organization.businesses.size < 2 || currentBusinessId == null) return locations
-    val label = stringResource(R.string.location_switcher_label)
-    val nearLabel = stringResource(R.string.location_switcher_near_you)
-    val moreFrom = stringResource(R.string.location_switcher_more_from, organization.name)
-    val total = organization.businesses.sumOf { maxOf(it.locationCount, 1) }
-    val countLabel = pluralStringResource(R.plurals.location_switcher_organization_count, total, total, organization.name)
-    val resources = LocalContext.current.resources
-    val locationCount: (Int) -> String = { count ->
-        resources.getQuantityString(R.plurals.location_switcher_all_detail, count, count)
-    }
-    return remember(locations, organization, currentBusinessId, label, nearLabel, moreFrom, countLabel) {
-        if (locations != null) {
-            locations.copy(
-                places = locations.places + organizationPlaces(
-                    organization.businesses,
-                    currentBusinessId = null,
-                    locationCount = locationCount,
-                    nearLabel = nearLabel,
-                    excluding = currentBusinessId,
-                    heading = moreFrom,
-                    near = organization.near,
-                ),
-            )
-        } else {
-            PlaceSwitcherData(
-                label = label,
-                currentName = countLabel,
-                // The brand's page: every location, with its picker.
-                all = PlaceSwitcherAll(
-                    label = allOrganization.orEmpty(),
-                    detail = locationCount(total),
-                    isCurrent = false,
-                    organizationHandle = organization.handle,
-                ),
-                places = organizationPlaces(
-                    organization.businesses,
-                    currentBusinessId = currentBusinessId,
-                    locationCount = locationCount,
-                    nearLabel = nearLabel,
-                    near = organization.near,
-                ),
-            )
-        }
-    }
-}
-
-/**
  * The switcher on a brand's own page: a chip counting the brand's locations
  * ("5 Harbour Yoga locations") that opens every business by region, with "All
  * Harbour Yoga locations" as the current place — the same control a franchise's

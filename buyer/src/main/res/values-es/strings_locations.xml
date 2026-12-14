@@ -11,8 +11,6 @@
     <!-- The brand's own page, atop the switcher on one of its businesses. -->
     <string name="location_switcher_all_organization">Todas las ubicaciones de %1$s</string>
     <string name="location_switcher_near_you">Cerca de ti</string>
-    <!-- Heading over the brand's other businesses, after this business's own locations. -->
-    <string name="location_switcher_more_from">Otras ubicaciones de %1$s</string>
     <!-- The switcher's trigger on a business of a brand: the brand's location count and name. -->
     <plurals name="location_switcher_organization_count">
         <item quantity="one">%1$d ubicación de %2$s</item>

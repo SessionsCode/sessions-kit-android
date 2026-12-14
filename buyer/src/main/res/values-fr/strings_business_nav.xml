@@ -21,4 +21,15 @@
     <string name="sessionsnav_menu">Onglets de l’app</string>
     <!-- The profile header's skeleton, spoken while the page loads. -->
     <string name="businessnav_loading">Chargement</string>
+    <!-- Sessions Go only: the business menu's first row, back to Go's home (Discover). -->
+    <string name="businessnav_sessions_go">Sessions Go</string>
+    <!-- The organization section, drilled into: its first row opens the organization's own page. -->
+    <string name="businessnav_places_view_all">Tout voir</string>
+    <!-- Spoken for the drilled-in organization section's back row. -->
+    <string name="businessnav_places_back">Retour</string>
+    <!-- The sheet a brand with more than six businesses lists them in: its title, e.g. "TREMBLE locations". -->
+    <string name="businessnav_places_sheet_title">Emplacements %1$s</string>
+    <!-- That sheet's search field. -->
+    <string name="businessnav_places_search">Rechercher un emplacement</string>
+    <string name="businessnav_places_search_clear">Effacer la recherche</string>
 </resources>

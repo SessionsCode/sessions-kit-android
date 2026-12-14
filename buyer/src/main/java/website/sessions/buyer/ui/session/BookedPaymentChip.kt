@@ -54,6 +54,7 @@ import website.sessions.core.util.Money
 import website.sessions.core.util.UiText
 import website.sessions.buyer.ui.LocalBusiness
 import website.sessions.core.design.ProductCardIssuer
+import website.sessions.core.design.Peekable
 
 /**
  * What a booking just made paid, as the payment card's lines — the web's
@@ -100,6 +101,19 @@ fun BookedPaymentChip(
     modifier: Modifier = Modifier,
 ) {
     if (lines.isEmpty() && code == null) return
+    // A press and hold shows it whole: the full pass name and the code, large.
+    Peekable(preview = { BookedPaymentPeek(lines, code) }, modifier = modifier) {
+        BookedPaymentCard(lines, code, receiptUrl)
+    }
+}
+
+@Composable
+private fun BookedPaymentCard(
+    lines: List<BookedPaymentChipLine>,
+    code: String?,
+    receiptUrl: String?,
+    modifier: Modifier = Modifier,
+) {
     val brand = LocalBrandTheme.current
     val context = LocalContext.current
     val toasts = LocalToastCenter.current

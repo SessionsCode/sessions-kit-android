@@ -1,5 +1,6 @@
 package website.sessions.buyer.ui.session
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -17,6 +18,15 @@ class SessionDetailFactsTest {
         assertFalse(range, range.contains("Dec"))
         // A multi-day event says its dates in the heading.
         assertNull(bookedTimeLine(start, start.plusSeconds(26 * 3600), zone, java.util.Locale.US))
+    }
+
+    @Test fun aboutPeekWhenLineDropsAMissingTimeLine() {
+        val zone = java.time.ZoneId.of("America/Toronto")
+        val start = java.time.ZonedDateTime.of(2026, 12, 4, 22, 0, 0, 0, zone).toInstant()
+        // A multi-day session has no time line: the peek says only its dates, never "· null".
+        val multiDay = bookedTimeLine(start, start.plusSeconds(26 * 3600), zone, java.util.Locale.US)
+        assertEquals("Dec 4 – 5", aboutPeekWhenLine("Dec 4 – 5", multiDay))
+        assertEquals("Friday, December 4 · 10:00 PM", aboutPeekWhenLine("Friday, December 4", "10:00 PM"))
     }
 
     @Test fun roleIsFeminineOnlyForAFeminineSet() {

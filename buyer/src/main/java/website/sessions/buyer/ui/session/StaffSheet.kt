@@ -195,7 +195,7 @@ private fun SeeAllRow(onClick: () -> Unit) {
     }
 }
 
-private val TileSize = 44.dp
+internal val TileSize = 44.dp
 
 /** Where a row's divider starts: past the date tile, under the title. */
 private val DividerInset = Spacing.lg + TileSize + Spacing.md
@@ -249,7 +249,7 @@ private fun UpcomingStaffRow(ref: StaffSessionRef, formatters: DateFormatters, o
 
 /** The weekday over the day, on a faint wash: the web's `DateTile` and the home account card's. */
 @Composable
-private fun DateTile(startAt: Instant, zone: ZoneId) {
+internal fun DateTile(startAt: Instant, zone: ZoneId) {
     val brand = LocalBrandTheme.current
     val locale = LocalConfiguration.current.locales[0]
     val weekday = remember(startAt, zone, locale) {

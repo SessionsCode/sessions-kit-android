@@ -120,6 +120,7 @@ import website.sessions.core.util.Money
 import website.sessions.core.util.formatShortDateTime
 import java.time.ZoneId
 import java.util.Locale
+import website.sessions.core.design.Peekable
 
 /**
  * The booking's confirmation code: a "CONFIRMATION" eyebrow over the code in monospace, and a copy
@@ -187,6 +188,8 @@ data class CheckInPlace(
     val latitude: Double? = null,
     val longitude: Double? = null,
     val mapboxToken: String? = null,
+    /** The place's name, over the address in its press-and-hold peek. */
+    val name: String? = null,
 )
 
 @Composable
@@ -786,7 +789,7 @@ internal fun TimelineRow(
             // Cards under a title (what paid, the door's stub, the place) start one step below it.
             extra?.let { Box(Modifier.padding(top = Spacing.md)) { it() } }
             code?.let { Box(Modifier.padding(top = Spacing.md)) { it() } }
-            place?.let { CheckInPlaceRow(it) }
+            place?.let { Peekable(preview = { CheckInPlacePeek(it) }, enabled = it.showsPeek) { CheckInPlaceRow(it) } }
         }
     }
 }

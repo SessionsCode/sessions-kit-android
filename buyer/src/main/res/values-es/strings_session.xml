@@ -98,6 +98,8 @@
     <string name="session_playlist">Lista de reproducción</string>
     <string name="session_see_more_part_details">Detalles</string>
     <string name="session_staff_chip_hint">abrir su perfil</string>
+    <!-- TalkBack: what a long press on a row with a peek does. -->
+    <string name="session_peek_label">mostrar una vista previa</string>
     <string name="session_directions">Cómo llegar</string>
     <string name="session_booking_paid_label">Pagado</string>
     <string name="session_booking_still_due">%1$s pendiente</string>

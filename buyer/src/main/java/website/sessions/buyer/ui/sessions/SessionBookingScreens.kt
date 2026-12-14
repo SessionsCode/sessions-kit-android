@@ -374,6 +374,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.PathEffect
+import website.sessions.buyer.ui.session.CheckInCodePeek
+import website.sessions.core.design.Peekable
 
 /** The most seats one addition to a booking takes — the web's `MAX_SEATS_PER_ADDITION`. */
 const val MAX_SEATS_PER_ADDITION = 10
@@ -4517,7 +4519,7 @@ private fun BookingLanded(
                 val doorSteps = steps.any { it is NextStep.CheckIn || it is NextStep.ShowTickets }
                 val checkInCode: (@Composable () -> Unit)? = guestCodes
                     ?.takeIf { stepCarriesCode && codesBooking?.showsTickets == false && codesBooking.spotLabel != null }
-                    ?.let { m -> { CheckInStub(m) } }
+                    ?.let { m -> { Peekable(preview = { CheckInCodePeek(m) }) { CheckInStub(m) } } }
                     ?: ticketsBooking?.takeIf { doorSteps }?.let { m ->
                         when {
                             // Still being read: the stubs' footprint, so the step doesn't grow when they land.
@@ -4604,6 +4606,7 @@ private fun BookingLanded(
                     checkInPlace = detail.locationName?.let { name ->
                         CheckInPlace(
                             address = detail.locationAddress,
+                            name = name,
                             onOpenMaps = {
                                 openMaps(context = landedContext, latitude = detail.locationLatitude, longitude = detail.locationLongitude, query = detail.locationAddress ?: name)
                             },

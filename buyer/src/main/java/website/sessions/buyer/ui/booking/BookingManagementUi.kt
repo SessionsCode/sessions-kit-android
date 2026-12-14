@@ -1804,7 +1804,7 @@ fun qrBitmap(text: String, size: Int = 720): ImageBitmap {
  * correction leaves room for it.
  */
 @Composable
-private fun CheckInQr(url: String, description: String, booking: ManagedBooking, dimmed: Boolean = false, size: Dp = 260.dp) {
+internal fun CheckInQr(url: String, description: String, booking: ManagedBooking, dimmed: Boolean = false, size: Dp = 260.dp) {
     val bitmap = remember(url) { runCatching { qrBitmap(url) }.getOrNull() }
     Box(
         Modifier

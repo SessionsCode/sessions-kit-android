@@ -311,6 +311,13 @@ fun BookedMapCard(
      * will take, so the room fades in over it with nothing moving.
      */
     placeholder: Boolean = false,
+    /**
+     * Fill the card edge to edge, upright: the whole room when it is the card's shape, its long side
+     * cut around the party when it isn't — a press-and-hold peek, where the room is large, never banded.
+     */
+    fill: Boolean = false,
+    /** No corners or hairline of its own: the host's surface is the card (a peek). */
+    flush: Boolean = false,
 ) {
     val brand = LocalBrandTheme.current
     val measurer = rememberTextMeasurer()
@@ -322,14 +329,14 @@ fun BookedMapCard(
     // the buyer picked from, not a grey copy of it.
     val wash = lerp(lerp(brand.surfacePrimaryBackground, brand.surfacePrimaryText, 0.04f), brand.accent, 0.05f)
     val hairline = lerp(brand.surfacePrimaryText, brand.accent, 0.4f).copy(alpha = 0.1f)
-    val shape = brand.radii.mdShape
+    val shape = if (flush) androidx.compose.ui.graphics.RectangleShape else brand.radii.mdShape
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
             .height(height)
             .clip(shape)
             .background(wash)
-            .border(1.dp, hairline, shape)
+            .then(if (flush) Modifier else Modifier.border(1.dp, hairline, shape))
             .then(
                 if (onOpen != null) {
                     Modifier.clickable(onClickLabel = openLabel, role = Role.Button, onClick = onOpen)
@@ -351,7 +358,7 @@ fun BookedMapCard(
         val roomInset = with(density) { 12.dp.toPx() }
         val fullWidth = with(density) { maxWidth.toPx() }
         val fullHeight = with(density) { maxHeight.toPx() }
-        val turned = SpotMapPartyLayout.shouldTurn(frame, fullWidth - roomInset * 2, fullHeight - roomInset * 2)
+        val turned = !fill && SpotMapPartyLayout.shouldTurn(frame, fullWidth - roomInset * 2, fullHeight - roomInset * 2)
         val roomView = if (turned) frame.turned() else frame
         val shownSpots = (if (turned) SpotMapPartyLayout.turn(spots) else spots).map { spot ->
             val party = bareSpotId(spot.id) in lit
@@ -371,16 +378,30 @@ fun BookedMapCard(
             roomView
         }
         val view = zoomed
-        val inset = if (zoomed != roomView) 0f else roomInset
+        val inset = if (zoomed != roomView || fill) 0f else roomInset
         val boxWidth = fullWidth - inset * 2
         val boxHeight = fullHeight - inset * 2
         val shownStage = if (turned) SpotMapPartyLayout.turn(stage) else stage
         val shownMarkings = if (turned) SpotMapPartyLayout.turnMarkings(drawnMarkings) else drawnMarkings
-        val scale = max(0.0001f, min(boxWidth / view.width, boxHeight / view.height))
-        // Centred in the box: the frame's origin moved back by the slack on each side.
-        val slackX = (boxWidth - view.width * scale) / 2 + inset
-        val slackY = (boxHeight - view.height * scale) / 2 + inset
-        val geometry = MapGeometry(view.x - slackX / scale, view.y - slackY / scale, scale, boxWidth + inset * 2, boxHeight + inset * 2)
+        val geometry = if (fill) {
+            // Covering the box: as much of the room as fits its shape, centred on the party and
+            // kept inside the room.
+            val scale = max(0.0001f, max(boxWidth / view.width, boxHeight / view.height))
+            val shownWidth = boxWidth / scale
+            val shownHeight = boxHeight / scale
+            val party = shownSpots.filter { bareSpotId(it.id) in lit }.ifEmpty { shownSpots }
+            val focusX = party.map { it.x }.average().toFloat()
+            val focusY = party.map { it.y }.average().toFloat()
+            val x = (focusX - shownWidth / 2).coerceIn(view.x, max(view.x, view.x + view.width - shownWidth))
+            val y = (focusY - shownHeight / 2).coerceIn(view.y, max(view.y, view.y + view.height - shownHeight))
+            MapGeometry(x, y, scale, boxWidth, boxHeight)
+        } else {
+            val scale = max(0.0001f, min(boxWidth / view.width, boxHeight / view.height))
+            // Centred in the box: the frame's origin moved back by the slack on each side.
+            val slackX = (boxWidth - view.width * scale) / 2 + inset
+            val slackY = (boxHeight - view.height * scale) / 2 + inset
+            MapGeometry(view.x - slackX / scale, view.y - slackY / scale, scale, boxWidth + inset * 2, boxHeight + inset * 2)
+        }
         val partyOccupants = occupants.filterKeys { it in lit }
         Box(Modifier.fillMaxSize().clearAndSetSemantics {}) {
             Canvas(Modifier.fillMaxSize()) {

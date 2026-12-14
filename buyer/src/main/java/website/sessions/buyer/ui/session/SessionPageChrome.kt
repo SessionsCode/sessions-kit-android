@@ -455,6 +455,9 @@ internal data class SessionStaffPerson(
     val imageUrl: String?,
     /** "Instructor", "Host" — said with the name, as the chip has no room to show it. */
     val role: String?,
+    /** The start of their bio and their next sessions, for the chip's press-and-hold peek. */
+    val bio: String? = null,
+    val upcoming: List<website.sessions.buyer.data.StaffSessionRef> = emptyList(),
 )
 
 /** The names as the locale lists them: "Noor Haddad and Priya Anand". */

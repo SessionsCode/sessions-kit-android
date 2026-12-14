@@ -92,6 +92,9 @@ import website.sessions.core.design.Spacing
 import java.time.Duration
 import java.time.Instant
 import java.util.Locale
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import website.sessions.core.design.PeekDialog
 
 // The session page's facts in one grammar, the web session sheet's `DetailList`
 // and the iPhone's `SessionFactList`: a leading icon column as wide as an
@@ -130,6 +133,8 @@ internal data class SessionFact(
     val working: Boolean = false,
     /** Drawn in the secondary text colour, icon and title alike: a way into more (See more), not a fact, as the web draws it. */
     val subdued: Boolean = false,
+    /** What a press and hold shows of where the row goes ([PeekDialog]): the class's details, an instructor's face. */
+    val peek: (@Composable () -> Unit)? = null,
 )
 
 /** A group of fact rows between two dividers. */
@@ -162,6 +167,17 @@ private fun FactDivider(inset: Dp) {
 private fun SessionFactRow(fact: SessionFact) {
     val brand = LocalBrandTheme.current
     val action = fact.onClick
+    val haptics = LocalHapticFeedback.current
+    var peeking by remember { mutableStateOf(false) }
+    // A row's own long press (copying the address) wins; otherwise a peek holds it.
+    val longClick = fact.onLongClick ?: fact.peek?.let {
+        {
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            peeking = true
+        }
+    }
+    val peek = fact.peek
+    if (peeking && peek != null) PeekDialog(onDismiss = { peeking = false }, content = peek)
     Row(
         Modifier
             .fillMaxWidth()
@@ -171,8 +187,8 @@ private fun SessionFactRow(fact: SessionFact) {
                         role = Role.Button,
                         onClickLabel = fact.onClickLabel,
                         onClick = action,
-                        onLongClickLabel = fact.onLongClickLabel,
-                        onLongClick = fact.onLongClick,
+                        onLongClickLabel = fact.onLongClickLabel ?: if (fact.peek != null) stringResource(R.string.session_peek_label) else null,
+                        onLongClick = longClick,
                     )
                 } else {
                     Modifier
@@ -291,6 +307,12 @@ internal fun bookedTimeLine(start: Instant, end: Instant?, zone: java.time.ZoneI
     if (end != null && Duration.between(start, end) >= Duration.ofDays(1)) return null
     return listOfNotNull(timeRangeText(start, end, zone, locale), durationText(start, end, locale)).joinToString(" · ")
 }
+
+/**
+ * The About peek's when line: the day (or an event's dates), then [bookedTimeLine] when it has one.
+ * A session running a day or more has none, so the day stands alone rather than reading "· null".
+ */
+internal fun aboutPeekWhenLine(day: String, timeLine: String?): String = listOfNotNull(day, timeLine).joinToString(" · ")
 
 /** The session's place: tap for Maps, long press to copy the address. */
 internal fun placeFact(

@@ -46,6 +46,7 @@ import website.sessions.core.model.Id
 import website.sessions.buyer.data.BookedGuest
 import website.sessions.buyer.data.BookedPartyMapCache
 import website.sessions.core.util.rethrowIfCancellation
+import website.sessions.core.design.Peekable
 
 /**
  * Who sits where in a booked party, from the booking as the buyer manages it: each named
@@ -207,6 +208,25 @@ internal fun BookedPartyMapArea(
                 val description = listOfNotNull(places, party.occupants.values.joinToString(", ") { it.name }.ifEmpty { null }).joinToString(", ")
                 // A close-up of the party's corner of the room; a tap anywhere on it opens the
                 // whole room, as the web's booked card does.
+                Peekable(preview = {
+                    // The room large, filling the card edge to edge, its spots lit and the capsule
+                    // naming their places: SessionPeeks' BookedRoomPeek.
+                    BookedRoomPeek(loaded.spots, loaded.stage, loaded.markings) { peekHeight ->
+                        BookedMapCard(
+                            spots = loaded.spots,
+                            stage = loaded.stage,
+                            markings = loaded.markings,
+                            highlight = party.highlight,
+                            occupants = party.occupants,
+                            people = party.people,
+                            places = places,
+                            contentDescription = description,
+                            height = peekHeight,
+                            fill = true,
+                            flush = true,
+                        )
+                    }
+                }) {
                 BookedMapCard(
                     spots = loaded.spots,
                     stage = loaded.stage,
@@ -221,6 +241,7 @@ internal fun BookedPartyMapArea(
                     openLabel = places?.let { stringResource(R.string.session_booked_map_open_places, it) }
                         ?: stringResource(R.string.session_booked_map_open),
                 )
+                }
                 // Opened from the card or from the check-in step's Spot map.
                 if (showsWholeMap || management?.showsSpotMap == true) {
                     WholeMapSheet(onDismiss = { showsWholeMap = false; management?.showsSpotMap = false }, title = places ?: stringResource(R.string.session_booked_map_heading)) {

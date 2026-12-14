@@ -166,6 +166,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import website.sessions.core.design.LocalToastCenter
 import website.sessions.core.util.LoadStatus
+import website.sessions.core.design.Peekable
 
 /**
  * One session, the Android twin of the iOS `SessionDetailView` and the web's
@@ -526,6 +527,8 @@ fun SessionDetailScreen(
                             title = detail.title,
                             dateLine = dateLine,
                             staff = staff,
+                            staffZone = formatters.zone,
+                            staffSessionId = detail.id,
                             onOpenStaff = {
                                 if (detail.instructors.size == 1) selectedStaff = detail.instructors.first() else showsStaffList = true
                             },
@@ -671,6 +674,14 @@ fun SessionDetailScreen(
                                 ),
                                 subtitle = bookedTimeLine(detail.startAt, detail.endAt, formatters.zone, locale),
                                 onClick = { showsDetails = true },
+                                peek = {
+                                    SessionAboutPeek(
+                                        detail.title,
+                                        aboutPeekWhenLine(eventLine ?: formatters.dayHeader(detail.startAt), bookedTimeLine(detail.startAt, detail.endAt, formatters.zone, locale)),
+                                        detail.description,
+                                        detail.coverImageUrl?.takeIf { !detail.isLeagueFixture }?.let { absoluteAssetUrl(container.origin, it) },
+                                    )
+                                },
                             )
                             SessionFactList(
                                 listOf(about) + facts.filter {
@@ -719,6 +730,8 @@ fun SessionDetailScreen(
                                 val openSchedule = openInstructorSchedule
                                 if (openSchedule != null) openSchedule(staff.name) else selectedStaff = staff
                             },
+                            zone = formatters.zone,
+                            sessionId = detail.id,
                         )
 
                         detail.trailer?.let { trailer ->
@@ -929,6 +942,7 @@ private fun BookingStatusCard(
             val checkInPlace = detail.location?.let { location ->
                 CheckInPlace(
                     address = location.address ?: location.name,
+                    name = location.name,
                     onOpenMaps = {
                         openMaps(context = context, latitude = location.latitude, longitude = location.longitude, query = location.address ?: location.name)
                     },
@@ -966,7 +980,7 @@ private fun BookingStatusCard(
             val checkInCode: (@Composable () -> Unit)? = management?.takeIf { stepCarriesCode }?.let { m ->
                 when {
                     managedNow!!.showsTicketStubs -> { { TicketStubList(m) } }
-                    !managedNow.showsTickets && managedNow.spotLabel != null -> { { CheckInStub(m) } }
+                    !managedNow.showsTickets && managedNow.spotLabel != null -> { { Peekable(preview = { CheckInCodePeek(m) }) { CheckInStub(m) } } }
                     else -> null
                 }
             }
@@ -1329,6 +1343,9 @@ internal fun SessionHero(
     dateLine: String?,
     staff: List<SessionStaffPerson>?,
     onOpenStaff: (() -> Unit)?,
+    /** The business's clock and the session the page is about, for the staff chip's peek. */
+    staffZone: java.time.ZoneId = java.time.ZoneId.systemDefault(),
+    staffSessionId: website.sessions.core.model.Id? = null,
     effects: SessionScrollEffects?,
     handedOff: Boolean,
     reduceMotion: Boolean,
@@ -1406,7 +1423,9 @@ internal fun SessionHero(
                 }
                 when {
                     staff == null -> Box(Modifier.align(Alignment.CenterVertically)) { SessionStaffCompactChipPlaceholder() }
-                    staff.isNotEmpty() -> SessionStaffCompactChip(staff, onOpenStaff, Modifier.align(Alignment.CenterVertically))
+                    staff.isNotEmpty() -> Peekable(preview = { StaffPeek(staff, staffZone, staffSessionId) }, modifier = Modifier.align(Alignment.CenterVertically), enabled = onOpenStaff != null) {
+                        SessionStaffCompactChip(staff, onOpenStaff)
+                    }
                 }
             }
         }
@@ -1416,7 +1435,7 @@ internal fun SessionHero(
 /** One instructor as the staff chip and the Staff sheet show them: with their role on the session. */
 @Composable
 internal fun StaffDetail.chipPerson(): SessionStaffPerson =
-    SessionStaffPerson(id.raw, name, initials, imageUrl, staffRoleLabel(role, pronouns))
+    SessionStaffPerson(id.raw, name, initials, imageUrl, staffRoleLabel(role, pronouns), bio = bio, upcoming = upcoming)
 
 /** A skeleton the size of a [SessionsButton] with [text]: the button drawn invisible, the skeleton over it. */
 @Composable
@@ -1474,6 +1493,9 @@ private fun MoreSection(
     /** The class's name, for the held dates row's size. */
     heldTitle: String = "",
     previewInstructors: List<website.sessions.buyer.data.StaffRef> = emptyList(),
+    /** The business's clock and the session the page is about: an instructor row's peek lists their next sessions. */
+    zone: ZoneId = ZoneId.systemDefault(),
+    sessionId: Id? = null,
 ) {
     val mark: (@Composable () -> Unit)? = business?.let { name -> { SessionMoreMark(name, iconUrl) } }
     val facts = buildList {
@@ -1499,6 +1521,7 @@ private fun MoreSection(
                     AnnotatedString(stringResource(R.string.session_more_from, staff.name)),
                     onClick = { onOpenInstructor(staff) },
                     leading = { Avatar(imageUrl = staff.imageUrl, initials = staff.initials, diameter = SessionMoreFaceSize, colorSeed = staff.name) },
+                    peek = { StaffPeek(listOf(staff.chipPerson()), zone, sessionId) },
                 ),
             )
         }

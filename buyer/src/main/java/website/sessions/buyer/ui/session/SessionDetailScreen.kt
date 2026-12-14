@@ -1309,7 +1309,7 @@ private fun SessionPageColumn(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // The screen, the photo, the mark and a runway: enough for the title to climb its whole
         // fade under the bar however short the page.
-        val runway = maxHeight + (if (leadsWithCover) maxWidth * 3f / 4f else barBottom) + SessionMarkSize + SessionHeadingFadeSpan + SessionHeadingRunway
+        val runway = maxHeight + (if (leadsWithCover) sessionCoverBandHeight(maxWidth, 0.dp) else barBottom) + SessionMarkSize + SessionHeadingFadeSpan + SessionHeadingRunway
         Column(
             Modifier
                 .fillMaxSize()

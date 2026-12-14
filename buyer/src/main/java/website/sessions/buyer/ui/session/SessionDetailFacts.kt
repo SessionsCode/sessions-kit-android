@@ -525,7 +525,7 @@ internal fun Modifier.bleed(horizontal: Dp): Modifier = layout { measurable, con
 
 /**
  * The activity's photo across the top of its page, edge to edge, as the web's session sheet leads
- * with it: a 4:3 crop, taller by [topInset] where it runs up under the bar, the title and when set
+ * with it: a 3:2 band, [topInset] included where it runs up under the bar, the title and when set
  * over a dark fade at its foot. A photo that fails to load leaves the title on the fade.
  */
 @Composable
@@ -538,7 +538,7 @@ internal fun SessionCover(
     modifier: Modifier = Modifier,
     /**
      * An event's poster: drawn whole at its own shape, below the bar and its buttons, since its
-     * printed date and wordmark run to its top edge. A class's photo keeps the 4:3 crop.
+     * printed date and wordmark run to its top edge. A class's photo keeps the 3:2 band.
      */
     showsWhole: Boolean = false,
 ) {
@@ -569,7 +569,7 @@ internal fun SessionCover(
             .fillMaxWidth()
             .background(brand.surfaceTertiaryBackground),
     ) {
-        Box(Modifier.fillMaxWidth().padding(top = topInset).aspectRatio(4f / 3f))
+        Box(Modifier.fillMaxWidth().sessionCoverBand(topInset))
         AsyncImage(
             model = url,
             imageLoader = sessionsImageLoader(),

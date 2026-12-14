@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -93,6 +92,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -314,9 +314,40 @@ private object OpenTopShape : Shape {
         Outline.Rectangle(Rect(0f, -100_000f, size.width, size.height))
 }
 
+/** Width ÷ height of the session page's photo band on a phone: `COVER_ASPECT`, what covers are uploaded at. */
+internal const val SESSION_COVER_ASPECT = 3f / 2f
+
+/** The band from [SessionCoverWideFrom] wide (a tablet, a phone on its side): `COVER_WIDE_ASPECT`. */
+internal const val SESSION_COVER_WIDE_ASPECT = 16f / 9f
+
+/** From this width the band takes [SESSION_COVER_WIDE_ASPECT], as iPhone's `SessionCoverBand` does. */
+internal val SessionCoverWideFrom = 600.dp
+
+/** The least photo a band shows below the bar, whatever its width. */
+internal val SessionCoverMinimumClear = 120.dp
+
 /**
- * The activity's photo across the top of its page, edge to edge: a 4:3 crop, taller by [topInset]
- * where it runs up under the status bar and the bar. While it loads: the whole ThumbHash picture,
+ * The height of the session page's photo band for [width]: [SESSION_COVER_ASPECT] of it (16:9 from
+ * 600dp), [topInset] included, never leaving less than 120dp of photo below the bar. For the band
+ * and for anything that makes room for it (the page's scroll runway). iPhone's `SessionCoverBand`.
+ */
+internal fun sessionCoverBandHeight(width: Dp, topInset: Dp): Dp {
+    val aspect = if (width >= SessionCoverWideFrom) SESSION_COVER_WIDE_ASPECT else SESSION_COVER_ASPECT
+    return maxOf(width / aspect, topInset + SessionCoverMinimumClear)
+}
+
+/** Sizes the band to [sessionCoverBandHeight] of the width it is given (which must be bounded). */
+internal fun Modifier.sessionCoverBand(topInset: Dp): Modifier = layout { measurable, constraints ->
+    val width = if (constraints.hasBoundedWidth) constraints.maxWidth else constraints.minWidth
+    val height = sessionCoverBandHeight(width.toDp(), topInset).roundToPx()
+    val placeable = measurable.measure(Constraints.fixed(width, height))
+    layout(width, height) { placeable.place(0, 0) }
+}
+
+/**
+ * The activity's photo across the top of its page, edge to edge: a 3:2 band of the page's width,
+ * measured *with* the [topInset] it runs up under (the status bar and the bar), so a cover
+ * uploaded at 3:2 shows whole with the bar's buttons floating on its top ([sessionCoverBand]). While it loads: the whole ThumbHash picture,
  * then the row's smaller copy ([placeholderUrl]) if the row had one, then the full photo, each
  * over the last so nothing moves. With no [url] (a page opened from an id alone) the band holds
  * the photo's place. Pulled, it grows up from its foot; scrolled, it drifts at a little over half
@@ -345,7 +376,7 @@ internal fun SessionPhotoBand(
                 shape = OpenTopShape
             },
     ) {
-        Box(Modifier.fillMaxWidth().padding(top = topInset).aspectRatio(4f / 3f))
+        Box(Modifier.fillMaxWidth().sessionCoverBand(topInset))
         Box(
             Modifier
                 .matchParentSize()

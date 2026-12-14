@@ -148,6 +148,17 @@ internal fun coverWordsFadeProgress(topPx: Float, heightPx: Float, barBottomPx: 
 }
 
 /**
+ * [now] (a part's [coverWordsFadeProgress] as the page sits) measured from [atRest] (its progress
+ * before any scroll) instead of from nothing: whole while the page rests, gone at the same point
+ * as before. A part that rests fully past the fade goes as soon as the page [scrolled].
+ */
+internal fun coverWordsFadeFromRest(now: Float, atRest: Float, scrolled: Boolean): Float {
+    if (atRest <= 0f) return now
+    if (atRest >= 1f) return if (scrolled) 1f else 0f
+    return ((now - atRest) / (1f - atRest)).coerceIn(0f, 1f)
+}
+
+/**
  * The page's scroll, read by the parts that move with it: where each part sits in the scroll
  * content, so its fade can be worked out from the scroll offset in the draw phase alone.
  */
@@ -178,7 +189,11 @@ internal class SessionScrollEffects(
         if (top.isNaN()) return 0f
         // Gone by the time its top reaches the bar's foot, rather than once it has climbed under it.
         val lead = if (goneAtBar) minOf(maxOf(height, 1f), spanPx) - gapPx else 0f
-        return coverWordsFadeProgress(top - scrolled() + pull() - lead, height, barBottomPx, spanPx, gapPx)
+        val now = coverWordsFadeProgress(top - scrolled() + pull() - lead, height, barBottomPx, spanPx, gapPx)
+        // Where it sits before any scroll: a part that already rests near the bar (the mark, on a
+        // page with no photo to push it down) fades from there, never sitting faded at rest.
+        val atRest = coverWordsFadeProgress(top - lead, height, barBottomPx, spanPx, gapPx)
+        return coverWordsFadeFromRest(now, atRest, scrolled = scrolled() > 0)
     }
 
     /** The title block's own progress: the bar takes over at half. */

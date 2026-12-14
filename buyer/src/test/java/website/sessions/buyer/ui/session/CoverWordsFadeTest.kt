@@ -27,4 +27,21 @@ class CoverWordsFadeTest {
     @Test fun underAHostsBarTheyFadeAsTheyLeaveTheTop() {
         assertEquals(0.5f, coverWordsFadeProgress(topPx = gap - 28f, heightPx = 80f, barBottomPx = 0f, spanPx = span, gapPx = gap), 0.001f)
     }
+
+    @Test fun aPartRestingNearTheBarIsWholeUntilThePageScrolls() {
+        // The mark on a page with no photo: a third of the way into its fade before any scroll.
+        assertEquals(0f, coverWordsFadeFromRest(now = 1f / 3f, atRest = 1f / 3f, scrolled = false), 0f)
+        // Halfway from there to gone is half faded, and it is gone where it always was.
+        assertEquals(0.5f, coverWordsFadeFromRest(now = 2f / 3f, atRest = 1f / 3f, scrolled = true), 0.001f)
+        assertEquals(1f, coverWordsFadeFromRest(now = 1f, atRest = 1f / 3f, scrolled = true), 0f)
+    }
+
+    @Test fun aPartRestingClearOfTheBarFadesAsBefore() {
+        assertEquals(0.25f, coverWordsFadeFromRest(now = 0.25f, atRest = 0f, scrolled = true), 0f)
+    }
+
+    @Test fun aPartRestingPastTheFadeGoesOnlyOnceScrolled() {
+        assertEquals(0f, coverWordsFadeFromRest(now = 1f, atRest = 1f, scrolled = false), 0f)
+        assertEquals(1f, coverWordsFadeFromRest(now = 1f, atRest = 1f, scrolled = true), 0f)
+    }
 }

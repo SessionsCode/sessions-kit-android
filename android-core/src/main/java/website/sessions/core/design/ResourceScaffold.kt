@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -61,6 +62,12 @@ data class ResourceHeader(
     val name: String?,
     val identifyingLine: String? = null,
     val media: (@Composable () -> Unit)? = null,
+    /**
+     * A control level with the name at the header's trailing edge, which folds
+     * away with it: a person's favourite heart, where a business's page keeps
+     * its heart by its mark.
+     */
+    val trailing: (@Composable () -> Unit)? = null,
 )
 
 /**
@@ -139,6 +146,17 @@ fun ResourceTopAppBar(
     actions: @Composable RowScope.() -> Unit = {},
     containerColor: Color = LocalBrandTheme.current.surfaceSecondaryBackground,
     actionColor: Color = LocalBrandTheme.current.accentText,
+    /**
+     * The bar's leading control in place of the back arrow: a sheet's X
+     * ([SessionsCloseButton]), for a sheet that opens with a resource header.
+     */
+    navigationIcon: (@Composable () -> Unit)? = null,
+    /**
+     * A small copy of the header's media, drawn before the name once the bar
+     * takes it: a person's avatar, so a sheet about someone still shows whose
+     * it is when scrolled (the iPhone bar's media mark).
+     */
+    collapsedMark: (@Composable () -> Unit)? = null,
 ) {
     val brand = LocalBrandTheme.current
     val state = scrollBehavior.state
@@ -146,21 +164,27 @@ fun ResourceTopAppBar(
     Column(Modifier.background(containerColor)) {
         TopAppBar(
             title = {
-                Text(
-                    header.name.orEmpty(),
-                    style = SessionsType.sectionTitle,
-                    color = brand.surfacePrimaryText,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .graphicsLayer { alpha = CollapsedTitleEasing.transform(state.collapsedFraction) }
-                        .then(
-                            if (collapsed) Modifier.semantics { heading() } else Modifier.clearAndSetSemantics {},
-                        ),
-                )
+                Row(
+                    Modifier.graphicsLayer { alpha = CollapsedTitleEasing.transform(state.collapsedFraction) },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                ) {
+                    // Decoration beside the name: never read (an initials avatar would be).
+                    collapsedMark?.let { mark -> Box(Modifier.clearAndSetSemantics {}) { mark() } }
+                    Text(
+                        header.name.orEmpty(),
+                        style = SessionsType.sectionTitle,
+                        color = brand.surfacePrimaryText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = if (collapsed) Modifier.semantics { heading() } else Modifier.clearAndSetSemantics {},
+                    )
+                }
             },
             navigationIcon = {
-                if (onBack != null) {
+                if (navigationIcon != null) {
+                    navigationIcon()
+                } else if (onBack != null) {
                     IconButton(onClick = onBack) {
                         SessionsBackIcon(backLabel)
                     }
@@ -237,13 +261,15 @@ fun ResourceIconTile(icon: ImageVector, modifier: Modifier = Modifier, size: Dp 
 @Composable
 private fun ExpandedResourceTitle(header: ResourceHeader) {
     val brand = LocalBrandTheme.current
+    val trailing = header.trailing
     Row(
-        Modifier.padding(end = Spacing.lg),
+        // A trailing control brings its own touch target, so it takes the edge's gutter.
+        if (trailing != null) Modifier.fillMaxWidth().padding(end = Spacing.xs) else Modifier.padding(end = Spacing.lg),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
         header.media?.invoke()
-        Column(Modifier.weight(1f, fill = false)) {
+        Column(Modifier.weight(1f, fill = trailing != null)) {
             val name = header.name
             if (name == null) {
                 SkeletonText(characters = 14, style = SessionsType.pageTitle)
@@ -267,5 +293,6 @@ private fun ExpandedResourceTitle(header: ResourceHeader) {
                 )
             }
         }
+        trailing?.invoke()
     }
 }

@@ -125,7 +125,7 @@ private fun FooterLink(label: String, onClick: () -> Unit) {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SocialIconRow(links: List<SocialLink>, origin: String, onOpen: (String) -> Unit) {
+internal fun SocialIconRow(links: List<SocialLink>, origin: String, onOpen: (String) -> Unit) {
     val brand = LocalBrandTheme.current
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(Spacing.xs),

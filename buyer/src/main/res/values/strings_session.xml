@@ -66,7 +66,6 @@
 
     <!-- Staff sheet -->
     <string name="session_staff_upcoming">Upcoming</string>
-    <string name="session_staff_links">Links</string>
     <!-- Who performs: the session's lineup (concert, club night) or cast (theatre). -->
     <string name="session_lineup_heading">Lineup</string>
     <string name="session_cast_heading">Cast</string>

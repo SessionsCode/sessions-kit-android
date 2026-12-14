@@ -61,7 +61,6 @@
     <string name="session_cancel_fee_billed">Des frais d’annulation de %1$s seront facturés séparément.</string>
 
     <string name="session_staff_upcoming">À venir</string>
-    <string name="session_staff_links">Liens</string>
     <!-- Who performs: the session's lineup (concert, club night) or cast (theatre). -->
     <string name="session_lineup_heading">Line-up</string>
     <string name="session_cast_heading">Distribution</string>

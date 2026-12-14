@@ -200,10 +200,10 @@ internal object GraphQlDocuments {
               # What paid for the place, for the money row in place of the list price: the pass
               # or membership a line was settled with, and every order's money, what it still
               # owes and what came back.
-              items { id fundedBy { id kind product { id name } } }
+              items { id fundedBy { id kind product { id name featuredImage { id url } } } }
               # The receipt the booked page opens beside what was paid.
-              purchase { id status total balanceDue fundings { id source amount } refunds { id amount } receipt { url } }
-              laterPurchases { id status total balanceDue fundings { id source amount } refunds { id amount } receipt { url } }
+              purchase { id status total balanceDue fundings { id source amount } cards { id brand last4 wallet amount } refunds { id amount } receipt { url } }
+              laterPurchases { id status total balanceDue fundings { id source amount } cards { id brand last4 wallet amount } refunds { id amount } receipt { url } }
             }
             # The places the viewer booked for somebody else, each its own booking and order: the
             # booked card's guest steps, their spots on the map and their receipts.
@@ -211,8 +211,8 @@ internal object GraphQlDocuments {
               id status createdAt confirmationCode
               participant { id name avatar { url thumbhash } }
               spot { id label }
-              items { id fundedBy { id kind product { id name } } }
-              purchase { id status total balanceDue fundings { id source amount } refunds { id amount } receipt { url } }
+              items { id fundedBy { id kind product { id name featuredImage { id url } } } }
+              purchase { id status total balanceDue fundings { id source amount } cards { id brand last4 wallet amount } refunds { id amount } receipt { url } }
             }
             myWaitlistBooking {
               id admissions status waitlistPosition offeredAt confirmationCode

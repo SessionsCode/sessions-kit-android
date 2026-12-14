@@ -106,7 +106,15 @@
     <string name="session_booking_refunded_amount">%1$s refunded</string>
     <string name="session_booking_pay_later">Pay later</string>
     <string name="session_booking_payment_actions">Payment actions</string>
+    <!-- TalkBack reads these after "Double-tap to". -->
+    <string name="session_booking_payment_open_action">open %1$s</string>
+    <string name="session_booking_payment_open_receipt_action">open the receipt</string>
+    <string name="purchase_bookings_heading">Bookings</string>
+    <string name="purchase_bookings_guest">Guest</string>
+    <string name="purchase_bookings_guest_named">Guest: %1$s</string>
     <string name="session_booking_card">Card</string>
+    <!-- A card that paid, by its last four when its brand isn’t known: "Card •••• 4242". -->
+    <string name="session_booking_card_ending">Card •••• %1$s</string>
     <!-- Under More like this, "More from <business>": its schedule. The web's shared moreFrom. -->
     <string name="session_more_from_business">More from %1$s</string>
     <!-- The sheet listing everyone who leads a session, from the staff chip beside its date. -->

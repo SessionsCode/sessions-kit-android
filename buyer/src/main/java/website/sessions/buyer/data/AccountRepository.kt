@@ -332,6 +332,25 @@ class AccountRepository(
         return Receipt(order, entitlement.product?.stripePublishableKey)
     }
 
+    /**
+     * Every booking entitlement [id] paid for, newest first: the viewer's wallet is a handful of rows,
+     * so its own is found in the list, as the web's purchase page does.
+     */
+    suspend fun entitlementBookings(id: Id): List<EntitlementBooking> {
+        val data: EntitlementBookingsData = client.execute(Doc.ENTITLEMENT_BOOKINGS_NAME, Doc.ENTITLEMENT_BOOKINGS, NoVars())
+        val bookings = data.me?.entitlements?.firstOrNull { it.id == id }?.bookings.orEmpty()
+        return bookings.map { booking ->
+            EntitlementBooking(
+                id = booking.id,
+                status = booking.status,
+                title = booking.session?.name?.takeIf { it.isNotBlank() } ?: booking.session?.activity?.name.orEmpty(),
+                startAt = booking.session?.startAt?.let { runCatching { java.time.Instant.parse(it) }.getOrNull() },
+                guestName = if (booking.isGuestBooking == true) booking.participant?.name.orEmpty() else null,
+                sessionId = booking.session?.id,
+            )
+        }.sortedByDescending { it.startAt }
+    }
+
     /** The viewer's orders, newest first; only [businessId]'s when set (white label). */
     suspend fun orders(businessId: Id?): List<OutstandingOrderDto> {
         val data: OutstandingData = client.execute(
@@ -837,6 +856,34 @@ data class CalendarFeed(val url: String, val googleUrl: String)
     @Serializable data class Card(val brand: String? = null, val last4: String? = null)
     @Serializable data class GiftCard(val giftCardCode: String? = null)
 }
+@Serializable private data class EntitlementBookingsData(val me: Me? = null) {
+    @Serializable data class Me(val entitlements: List<Entitlement> = emptyList())
+    @Serializable data class Entitlement(val id: Id, val bookings: List<Booking> = emptyList())
+    @Serializable data class Booking(
+        val id: Id,
+        val status: String,
+        val isGuestBooking: Boolean? = null,
+        val participant: Participant? = null,
+        val session: Session? = null,
+    )
+    @Serializable data class Participant(val name: String? = null)
+    @Serializable data class Session(val id: Id, val name: String? = null, val startAt: String? = null, val activity: Activity? = null)
+    @Serializable data class Activity(val name: String? = null)
+}
+
+/**
+ * One booking a pass or membership paid for: its session's name and start, [guestName] when it was a
+ * guest's place ("" when the guest has no name), and its status (`confirmed`, `cancelled`…).
+ */
+data class EntitlementBooking(
+    val id: Id,
+    val status: String,
+    val title: String,
+    val startAt: java.time.Instant?,
+    val guestName: String?,
+    val sessionId: Id?,
+)
+
 @Serializable private data class ReceiptData(val me: Me? = null) {
     @Serializable data class Me(val entitlements: List<Entitlement> = emptyList())
     @Serializable data class Entitlement(val id: Id, val product: Product? = null, val purchaseItem: PurchaseItem? = null)

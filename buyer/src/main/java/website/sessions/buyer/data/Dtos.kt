@@ -610,7 +610,9 @@ fun CancellationPreviewDto.toModel() = CancellationPreview(
     restoresGiftCard = refundBreakdown.any { row -> row.source == "giftCard" && row.amount > 0 },
     refundSources = refundBreakdown.filter { row -> row.amount > 0 }.map { row -> row.source },
 )
-@Serializable internal data class FundedProductDto(val name: String? = null)
+@Serializable internal data class FundedProductDto(val name: String? = null, val featuredImage: FundedProductImageDto? = null)
+@Serializable internal data class FundedProductImageDto(val url: String? = null)
+@Serializable internal data class PaidCardDto(val brand: String, val last4: String, val wallet: String? = null, val amount: Int = 0)
 @Serializable internal data class FundedByDto(val id: Id, val kind: String, val product: FundedProductDto? = null)
 @Serializable internal data class BookingItemDto(val id: Id, val fundedBy: FundedByDto? = null)
 @Serializable internal data class FundingDto(val source: String = "", val amount: Int = 0)
@@ -624,6 +626,8 @@ fun CancellationPreviewDto.toModel() = CancellationPreview(
     val balanceDue: Int = 0,
     val fundings: List<FundingDto> = emptyList(),
     val refunds: List<RefundAmountDto> = emptyList(),
+    /** The cards that paid (`Purchase.cards`), for the payment card's "Visa •••• 4242". */
+    val cards: List<PaidCardDto> = emptyList(),
     /** Its receipt, host-relative; asked only on the held place. */
     val receipt: ReceiptUrlDto? = null,
 )
@@ -637,12 +641,14 @@ internal fun MyBookingDto.payment(): BookingPayment = BookingPayment.of(
             balanceDue = order.balanceDue,
             fundings = order.fundings.map { it.source to it.amount },
             refunded = order.refunds.sumOf { it.amount },
+            cards = order.cards.map { PaidCard(it.brand, it.last4, it.wallet, it.amount) },
         )
     },
     credit = items.firstNotNullOfOrNull { it.fundedBy }?.let { funded ->
+        val art = funded.product?.featuredImage?.url
         when (funded.kind) {
-            "membership" -> BookingPayment.Credit(BookingPayment.Credit.Kind.Membership, funded.product?.name)
-            "pass" -> BookingPayment.Credit(BookingPayment.Credit.Kind.Pass, funded.product?.name)
+            "membership" -> BookingPayment.Credit(BookingPayment.Credit.Kind.Membership, funded.product?.name, art, funded.id)
+            "pass" -> BookingPayment.Credit(BookingPayment.Credit.Kind.Pass, funded.product?.name, art, funded.id)
             else -> null
         }
     },

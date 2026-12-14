@@ -6,6 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import website.sessions.buyer.R
+import website.sessions.core.model.Id
 import website.sessions.core.util.UiText
 
 /**
@@ -136,5 +137,62 @@ class BookingPaymentTest {
         assertEquals(R.string.session_cancel_entry_membership_unaffected to emptyList<Any>(), entry(preview(withinWindow = true), membership = true))
         // A limited one past the cutoff loses the credit.
         assertEquals(R.string.session_cancel_entry_no_refund to emptyList<Any>(), entry(preview(forfeited = 1), pass = true))
+    }
+
+    /**
+     * Paid by card: the card is the line — its brand's tile and "•••• 4242" (the tile names the
+     * brand; TalkBack says "Visa ending in 4242") — keeping what the buyer is still out as its
+     * amount; Google Pay draws its own mark, beside a "Paid" line for money that came some other
+     * way. Only what no tile can show is named in words. The pass carries its own artwork.
+     */
+    @Test fun aCardThatPaidIsTheLineNamedByItsBrandAndLastFour() {
+        val payment = BookingPayment.of(
+            listOf(
+                BookingPayment.Order(5000, 0, listOf("payment" to 5000), refunded = 1000, cards = listOf(PaidCard("visa", "4242", amount = 5000))),
+            ),
+            credit = BookingPayment.Credit(BookingPayment.Credit.Kind.Membership, "Unlimited", artUrl = "https://example.com/m.png"),
+            hasItems = true,
+        )
+        val lines = payment.chipLines(money)
+        assertEquals(listOf("credit", "card:visa:4242:"), lines.map { it.id })
+        assertEquals("https://example.com/m.png", lines[0].artUrl)
+        assertEquals(BookedPaymentChipLine.Method.Card, lines[1].method)
+        assertEquals("visa", lines[1].cardBrand)
+        assertEquals(UiText.Raw("•••• 4242"), lines[1].label)
+        assertEquals("$40.00", lines[1].amount)
+        assertEquals(listOf<Pair<Int, List<Any>>?>(R.string.session_booking_refunded_amount to listOf<Any>("$10.00")), lines[1].detail.map { it.key() })
+
+        val mixed = BookingPayment.of(
+            listOf(
+                BookingPayment.Order(
+                    3000, 0, listOf("payment" to 2000, "giftCard" to 1000),
+                    cards = listOf(PaidCard("mastercard", "4444", wallet = "googlePay", amount = 2000)),
+                ),
+            ),
+            credit = null,
+            hasItems = true,
+        ).chipLines(money)
+        assertEquals(UiText.Raw("•••• 4444"), mixed[0].label)
+        assertEquals("googlePay", mixed[0].cardWallet)
+        assertEquals(listOf("$20.00", "$10.00"), mixed.map { it.amount })
+        assertEquals(R.string.session_booking_card_ending to listOf<Any>("1111"), cardChipLabel(null, "1111").key())
+        assertEquals(UiText.Raw("Interac •••• 1111"), cardChipLabel("interac", "1111"))
+        assertEquals(UiText.Raw("•••• 1111"), cardChipLabel("visa", "1111", wallet = "applePay"))
+        assertEquals(UiText.Raw("Link •••• 1111"), cardChipLabel("visa", "1111", wallet = "link"))
+        // No entitlement read, so the membership's line opens nothing; a card's opens the receipt.
+        assertNull(lines[0].target)
+        assertEquals(BookedPaymentChipLine.Target.Receipt, lines[1].target)
+    }
+
+    /** A pass's line opens its purchase sheet, which lists every booking made with it. */
+    @Test fun aPassLineOpensItsPurchaseSheet() {
+        val id = Id("gid://Sessions/Entitlement/e-1")
+        val lines = BookingPayment.of(
+            emptyList(),
+            credit = BookingPayment.Credit(BookingPayment.Credit.Kind.Pass, "10-class pass", entitlementId = id),
+            hasItems = true,
+        ).chipLines(money)
+        assertEquals(listOf("credit"), lines.map { it.id })
+        assertEquals(BookedPaymentChipLine.Target.Entitlement(id), lines[0].target)
     }
 }

@@ -492,6 +492,30 @@ internal object AccountDocuments {
         }
     """
 
+    const val ENTITLEMENT_BOOKINGS_NAME = "NativeEntitlementBookings"
+    /** Every booking a pass or membership paid for, for its purchase sheet (the web's purchase page's list). */
+    val ENTITLEMENT_BOOKINGS = """
+        query NativeEntitlementBookings {
+          me {
+            entitlements(includeInactive: true) {
+              id
+              bookings {
+                id
+                status
+                isGuestBooking
+                participant { id name }
+                session {
+                  id
+                  name
+                  startAt
+                  activity { id name }
+                }
+              }
+            }
+          }
+        }
+    """
+
     const val OUTSTANDING_ORDERS_NAME = "NativeOutstandingOrders"
     val OUTSTANDING_ORDERS = """
         query NativeOutstandingOrders(${'$'}business: EntityRef) {

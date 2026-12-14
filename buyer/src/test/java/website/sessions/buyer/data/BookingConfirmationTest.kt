@@ -13,13 +13,21 @@ class BookingConfirmationTest {
 
     @Test fun aPassSaysWhatIsLeftAfterThisBooking() {
         val pass = BookingCreditOption(Id("p1"), "Drop-In Class", creditsRemaining = 3)
-        assertEquals(BookedPayment.Credit("Drop-In Class", 2), BookedPayment.of(pass, units = 1, amountDue = 0))
-        assertEquals(BookedPayment.Credit("Drop-In Class", 0), BookedPayment.of(pass, units = 3, amountDue = 0))
+        assertEquals(BookedPayment.Credit("Drop-In Class", 2, entitlementId = Id("p1")), BookedPayment.of(pass, units = 1, amountDue = 0))
+        assertEquals(BookedPayment.Credit("Drop-In Class", 0, entitlementId = Id("p1")), BookedPayment.of(pass, units = 3, amountDue = 0))
     }
 
     @Test fun anUnlimitedMembershipNamesItselfAlone() {
         val membership = BookingCreditOption(Id("m1"), "Unlimited", creditsRemaining = null, kind = BookingCreditOption.Kind.Membership)
-        assertEquals(BookedPayment.Credit("Unlimited", null), BookedPayment.of(membership, units = 1, amountDue = 0))
+        assertEquals(BookedPayment.Credit("Unlimited", null, membership = true, entitlementId = Id("m1")), BookedPayment.of(membership, units = 1, amountDue = 0))
+    }
+
+    @Test fun aCreditCarriesItsOwnArtworkFromTheSheet() {
+        val pass = BookingCreditOption(Id("p1"), "Drop-In Class", creditsRemaining = 3, artUrl = "https://example.com/p.png")
+        assertEquals(
+            BookedPayment.Credit("Drop-In Class", 2, artUrl = "https://example.com/p.png", entitlementId = Id("p1")),
+            BookedPayment.of(pass, units = 1, amountDue = 0),
+        )
     }
 
     @Test fun aCardSaysItsAmountAndFreeSaysNothing() {

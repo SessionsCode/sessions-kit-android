@@ -129,9 +129,10 @@ internal object SessionBookingDocuments {
               price
               options {
                 __typename
-                ... on PassPaymentOption { creditCost entitlement { id creditsRemaining expiresAt } pass { id name } }
-                ... on MembershipPaymentOption { creditCost entitlement { id creditsRemaining } membership { id name } }
-                ... on MembershipGuestPassPaymentOption { creditCost entitlement { id guestCreditsRemaining } membership { id name } }
+                # Its artwork too, for the booked card's tile right after booking.
+                ... on PassPaymentOption { creditCost entitlement { id creditsRemaining expiresAt } pass { id name featuredImage { url(width: 480) } } }
+                ... on MembershipPaymentOption { creditCost entitlement { id creditsRemaining } membership { id name featuredImage { url(width: 480) } } }
+                ... on MembershipGuestPassPaymentOption { creditCost entitlement { id guestCreditsRemaining } membership { id name featuredImage { url(width: 480) } } }
                 # A pass the buyer can buy here and book with, as the web's "Buy a pass" offers it.
                 ... on BuyPassPaymentOption {
                   passes { id name price effectivePrice sessionCount stripePublishableKey purchaseRules { introOffer } featuredImage { url(width: 480) thumbhash } expiration { after { value unit } at } }
@@ -304,7 +305,7 @@ internal object SessionBookingDocuments {
     val COMPLETE = """
         mutation CompleteCheckout(${'$'}purchase: ID!) {
           completePurchase(purchase: ${'$'}purchase) {
-            purchase { id status confirmationCode receipt { url } bookings { id status admissions spot { id label } } }
+            purchase { id status confirmationCode receipt { url } cards { id brand last4 wallet amount } bookings { id status admissions spot { id label } } }
             errors { field message }
           }
         }
@@ -1456,6 +1457,8 @@ data class CompletedSessionPurchase(
     val confirmationCode: String?,
     val receiptUrl: String?,
     val bookings: List<CheckoutBooking> = emptyList(),
+    /** The cards that paid, for the booked payment card's "Visa •••• 4242". */
+    val cards: List<PaidCard> = emptyList(),
 )
 
 @Serializable internal data class SessionCheckoutData(val checkout: EntryCheckoutPayload)
@@ -1692,6 +1695,7 @@ internal fun BookableSessionDto.toDomain(me: SessionMeDto? = null, botChallengeS
                 creditCost = option.creditCost ?: 1,
                 productId = option.pass?.id ?: option.membership?.id,
                 expiresAt = entitlement.expiresAt,
+                artUrl = (option.pass?.featuredImage ?: option.membership?.featuredImage)?.url,
             )
         },
         buyablePasses = BuyablePass.offered(paymentResolution?.options.orEmpty()),
@@ -1957,7 +1961,12 @@ class SessionBookingRepository(
         )
         if (data.completePurchase.errors.isNotEmpty()) throw OperationException(data.completePurchase.errors)
         val purchase = data.completePurchase.purchase
-        return CompletedSessionPurchase(purchase?.confirmationCode, purchase?.receiptUrl, purchase?.checkoutBookings.orEmpty())
+        return CompletedSessionPurchase(
+            purchase?.confirmationCode,
+            purchase?.receiptUrl,
+            purchase?.checkoutBookings.orEmpty(),
+            purchase?.cards.orEmpty().map { PaidCard(it.brand, it.last4, it.wallet, it.amount) },
+        )
     }
 
     // The pass a buyer buys to book with ("Buy a pass"): its own product order,

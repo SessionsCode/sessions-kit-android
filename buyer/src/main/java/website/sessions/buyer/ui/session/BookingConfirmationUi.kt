@@ -54,6 +54,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
@@ -116,6 +118,7 @@ import website.sessions.core.design.LocalBrandTheme
 import website.sessions.core.design.LocalToastCenter
 import website.sessions.core.design.SessionsType
 import website.sessions.core.design.Spacing
+import website.sessions.core.design.resourceCard
 import website.sessions.core.util.Money
 import website.sessions.core.util.formatShortDateTime
 import java.time.ZoneId
@@ -200,7 +203,6 @@ private fun CheckInPlaceRow(place: CheckInPlace) {
     // the address with ⋯ (Open in Maps, Copy address); the card itself opens maps — the web's
     // `CheckInPlaceCard`. The app has no map SDK, so the map is a Mapbox Static Images tile (as the
     // home page's location block draws it); no token or no coordinates, and the card is the row alone.
-    val shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
     val mapUrl = if (place.latitude != null && place.longitude != null && !place.mapboxToken.isNullOrBlank()) {
         website.sessions.buyer.ui.home.blocks.mapboxStaticMapUrl(
             place.latitude,
@@ -216,9 +218,8 @@ private fun CheckInPlaceRow(place: CheckInPlace) {
         Modifier
             .padding(top = Spacing.md)
             .fillMaxWidth()
-            .clip(shape)
-            .background(brand.surfacePrimaryText.copy(alpha = 0.05f))
-            .border(1.dp, brand.surfacePrimaryText.copy(alpha = 0.1f), shape)
+            // The booked page's resource-card surface, the payment card's and the check-in stub's own.
+            .resourceCard()
             .clickable(onClick = place.onOpenMaps),
     ) {
         if (mapUrl != null) {
@@ -239,23 +240,38 @@ private fun CheckInPlaceRow(place: CheckInPlace) {
                 }
             }
         }
+    // The pin leads the address's first line in the cards' leading column, as the payment card's
+    // mark does; the ⋮ sits on that line.
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(start = Spacing.md)
-            .heightIn(min = 48.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(start = website.sessions.core.design.ResourceCard.LeadingPadding),
+        verticalAlignment = Alignment.Top,
     ) {
-        Icon(Icons.Outlined.Place, contentDescription = null, tint = brand.accentText, modifier = Modifier.size(20.dp))
+        Box(
+            Modifier
+                .padding(vertical = website.sessions.core.design.ResourceCard.VerticalPadding)
+                .size(website.sessions.core.design.ResourceCard.LeadingColumn, website.sessions.core.design.ResourceCard.LineHeight),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Outlined.Place, contentDescription = null, tint = brand.accentText, modifier = Modifier.size(20.dp))
+        }
         Spacer(Modifier.width(Spacing.sm))
         Text(
-            place.address ?: "",
+            keepAddressTailTogether(place.address ?: ""),
             style = SessionsType.rowSubtitle,
             color = brand.surfacePrimaryText,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .padding(vertical = website.sessions.core.design.ResourceCard.VerticalPadding)
+                .heightIn(min = website.sessions.core.design.ResourceCard.LineHeight)
+                .wrapContentHeight(Alignment.CenterVertically),
         )
-        Box {
-            IconButton(onClick = { menuOpen = true }) {
+        Box(
+            Modifier.size(48.dp, website.sessions.core.design.ResourceCard.LineHeight + website.sessions.core.design.ResourceCard.VerticalPadding * 2),
+            contentAlignment = Alignment.Center,
+        ) {
+            IconButton(onClick = { menuOpen = true }, modifier = Modifier.requiredSize(48.dp)) {
                 Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.session_directions), tint = brand.surfacePrimaryTextSubdued)
             }
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
@@ -281,6 +297,16 @@ private fun CheckInPlaceRow(place: CheckInPlace) {
         }
     }
     }
+}
+
+/**
+ * "390 Bank St, Ottawa, ON K2P 1Y5" breaks between its parts, never inside the last one: "ON K2P
+ * 1Y5" stays on one line, as the web's `CheckInPlaceCard` keeps it.
+ */
+internal fun keepAddressTailTogether(address: String): String {
+    val cut = address.lastIndexOf(", ")
+    if (cut < 0) return address
+    return address.substring(0, cut + 2) + address.substring(cut + 2).replace(' ', '\u00A0')
 }
 
 /** [code] with a space between its characters, so a screen reader spells it: "AB12" → "A B 1 2". */

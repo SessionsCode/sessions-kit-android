@@ -8,11 +8,21 @@ import java.time.Instant
  * `summaryPayment` as the booked row says it ("Drop-In Class · 2 remaining", "$42.00").
  */
 sealed interface BookedPayment {
-    /** A pass or membership, and what is left on it after this booking; null [remaining] is unlimited. */
-    data class Credit(val name: String, val remaining: Int?) : BookedPayment
+    /**
+     * A pass or membership, and what is left on it after this booking; null [remaining] is
+     * unlimited. [artUrl] is its own artwork, for its mini card.
+     */
+    data class Credit(
+        val name: String,
+        val remaining: Int?,
+        val membership: Boolean = false,
+        val artUrl: String? = null,
+        /** The entitlement it is, whose purchase sheet its line opens. */
+        val entitlementId: Id? = null,
+    ) : BookedPayment
 
-    /** A card, and what it was charged, in subunits. */
-    data class Card(val amount: Int) : BookedPayment
+    /** A card, and what it was charged, in subunits; [cards] are the cards read back once it paid. */
+    data class Card(val amount: Int, val cards: List<PaidCard> = emptyList()) : BookedPayment
 
     companion object {
         /**
@@ -23,6 +33,9 @@ sealed interface BookedPayment {
             credit != null -> Credit(
                 credit.name,
                 credit.creditsRemaining?.let { maxOf(0, it - credit.credits(units)) },
+                membership = credit.kind == BookingCreditOption.Kind.Membership,
+                artUrl = credit.artUrl,
+                entitlementId = credit.id,
             )
             amountDue > 0 -> Card(amountDue)
             else -> null

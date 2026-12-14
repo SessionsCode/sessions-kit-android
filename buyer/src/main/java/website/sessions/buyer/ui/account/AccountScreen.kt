@@ -128,6 +128,7 @@ import website.sessions.core.design.ConfirmationHost
 import website.sessions.core.design.ConfirmIllustrationKind
 import website.sessions.core.design.ConfirmationRequest
 import website.sessions.core.design.ConfirmationState
+import website.sessions.core.model.Id
 import website.sessions.core.util.LoadStatus
 import website.sessions.core.design.EmptyState
 import website.sessions.core.design.GiftAudience
@@ -417,6 +418,49 @@ internal fun PurchaseSheets.Host(
         )
     }
     ConfirmationHost(confirm)
+}
+
+/**
+ * A pass's or membership's purchase sheet opened by its id — from the booked page's payment card —
+ * found among the viewer's purchases and drawn in the same sheet the account's Purchases opens, with
+ * every booking made with it. [onDismiss] once it closes, or when it isn't among them.
+ */
+@Composable
+internal fun PurchaseSheetFor(id: Id, onDismiss: () -> Unit) {
+    val container = Deps.current
+    val business = LocalBusiness.current
+    val handle = business.handle
+    val chrome = business.chrome
+    val vm = rememberViewModel { AccountViewModel(container.repository) }
+    val status by vm.state.collectAsState()
+    val sheets = rememberPurchaseSheets(vm)
+    val zone = remember(chrome?.timezone) { DateFormatters(chrome?.timezone) }
+    val merchantName = chrome?.name ?: stringResource(R.string.merchant_name_fallback)
+    var opened by remember { mutableStateOf(false) }
+    var fresh by remember { mutableStateOf(false) }
+    LaunchedEffect(handle) {
+        // The account kept from the last visit opens it at once; only the fresh read can say the
+        // purchase isn't there (a pass bought since the cache was written is missing from it).
+        container.repository.cachedAccount(handle)?.purchases?.firstOrNull { it.id == id }?.let {
+            sheets.selected = it
+            opened = true
+        }
+        vm.refetch(handle)
+        fresh = true
+    }
+    LaunchedEffect(status, fresh) {
+        if (opened) return@LaunchedEffect
+        val purchase = status.valueOrNull?.purchases?.firstOrNull { it.id == id }
+        if (purchase != null) {
+            sheets.selected = purchase
+            opened = true
+        } else if (fresh) {
+            onDismiss()
+        }
+    }
+    // Closing the sheet hands back to the card.
+    LaunchedEffect(sheets.selected) { if (opened && sheets.selected == null) onDismiss() }
+    sheets.Host(status, zone, handle) { merchantName }
 }
 
 /**
@@ -1058,6 +1102,11 @@ private fun PurchaseDetailSheet(
             }
 
             InlineError(error?.resolve())
+
+            // Every booking it has paid for, as the web's purchase page lists them.
+            if (purchase.cardKind != ProductCardKind.GiftCard) {
+                PurchaseBookingsSection(purchase.id)
+            }
 
             // The order behind it: lines, tax, total, how it was paid, and a
             // way to pay what is still owed.

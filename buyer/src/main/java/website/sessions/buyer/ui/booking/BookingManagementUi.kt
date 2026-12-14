@@ -14,6 +14,7 @@ import website.sessions.buyer.ui.sessions.SummaryAdjustmentLine
 import website.sessions.buyer.ui.sessions.SummaryBlock
 import website.sessions.buyer.ui.sessions.whenLine
 import website.sessions.buyer.ui.LocalBusiness
+import website.sessions.core.design.resourceCard
 import website.sessions.core.design.PaymentCardLabel
 import website.sessions.core.util.DateFormatters
 import androidx.compose.material3.OutlinedButton
@@ -384,8 +385,8 @@ fun CheckInStub(management: BookingManagement) {
         Modifier
             .widthIn(min = CheckInStubMinWidth)
             .width(IntrinsicSize.Max)
-            .clip(RoundedCornerShape(14.dp))
-            .background(brand.surfaceTertiaryBackground)
+            // The booked page's resource-card surface, the payment and place cards' own.
+            .resourceCard()
             .clickable(onClickLabel = stringResource(if (guests.isEmpty()) R.string.check_in_menu else R.string.check_in_menu_many)) {
                 management.sheet = BookingSheet.CheckIn
             }

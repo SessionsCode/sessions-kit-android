@@ -879,6 +879,8 @@ internal object LeagueFormat {
     val receipt: ReceiptUrlDto? = null,
     /** The bookings the order made, in item order; the session checkout asks, for a guest's just-booked row. */
     val bookings: List<EntryBookingDto> = emptyList(),
+    /** The cards that paid; the session checkout's completion asks, for the booked payment card. */
+    val cards: List<PaidCardDto> = emptyList(),
 ) {
     /** The receipt to open, once the order is no longer pending. */
     val receiptUrl: String? get() = receipt?.url?.takeIf { status != "pending" }

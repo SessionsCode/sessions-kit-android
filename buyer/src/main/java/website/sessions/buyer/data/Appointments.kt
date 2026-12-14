@@ -148,6 +148,8 @@ data class BookingCreditOption(
     val productId: Id? = null,
     /** When the grant runs out, when the answer says. */
     val expiresAt: Instant? = null,
+    /** Its pass's or membership's artwork, for the booked card's tile right after booking. */
+    val artUrl: String? = null,
 ) {
     enum class Kind { Pass, Membership }
 
@@ -342,7 +344,12 @@ const val AGE_RULE_FIELD = "ageRuleAccepted"
     /** When a pass runs out; only asked of a pass. */
     @Contextual val expiresAt: Instant? = null,
 )
-@Serializable internal data class CreditProductDto(val id: Id, val name: String? = null)
+@Serializable internal data class CreditProductDto(
+    val id: Id,
+    val name: String? = null,
+    /** Its artwork, the face of its wallet card; asked by the session sheet only. */
+    val featuredImage: CoverDto? = null,
+)
 @Serializable internal data class CreditOptionDto(
     @SerialName("__typename") val typename: String? = null,
     val creditCost: Int? = null,

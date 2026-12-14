@@ -106,7 +106,14 @@
     <string name="session_booking_refunded_amount">%1$s reembolsado</string>
     <string name="session_booking_pay_later">Pagar después</string>
     <string name="session_booking_payment_actions">Acciones del pago</string>
+    <!-- TalkBack reads these after "Double-tap to". -->
+    <string name="session_booking_payment_open_action">abrir %1$s</string>
+    <string name="session_booking_payment_open_receipt_action">abrir el recibo</string>
+    <string name="purchase_bookings_heading">Reservas</string>
+    <string name="purchase_bookings_guest">Invitado</string>
+    <string name="purchase_bookings_guest_named">Invitado: %1$s</string>
     <string name="session_booking_card">Tarjeta</string>
+    <string name="session_booking_card_ending">Tarjeta •••• %1$s</string>
     <string name="session_more_from_business">Más en %1$s</string>
     <string name="session_staff_list_title">Equipo</string>
     <string name="session_staff_chip_open_all">abrir la lista del equipo</string>

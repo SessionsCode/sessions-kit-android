@@ -183,7 +183,7 @@ class SessionBookingTest {
         val again = unlimited.copy(id = Id("e3"))
         assertEquals(null, BookingCreditOption.offered(listOf(unlimited, again), 1).single().creditsRemaining)
         // What is left after the booking: nothing to count.
-        assertEquals(BookedPayment.Credit("30 days unlimited", null), BookedPayment.of(unlimited, 1, 0))
+        assertEquals(BookedPayment.Credit("30 days unlimited", null, entitlementId = Id("e1")), BookedPayment.of(unlimited, 1, 0))
     }
 
     @Test fun anUnlimitedPassGoneByTheClassIsNotOffered() {

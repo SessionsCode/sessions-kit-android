@@ -273,6 +273,7 @@ import website.sessions.buyer.data.AppointmentCheckoutResult
 import website.sessions.buyer.data.BuyablePass
 import website.sessions.buyer.data.CheckoutResult
 import website.sessions.buyer.data.BookedPayment
+import website.sessions.buyer.data.PaidCard
 import website.sessions.buyer.data.BookingConfirmation
 import website.sessions.buyer.data.CheckoutBooking
 import website.sessions.buyer.data.NextStep
@@ -2248,7 +2249,7 @@ class SessionBookingViewModel(
         try {
             val completed = repository.complete(purchaseId)
             paidPurchaseId = null
-            finish(s, completed.confirmationCode ?: confirmationCode, completed.receiptUrl, completed.bookings)
+            finish(s, completed.confirmationCode ?: confirmationCode, completed.receiptUrl, completed.bookings, completed.cards)
         } catch (e: Exception) {
             e.rethrowIfCancellation()
             paidPurchaseId = purchaseId
@@ -2261,9 +2262,12 @@ class SessionBookingViewModel(
         confirmationCode: String? = null,
         receiptUrl: String? = null,
         bookings: List<CheckoutBooking> = emptyList(),
+        cards: List<PaidCard> = emptyList(),
     ) = _state.update {
-        // What paid, read before the booking spends it: the credit and what is left on it after.
+        // What paid, read before the booking spends it: the credit and what is left on it after —
+        // or the card, named by the cards the completion read back.
         val payment = BookedPayment.of(s.creditOptions.firstOrNull { c -> c.id == s.spendingCreditId }, s.places, s.amountDue)
+            .let { paid -> if (paid is BookedPayment.Card) paid.copy(cards = cards) else paid }
         val code = confirmationCode?.takeIf { code -> code.isNotBlank() }
         // Booked only for others: each booking the order made is a guest's, named in the order the
         // checkout sent them — the "Added" step's rows and the check-in step's codes.

@@ -1,7 +1,9 @@
 package website.sessions.core.design
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -11,7 +13,9 @@ import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -37,8 +41,36 @@ fun SessionsModalBottomSheet(
      * out above that one, and two handles read as two things to drag.
      */
     showsDragHandle: Boolean = true,
+    /**
+     * Draws the drag handle over the content's top instead of in a band of its own above it, in
+     * this colour: a sheet that opens on a photo runs it to the sheet's top edge, under the handle,
+     * as iPhone's sheets do. Null keeps Material's band.
+     */
+    dragHandleOverContent: Color? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (dragHandleOverContent != null) {
+        ModalBottomSheet(
+            onDismissRequest = onDismissRequest,
+            modifier = modifier.statusBarsPadding(),
+            sheetState = sheetState,
+            shape = shape,
+            containerColor = containerColor,
+            properties = properties,
+            dragHandle = null,
+        ) {
+            Box(Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth(), content = content)
+                if (showsDragHandle) {
+                    BottomSheetDefaults.DragHandle(
+                        modifier = Modifier.align(Alignment.TopCenter).clearAndSetSemantics {},
+                        color = dragHandleOverContent,
+                    )
+                }
+            }
+        }
+        return
+    }
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         modifier = modifier.statusBarsPadding(),

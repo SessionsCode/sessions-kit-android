@@ -44,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -118,12 +119,40 @@ private enum class TimePreset(val from: Int?, val until: Int?, val label: Int) {
 }
 
 /**
- * "Notify me about new sessions" on a session that can't be booked: who, which
- * days, what time of day, and how to reach the viewer, set up, changed or
- * deleted from one sheet. The web's `SessionAvailabilityAlert`.
+ * "Notify me about new sessions" on a session that can't be booked, offered from the session
+ * page's ⋯ menu ([website.sessions.buyer.ui.session.SessionMoreMenu]): who, which days, what time
+ * of day, and how to reach the viewer, set up, changed or deleted from one sheet. The web's
+ * `SessionAvailabilityAlert`, which leads its session sheet's ⋯ menu too.
+ */
+@Stable
+class SessionAlertOffer internal constructor() {
+    /** The menu offers it: a session the viewer holds no place on that can't be booked. */
+    var offered by mutableStateOf(false)
+        internal set
+
+    /** An alert is already set (and not paused): the item says how it reaches the viewer. */
+    var setChannels by mutableStateOf<List<String>?>(null)
+        internal set
+
+    internal var onOpen: () -> Unit = {}
+
+    /** Signed out, signs in first so the alert knows where to reach them. */
+    fun open() = onOpen()
+}
+
+/** The menu item's words: "Notify me about new sessions", or how a set alert reaches them. */
+@Composable
+fun SessionAlertOffer.label(): String =
+    setChannels?.let { stringResource(R.string.alerts_sessions_trigger_set, channelList(it)) }
+        ?: stringResource(R.string.alerts_sessions_trigger)
+
+/**
+ * The page's one alert offer for [sessionId], loaded once whichever bar draws the menu, with the
+ * sheet it opens. Null (a place held, still loading) offers nothing.
  */
 @Composable
-fun AvailabilityAlertPrompt(sessionId: Id) {
+fun rememberSessionAlertOffer(sessionId: Id?): SessionAlertOffer {
+    val offer = remember { SessionAlertOffer() }
     val container = Deps.current
     val repo = container.bookingManagement
     val phase by container.session.phase.collectAsState()
@@ -146,18 +175,19 @@ fun AvailabilityAlertPrompt(sessionId: Id) {
         viewerFailed = loaded == null
     }
     LaunchedEffect(sessionId, signedIn) {
+        if (sessionId == null) {
+            alertContext = null
+            return@LaunchedEffect
+        }
         alertContext = runCatching { repo.alertContext(sessionId) }.getOrNull()
         if (signedIn) alertContext?.let { loadViewer(it.activityId) } else viewer = null
     }
-    val ctx = alertContext ?: return
-    if (!ctx.eligible) return
+    val ctx = alertContext?.takeIf { it.eligible && sessionId != null }
     val existing = viewer?.alerts?.firstOrNull { it.kind == "sessionsOpen" && it.status != "sent" }
-    val set = existing != null && existing.status != "paused"
-
-    SessionsButton(
-        text = if (set) stringResource(R.string.alerts_sessions_trigger_set, channelList(existing!!.channels)) else stringResource(R.string.alerts_sessions_trigger),
-        variant = ButtonVariant.Secondary,
-        onClick = {
+    offer.offered = ctx != null
+    offer.setChannels = existing?.takeIf { it.status != "paused" }?.channels
+    offer.onOpen = {
+        if (ctx != null) {
             if (signedIn) {
                 editing = true
             } else {
@@ -168,10 +198,10 @@ fun AvailabilityAlertPrompt(sessionId: Id) {
                     }
                 }
             }
-        },
-    )
+        }
+    }
 
-    if (editing) {
+    if (editing && ctx != null) {
         AvailabilityAlertSheet(
             repo = repo,
             context = ctx,
@@ -188,6 +218,7 @@ fun AvailabilityAlertPrompt(sessionId: Id) {
             onRetryViewer = { scope.launch { loadViewer(ctx.activityId) } },
         )
     }
+    return offer
 }
 
 @Composable

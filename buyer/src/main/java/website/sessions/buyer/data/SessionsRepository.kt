@@ -170,6 +170,14 @@ class SessionsRepository(
             ?: error("Session not found")
     }
 
+    /**
+     * The name of [id]'s playlist, as its streaming service gives it; null when it has none or
+     * the lookup fails.
+     */
+    suspend fun sessionPlaylistName(id: Id): String? =
+        client.execute<IdVars, SessionPlaylistNameData>(Doc.SESSION_PLAYLIST_NAME_NAME, Doc.SESSION_PLAYLIST_NAME, IdVars(id.raw))
+            .session?.playlist?.name?.takeIf { it.isNotBlank() }
+
     /** The viewer's account at [handle], or at every business when null (Sessions Go). */
     suspend fun account(handle: String?): AccountSummary =
         client.execute<EmptyVars, AccountData>(Doc.ACCOUNT_NAME, Doc.ACCOUNT, EmptyVars(), cacheResponse = true)

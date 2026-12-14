@@ -392,9 +392,19 @@ internal fun ProductDto.toProduct(): Product {
     val registration: DetailRegistrationDto? = null,
     val lineup: BillingLineupDto? = null,
     val metadata: List<MetadataEntryDto> = emptyList(),
+    /** The Music app's playlist; its name comes on its own (`SessionPlaylistName`). */
+    val playlist: SessionPlaylistDto? = null,
     /** The session's league fixture, when it is one. */
     val match: DetailMatchDto? = null,
 )
+
+@Serializable internal data class SessionPlaylistDto(
+    val service: String? = null,
+    val url: String? = null,
+    val name: String? = null,
+)
+@Serializable internal data class SessionPlaylistNameData(val session: SessionPlaylistNameSessionDto? = null)
+@Serializable internal data class SessionPlaylistNameSessionDto(val playlist: SessionPlaylistDto? = null)
 
 /** A session's league fixture: just enough to know both sides are drawn. */
 @Serializable internal data class DetailMatchDto(
@@ -706,6 +716,7 @@ internal fun SessionDetailDto.toDetail(): SessionDetail {
         lineup = lineup?.toBillingLineup()?.takeIf { it.sets.isNotEmpty() },
         trailer = VideoLink.trailer(metadata),
         metadata = MetadataTile.tiles(metadata),
+        playlist = playlist?.let { SessionPlaylist.of(it.service, it.url) },
         calendarUrl = calendar?.url,
         googleCalendarUrl = calendar?.googleUrl,
         isLeagueFixture = match?.homeCompetitor != null && match.awayCompetitor != null,

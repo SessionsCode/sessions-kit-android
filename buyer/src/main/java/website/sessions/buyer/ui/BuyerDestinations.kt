@@ -34,6 +34,7 @@ import website.sessions.buyer.ui.leagues.TeamScreen
 import website.sessions.buyer.ui.reviews.MyReviewsScreen
 import website.sessions.buyer.ui.reviews.ReviewRoutes
 import website.sessions.buyer.ui.session.SessionDetailScreen
+import website.sessions.buyer.ui.session.SessionPagesScreen
 import website.sessions.buyer.ui.sessions.SessionBookingRoutes
 import website.sessions.buyer.ui.sessions.SessionBookingScreen
 import website.sessions.buyer.ui.showtimes.ProductionScreen
@@ -91,6 +92,9 @@ val buyerDestinationList: List<BuyerDestination> = listOf(
             openBookingOnLoad = args?.getBoolean("book") == true,
             title = args?.getString("title"),
         )
+    },
+    BuyerDestination(Routes.SESSION_PAGES) { args, navController ->
+        SessionPagesScreen(args?.getString("id").orEmpty(), navController)
     },
     BuyerDestination(Routes.CHALLENGE) { args, nav -> ChallengeDetailScreen(args?.getString("id").orEmpty(), nav) },
     BuyerDestination(BookingRoutes.BOOKING) { args, nav -> AppointmentBookingScreen(args?.getString("id").orEmpty(), nav) },

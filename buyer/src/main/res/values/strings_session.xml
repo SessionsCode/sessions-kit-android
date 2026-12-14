@@ -95,6 +95,8 @@
     <string name="session_more_like_this">More like this</string>
     <string name="session_about_this_class">About this class</string>
     <string name="session_see_more_part_lineup">Lineup</string>
+    <string name="session_see_more_part_music">Music</string>
+    <string name="session_playlist">Playlist</string>
     <string name="session_see_more_part_details">Details</string>
     <string name="session_staff_chip_hint">open their profile</string>
     <string name="session_directions">Directions</string>

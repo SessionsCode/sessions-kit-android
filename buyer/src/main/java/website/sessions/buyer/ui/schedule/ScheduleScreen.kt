@@ -90,6 +90,7 @@ import website.sessions.buyer.data.ScheduleSession
 import website.sessions.buyer.data.StaffRef
 import website.sessions.core.design.SessionCoverImage
 import website.sessions.buyer.ui.Routes
+import website.sessions.buyer.ui.session.SessionPages
 import website.sessions.buyer.ui.session.SessionPreview
 import website.sessions.buyer.ui.SessionZoom
 import website.sessions.buyer.ui.sessionZoomSource
@@ -349,8 +350,7 @@ fun ScheduleScreen(
                                                 formatters = formatters,
                                                 place = sessionItem.locationId?.raw?.let(markers::get),
                                                 onClick = {
-                                                    SessionPreview.of(sessionItem, data.sessions).handOff(sessionItem.id.raw)
-                                                    navController.navigate(Routes.session(sessionItem.id.raw, title = sessionItem.title))
+                                                    SessionPages.open(navController, sessionItem.id.raw, sessions) { SessionPreview.of(it, data.sessions) }
                                                 },
                                             )
                                         }
@@ -402,8 +402,7 @@ fun ScheduleScreen(
                                                     formatters = formatters,
                                                     place = sessionItem.locationId?.raw?.let(markers::get),
                                                     onClick = {
-                                                        SessionPreview.of(sessionItem, data.sessions).handOff(sessionItem.id.raw)
-                                                        navController.navigate(Routes.session(sessionItem.id.raw, title = sessionItem.title))
+                                                        SessionPages.open(navController, sessionItem.id.raw, sessions) { SessionPreview.of(it, data.sessions) }
                                                     },
                                                 )
                                             }

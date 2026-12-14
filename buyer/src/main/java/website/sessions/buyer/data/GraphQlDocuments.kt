@@ -110,6 +110,20 @@ internal object GraphQlDocuments {
         }
     """
 
+    const val SESSION_PLAYLIST_NAME_NAME = "SessionPlaylistName"
+    /**
+     * A session playlist's name, looked up on its streaming service: read on its own, after the
+     * page, so a slow or failed lookup never holds the session.
+     */
+    val SESSION_PLAYLIST_NAME = """
+        query SessionPlaylistName(${'$'}id: ID!) {
+          session(id: ${'$'}id) {
+            id
+            playlist { name }
+          }
+        }
+    """
+
     const val SESSION_NAME = "PublicSessionDetails"
     val SESSION = """
         query PublicSessionDetails(${'$'}id: ID!) {
@@ -125,6 +139,9 @@ internal object GraphQlDocuments {
             freeCancellationUntil
             # The trailer link rides in here, merged with the activity's.
             metadata { name values }
+            # The Music app's playlist, a row in See more. Its name is looked up on the service, so
+            # the row reads it on its own (`SessionPlaylistName`).
+            playlist { service url }
             # Who performs on this date: its own lineup, else the activity's.
             lineup { presentation sets { id headliner artists { id name image { url thumbhash } metadata { name values } } } }
             calendar { url googleUrl }

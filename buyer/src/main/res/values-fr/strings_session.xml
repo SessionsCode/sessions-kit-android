@@ -90,6 +90,8 @@
     <string name="session_more_like_this">Dans le même esprit</string>
     <string name="session_about_this_class">À propos de ce cours</string>
     <string name="session_see_more_part_lineup">Programmation</string>
+    <string name="session_see_more_part_music">Musique</string>
+    <string name="session_playlist">Liste de lecture</string>
     <string name="session_see_more_part_details">Détails</string>
     <string name="session_staff_chip_hint">ouvrir son profil</string>
     <string name="session_directions">Itinéraire</string>

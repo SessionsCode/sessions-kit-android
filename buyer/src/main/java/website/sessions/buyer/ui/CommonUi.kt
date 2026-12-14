@@ -39,8 +39,8 @@ import website.sessions.core.design.Spacing
 
 /** Build a [ViewModel] from the manual container with a one-liner. */
 @Composable
-inline fun <reified VM : ViewModel> rememberViewModel(crossinline create: () -> VM): VM =
-    viewModel(factory = viewModelFactory { initializer { create() } })
+inline fun <reified VM : ViewModel> rememberViewModel(key: String? = null, crossinline create: () -> VM): VM =
+    viewModel(key = key, factory = viewModelFactory { initializer { create() } })
 
 /** Where a screen is drawn, which decides whether [ScreenScaffold] draws its top bar. */
 enum class ScreenChrome {

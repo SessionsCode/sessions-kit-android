@@ -120,12 +120,16 @@ internal data class SessionFact(
     val contentDescription: String? = null,
     /** Holds a row's place while the session loads: its text as skeletons. */
     val placeholder: Boolean = false,
+    /** The title alone as a skeleton, while it is looked up after the row (a playlist's name). */
+    val titlePlaceholder: Boolean = false,
     /** Drawn in the leading column in place of the icon: a person's photo. */
     val leading: (@Composable () -> Unit)? = null,
     /** Stands in for the chevron on a row that goes somewhere: a short link in the accent ("View receipt"). */
     val trailingLabel: String? = null,
     /** Stands in for the chevron while the row is finding where to go (a receipt on its way down). */
     val working: Boolean = false,
+    /** Drawn in the secondary text colour, icon and title alike: a way into more (See more), not a fact, as the web draws it. */
+    val subdued: Boolean = false,
 )
 
 /** A group of fact rows between two dividers. */
@@ -183,7 +187,12 @@ private fun SessionFactRow(fact: SessionFact) {
     ) {
         Box(Modifier.width(SessionDetailLeadingColumn), contentAlignment = Alignment.Center) {
             fact.leading?.invoke()
-                ?: Icon(fact.icon, contentDescription = null, tint = brand.surfacePrimaryText, modifier = Modifier.size(22.dp))
+                ?: Icon(
+                    fact.icon,
+                    contentDescription = null,
+                    tint = if (fact.subdued) brand.surfacePrimaryTextSubdued else brand.surfacePrimaryText,
+                    modifier = Modifier.size(22.dp),
+                )
         }
         Spacer(Modifier.width(Spacing.md))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -191,7 +200,11 @@ private fun SessionFactRow(fact: SessionFact) {
                 SkeletonText(fact.title.length.coerceIn(6, 18), SessionsType.rowTitle)
                 fact.subtitle?.let { SkeletonText(it.length.coerceIn(6, 24), SessionsType.rowSubtitle) }
             } else {
-                Text(fact.title, style = SessionsType.rowTitle, color = brand.surfacePrimaryText)
+                if (fact.titlePlaceholder) {
+                    SkeletonText(fact.title.length.coerceIn(6, 18), SessionsType.rowTitle)
+                } else {
+                    Text(fact.title, style = SessionsType.rowTitle, color = if (fact.subdued) brand.surfacePrimaryTextSubdued else brand.surfacePrimaryText)
+                }
                 fact.subtitle?.takeIf { it.isNotBlank() }?.let {
                     Text(it, style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }

@@ -347,6 +347,8 @@ data class SessionDetail(
     val trailer: VideoLink? = null,
     /** The activity's catalog fields ("Level" → "Intermediate"), as the details sheet's tiles. */
     val metadata: List<MetadataTile> = emptyList(),
+    /** The music playlist the business attached with the Music app: a row in the details sheet. */
+    val playlist: SessionPlaylist? = null,
     val calendarUrl: String?,
     val googleCalendarUrl: String?,
     val myBooking: MyBooking?,
@@ -684,6 +686,27 @@ data class MetadataTile(val name: String, val value: String) {
             val name = entry.name.trim()
             val value = entry.values.map { it.trim() }.filter { it.isNotEmpty() }.joinToString(", ")
             if (name.isEmpty() || value.isEmpty() || '.' in name || value.startsWith("http")) null else MetadataTile(name, value)
+        }
+    }
+}
+
+/** A music service a playlist lives on: the three the Music app links to. */
+enum class MusicService(val raw: String, val displayName: String) {
+    Spotify("spotify", "Spotify"),
+    AppleMusic("appleMusic", "Apple Music"),
+    YouTube("youtube", "YouTube"),
+}
+
+/**
+ * A session's playlist: the service it is on and its page there. Its name is looked up on the
+ * service, so the details sheet reads it on its own rather than holding the page.
+ */
+data class SessionPlaylist(val service: MusicService, val url: String) {
+    companion object {
+        /** From the API's `Session.playlist`: null for a service this build doesn't know. */
+        fun of(service: String?, url: String?): SessionPlaylist? {
+            val known = MusicService.entries.firstOrNull { it.raw == service } ?: return null
+            return url?.takeIf { it.startsWith("https://") }?.let { SessionPlaylist(known, it) }
         }
     }
 }

@@ -21,6 +21,8 @@ object Routes {
     const val SESSION = "session/{id}?book={book}&title={title}"
     const val ACCOUNT_SETTINGS = "account_settings"
     const val CHALLENGE = "challenge/{id}"
+    /** A list's sessions as pages to swipe through, opened on one (`SessionPagesScreen`). */
+    const val SESSION_PAGES = "session_pages/{id}"
 
     /** A session's page by id — global ids carry slashes, so the segment is encoded, as [challenge]'s is. */
     fun session(id: String, openBooking: Boolean = false, title: String? = null): String {
@@ -30,6 +32,8 @@ object Routes {
         )
         return "session/${android.net.Uri.encode(id)}" + if (query.isEmpty()) "" else query.joinToString("&", prefix = "?")
     }
+    /** [ids]' pages, opened on [id]; the list is handed over in memory (`SessionPages.handOff`). */
+    fun sessionPages(id: String) = "session_pages/${android.net.Uri.encode(id)}"
     /** A challenge's page by id — global ids carry slashes, so the segment is encoded. */
     fun challenge(id: String) = "challenge/${android.net.Uri.encode(id)}"
 }

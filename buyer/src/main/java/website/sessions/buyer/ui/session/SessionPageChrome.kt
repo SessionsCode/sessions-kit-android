@@ -35,8 +35,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -47,6 +53,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -93,6 +100,8 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import coil.compose.AsyncImage
 import website.sessions.buyer.R
+import website.sessions.buyer.ui.booking.SessionAlertOffer
+import website.sessions.buyer.ui.booking.label
 import website.sessions.core.design.Avatar
 import website.sessions.core.design.LocalBrandTheme
 import website.sessions.core.design.SessionsModalBottomSheet
@@ -602,6 +611,8 @@ internal fun SessionPageBar(
     backLabel: String,
     pill: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    /** "Notify me about new sessions", for the ⋯ menu beside Share. */
+    alertOffer: SessionAlertOffer? = null,
 ) {
     val brand = LocalBrandTheme.current
     val solid by animateFloatAsState(
@@ -654,6 +665,7 @@ internal fun SessionPageBar(
                 SessionBarButton(SessionBackIcon, backLabel, onBack)
             },
             actions = {
+                alertOffer?.let { SessionMoreMenu(it, onShare, shareLabel) }
                 if (onShare != null) SessionBarButton(SessionShareIcon, shareLabel, onShare)
             },
             windowInsets = WindowInsets(top = statusBarInset),
@@ -668,12 +680,55 @@ internal fun SessionPageBar(
     }
 }
 
+/**
+ * A session page's ⋯ menu, in the order of every ⋯ menu (AGENTS.md "Action menus"): Do — "Notify
+ * me about new sessions" — then Elsewhere — Share. Drawn only while it holds more than the Share
+ * button beside it, so a session with nothing else to offer keeps one button. The web session
+ * sheet's ⋯ and the iPhone page's lead with the same item.
+ */
+@Composable
+internal fun SessionMoreMenu(offer: SessionAlertOffer, onShare: (() -> Unit)?, shareLabel: String) {
+    if (!offer.offered) return
+    val brand = LocalBrandTheme.current
+    var open by remember { mutableStateOf(false) }
+    Box {
+        SessionBarButton(Icons.Filled.MoreVert, stringResource(R.string.common_more_actions)) { open = true }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = brand.surfaceTertiaryBackground) {
+            DropdownMenuItem(
+                text = { Text(offer.label(), style = SessionsType.rowTitle, color = brand.surfacePrimaryText) },
+                leadingIcon = {
+                    Icon(
+                        if (offer.setChannels != null) Icons.Filled.NotificationsActive else Icons.Outlined.Notifications,
+                        contentDescription = null,
+                        tint = brand.surfacePrimaryText,
+                    )
+                },
+                onClick = {
+                    open = false
+                    offer.open()
+                },
+            )
+            if (onShare != null) {
+                HorizontalDivider(color = brand.surfacePrimaryBorder.copy(alpha = 0.6f))
+                DropdownMenuItem(
+                    text = { Text(shareLabel, style = SessionsType.rowTitle, color = brand.surfacePrimaryText) },
+                    leadingIcon = { Icon(SessionShareIcon, contentDescription = null, tint = brand.surfacePrimaryText) },
+                    onClick = {
+                        open = false
+                        onShare()
+                    },
+                )
+            }
+        }
+    }
+}
+
 private val SessionBackIcon: ImageVector get() = Icons.AutoMirrored.Filled.ArrowBack
 private val SessionShareIcon: ImageVector get() = Icons.Outlined.Share
 
 /** A bar button on a round backing of the page's surface: one size over the photo and on the bar. */
 @Composable
-private fun SessionBarButton(icon: ImageVector, label: String, onClick: () -> Unit) {
+internal fun SessionBarButton(icon: ImageVector, label: String, onClick: () -> Unit) {
     val brand = LocalBrandTheme.current
     IconButton(onClick = onClick) {
         Box(
@@ -684,13 +739,19 @@ private fun SessionBarButton(icon: ImageVector, label: String, onClick: () -> Un
                 .border(0.5.dp, brand.surfacePrimaryText.copy(alpha = 0.08f), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = label, tint = brand.surfacePrimaryText, modifier = Modifier.size(20.dp))
+            Icon(icon, contentDescription = label, tint = brand.surfacePrimaryText, modifier = Modifier.size(SessionBarIconSize))
         }
     }
 }
 
-/** The bar buttons' drawn size, inside Material's 48dp target. */
-private val SessionBarButtonSize = 36.dp
+/**
+ * The bar buttons' drawn size: Material 3's 40dp icon-button container, inside its 48dp target, as a
+ * top app bar's buttons are — the iPhone card's 44pt glass buttons' counterpart.
+ */
+private val SessionBarButtonSize = 40.dp
+
+/** A top app bar icon's size. */
+private val SessionBarIconSize = 24.dp
 
 /**
  * The bar's pill once the title has gone: the business's mark, the session's title and its day and

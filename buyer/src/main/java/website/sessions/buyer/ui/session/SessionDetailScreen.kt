@@ -128,7 +128,7 @@ import website.sessions.buyer.ui.schedule.PendingClassSchedule
 import website.sessions.core.design.Avatar
 import website.sessions.buyer.ui.PinnedActionBar
 import website.sessions.buyer.ui.ScreenScaffold
-import website.sessions.buyer.ui.booking.AvailabilityAlertPrompt
+import website.sessions.buyer.ui.booking.rememberSessionAlertOffer
 import website.sessions.buyer.ui.booking.BookingAttendance
 import website.sessions.buyer.ui.booking.BookingDoorButton
 import website.sessions.buyer.ui.booking.CheckInStub
@@ -193,7 +193,8 @@ fun SessionDetailScreen(
     val user = (phase as? AppPhase.SignedIn)?.user
 
     // The row tapped to get here, handed ahead so its part of the page draws on the first frame.
-    val vm = rememberViewModel { SessionDetailViewModel(repo, DetailPreviews.take(SessionPreview.key(id))) }
+    // Keyed by the session: the pager's pages (`SessionPagesScreen`) share one back-stack entry.
+    val vm = rememberViewModel(key = SessionPreview.key(id)) { SessionDetailViewModel(repo, DetailPreviews.take(SessionPreview.key(id))) }
     val status by vm.state.collectAsState()
     val preview by vm.preview.collectAsState()
     val refreshing by vm.refreshing.collectAsState()
@@ -222,6 +223,11 @@ fun SessionDetailScreen(
     // Several people lead it: the staff chip opens them all.
     var showsStaffList by remember { mutableStateOf(false) }
     val shareable = status.valueOrNull?.takeIf { it.goUrl != null }
+    // "Notify me about new sessions" for the bar's ⋯ menu: offered once the page knows the viewer
+    // holds no place, as on the web and iPhone.
+    val alertOffer = rememberSessionAlertOffer(
+        status.valueOrNull?.takeIf { d -> d.myBooking?.takeIf { it.status.lowercase() != "cancelled" } == null }?.id,
+    )
     // The card's pictures load with the page, so the card is whole the moment Share opens it.
     val shareCard = shareable?.shareCard
     LaunchedEffect(shareCard) {
@@ -461,6 +467,8 @@ fun SessionDetailScreen(
                             AnnotatedString(stringResource(R.string.session_see_more)),
                             subtitle = detail.detailsSheetParts(),
                             onClick = { showsDetails = true },
+                            // A way into more, not a fact: quiet, as the web's See more is.
+                            subdued = true,
                         ),
                     )
                 }
@@ -528,9 +536,7 @@ fun SessionDetailScreen(
                             ?.let { label ->
                             AvailabilityTag(stringResource(label), AvailabilityLabels.isStrong(detail.availability))
                         }
-                        // Offered once the page knows the viewer holds no place: above the guests'
-                        // card when they booked only for others, as on iPhone.
-                        if (booking == null) AvailabilityAlertPrompt(detail.id)
+                        // "Notify me about new sessions" is in the bar's ⋯ menu ([SessionMoreMenu]).
                         // Booked, the web's booked stack: the room with the party on their spots,
                         // then the booking itself (who runs it is the chip beside the day).
                         val bookedPlace = booking?.takeIf { it.status.equals("confirmed", ignoreCase = true) }
@@ -704,14 +710,25 @@ fun SessionDetailScreen(
                         if (showsDetails) {
                             SessionDetailsSheet(
                                 detail = detail,
-                                // The sheet's own time rows say when; its heading keeps the day alone.
-                                dateLine = eventLine ?: formatters.dayHeader(detail.startAt),
+                                // The page's own heading line: the day and the start time.
+                                dateLine = eventLine ?: formatDayAndTime(detail.startAt, formatters.zone, locale),
+                                whenLine = barWhen,
                                 coverUrl = detail.coverImageUrl?.takeIf { !detail.isLeagueFixture },
+                                coverThumbHash = detail.coverThumbHash ?: vm.rowCover?.thumbHash,
                                 posterWhole = eventLine != null,
+                                business = business,
+                                iconUrl = chrome?.iconUrl,
+                                staff = detail.instructors.map { it.chipPerson() },
+                                onOpenStaff = {
+                                    showsDetails = false
+                                    if (detail.instructors.size == 1) selectedStaff = detail.instructors.first() else showsStaffList = true
+                                },
                                 facts = facts.filter { it.key != "see-more" },
                                 origin = container.origin,
                                 onOpenUrl = { openCustomTab(context, it) },
+                                loadPlaylistName = { repo.sessionPlaylistName(detail.id) },
                                 onDismiss = { showsDetails = false },
+                                alertOffer = alertOffer,
                             )
                         }
                     }
@@ -745,6 +762,7 @@ fun SessionDetailScreen(
             title = if (headingGone || failed) barTitle else "",
             onBack = { navController.popBackStack() },
             actions = {
+                SessionMoreMenu(alertOffer, onShare, shareActionLabel())
                 if (onShare != null) {
                     IconButton(onClick = onShare) { Icon(Icons.Outlined.Share, contentDescription = shareActionLabel()) }
                 }
@@ -786,6 +804,7 @@ fun SessionDetailScreen(
                         }
                     },
                     modifier = Modifier.align(Alignment.TopCenter),
+                    alertOffer = alertOffer,
                 )
             }
         }
@@ -1228,7 +1247,7 @@ private fun SessionDetailPreview(
 }
 
 /** Where the page's photo comes from, and how it draws. */
-private data class HeroCover(
+internal data class HeroCover(
     /** The full photo; null while only the row's copy (or nothing) is known: the band is held. */
     val url: String?,
     /** The row's own smaller copy, drawn over the ThumbHash until the full photo arrives. */
@@ -1280,7 +1299,7 @@ private fun SessionPageColumn(
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SessionHero(
+internal fun SessionHero(
     cover: HeroCover?,
     barBottom: Dp,
     business: String?,
@@ -1338,8 +1357,9 @@ private fun SessionHero(
                     effects?.titleTop = top
                     effects?.titleHeight = height
                 }
-                // Once the bar has taken the title, the faded copy isn't read twice.
-                .then(if (handedOff && effects != null) Modifier.clearAndSetSemantics {} else Modifier),
+                // Once the bar has taken the title, the copy under it isn't read twice: the
+                // page's faded one, or See more's scrolled under its bar (no effects there).
+                .then(if (handedOff) Modifier.clearAndSetSemantics {} else Modifier),
             verticalArrangement = Arrangement.spacedBy(Spacing.xs),
         ) {
             if (title == null) {
@@ -1373,7 +1393,7 @@ private fun SessionHero(
 
 /** One instructor as the staff chip and the Staff sheet show them: with their role on the session. */
 @Composable
-private fun StaffDetail.chipPerson(): SessionStaffPerson =
+internal fun StaffDetail.chipPerson(): SessionStaffPerson =
     SessionStaffPerson(id.raw, name, initials, imageUrl, staffRoleLabel(role, pronouns))
 
 /** A skeleton the size of a [SessionsButton] with [text]: the button drawn invisible, the skeleton over it. */

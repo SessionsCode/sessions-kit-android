@@ -181,9 +181,10 @@
     <string name="homeblocks_status_demo_account">Vos réservations apparaissent dans votre compte Sessions jusqu’à la fin de leur séance, puis disparaissent.</string>
     <string name="homeblocks_status_testmode_label">Mode test</string>
     <string name="homeblocks_status_testmode_title">Cette entreprise est en mode test</string>
-    <string name="homeblocks_status_testmode_body">Tout fonctionne comme une fois en ligne : les clients peuvent réserver, s’inscrire et acheter. Seule votre équipe voit cette étiquette.</string>
-    <string name="homeblocks_status_testmode_no_charge">Aucun argent réel ne change de mains. Les clients paient avec des cartes de test, et rien n’est facturé.</string>
-    <string name="homeblocks_status_testmode_kept">Les réservations et inscriptions de test ne sont pas effacées pour vous. Elles restent à votre horaire jusqu’à ce que vous les annuliez.</string>
+    <string name="homeblocks_status_testmode_body">Réserver, s’inscrire et acheter fonctionnent ici, mais rien n’est encore réel.</string>
+    <string name="homeblocks_status_testmode_no_charge">Le paiement n’accepte que des cartes de test : rien n’est facturé.</string>
+    <string name="homeblocks_status_testmode_kept">Les réservations, inscriptions et achats faits ici restent jusqu’à leur annulation.</string>
+    <string name="homeblocks_status_testmode_cleared">Les réservations, inscriptions et achats faits ici sont effacés une semaine après leur création.</string>
     <string name="homeblocks_status_testmode_throwaway">Ceci est une entreprise de test jetable. Elle est supprimée, avec tout ce qui y a été réservé, un jour ou deux après sa création.</string>
     <string name="homeblocks_status_testmode_go_live">Pour accepter de vrais paiements, un administrateur active les paiements dans Paramètres › Paiements.</string>
     <string name="homeblocks_status_help_a11y">%1$s : ce que ça veut dire</string>

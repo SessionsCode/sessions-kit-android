@@ -27,7 +27,7 @@ internal object HomeBlocksDocuments {
             emailMarketing { collecting descriptor }
             # The profile header's Demo / Test mode tag.
             kind
-            stripe { paymentsMode }
+            stripe { paymentsMode testRecordClearing }
             channels {
               public {
                 # Per-location pages: the switcher and block scopes.

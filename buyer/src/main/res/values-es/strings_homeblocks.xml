@@ -161,9 +161,10 @@
     <string name="homeblocks_status_demo_account">Tus reservas aparecen en tu cuenta de Sessions hasta que termina su sesión, y luego desaparecen.</string>
     <string name="homeblocks_status_testmode_label">Modo de prueba</string>
     <string name="homeblocks_status_testmode_title">Este negocio está en modo de prueba</string>
-    <string name="homeblocks_status_testmode_body">Todo funciona como funcionará en vivo: los clientes pueden reservar, inscribirse y comprar. Solo tu equipo ve esta etiqueta.</string>
-    <string name="homeblocks_status_testmode_no_charge">No se mueve dinero real. Los clientes pagan con tarjetas de prueba y no se cobra nada.</string>
-    <string name="homeblocks_status_testmode_kept">Las reservas e inscripciones de prueba no se borran solas. Se quedan en tu horario hasta que las canceles.</string>
+    <string name="homeblocks_status_testmode_body">Reservar, inscribirse y comprar funcionan aquí, pero nada es real todavía.</string>
+    <string name="homeblocks_status_testmode_no_charge">El pago solo acepta tarjetas de prueba, así que no se cobra nada.</string>
+    <string name="homeblocks_status_testmode_kept">Las reservas, inscripciones y compras hechas aquí se quedan hasta que se cancelan.</string>
+    <string name="homeblocks_status_testmode_cleared">Las reservas, inscripciones y compras hechas aquí se borran una semana después de hacerse.</string>
     <string name="homeblocks_status_testmode_throwaway">Este es un negocio de prueba desechable. Se elimina, con todo lo reservado aquí, uno o dos días después de crearse.</string>
     <string name="homeblocks_status_testmode_go_live">Para aceptar pagos reales, un administrador activa los pagos en Configuración › Pagos.</string>
     <string name="homeblocks_status_help_a11y">%1$s: qué significa</string>

@@ -29,6 +29,41 @@ data class HomeReview(
 )
 
 /**
+ * What happens to the test bookings at a business in test mode, which its Test mode sheet says:
+ * `BusinessStripe.testRecordClearing`, the rule `sessions-tempo`'s `testMode.clear` follows. The
+ * web's `testModeClearingOf`, iOS's `TestModeClearing`.
+ */
+enum class TestModeClearing {
+    /** An agent sandbox or end-to-end fixture, deleted whole a day or two after it was made. */
+    Deleted,
+
+    /**
+     * Nothing clears them: a sample, or a business that has never started payments setup (it may
+     * only run free classes, for real).
+     */
+    Kept,
+
+    /**
+     * A customer's own business that has started payments setup: test bookings, sign-ups and
+     * purchases are cleared a week after they're made.
+     */
+    Cleared,
+    ;
+
+    companion object {
+        /**
+         * From `BusinessStripe.testRecordClearing` as the wire sends it. An answer without it says the
+         * records stay, which the job never breaks.
+         */
+        fun of(testRecordClearing: String?): TestModeClearing = when (testRecordClearing) {
+            "deleted" -> Deleted
+            "cleared" -> Cleared
+            else -> Kept
+        }
+    }
+}
+
+/**
  * The profile header's self-explaining tag: a live demo, or a business whose
  * payments are in test mode. A demo wins (it is always in test mode, and
  * "Demo" says more); neither, no tag. iOS's `HomeStatusTag`.
@@ -52,15 +87,9 @@ enum class HomeStatusTag {
         fun isTestMode(paymentsMode: String?): Boolean = paymentsMode == "test"
 
         /**
-         * `Business.kind` as the wire sends it: an agent sandbox or an end-to-end fixture, which
-         * `sessions-tempo`'s daily sweeps delete once a day old. The web's `isThrowawayTestBusinessKind`.
-         */
-        fun isThrowaway(kind: String?): Boolean = kind == "agentSandbox" || kind == "endToEndTest"
-
-        /**
          * Whether the viewer (the businesses they work at; null signed out)
-         * is on [businessId]'s team: the "Test mode" tag is for them only, as
-         * the web's public page shows it.
+         * is on [businessId]'s team: the Test mode sheet adds how to go live
+         * for them, as the web's public page does.
          */
         fun viewerIsOnTeam(viewerBusinessIds: List<String>?, businessId: String?): Boolean =
             businessId != null && viewerBusinessIds?.contains(businessId) == true
@@ -110,10 +139,15 @@ data class HomePage(
     val publicPageUrl: String? = null,
     /** `Business.kind` is `showcase`: a live demo, where nothing is charged. */
     val isDemo: Boolean = false,
-    /** `Business.stripe.paymentsMode` is `test`. */
+    /**
+     * `Business.stripe.paymentsMode` is `test`. Everyone sees the tag, as everyone sees "Demo": a
+     * customer sent a test-mode link has to know that what they book isn't real.
+     */
     val isTestMode: Boolean = false,
-    /** A throwaway test business (agent sandbox, end-to-end fixture), deleted once a day old. */
-    val isThrowawayTestBusiness: Boolean = false,
+    /** The viewer is on the business's team: the Test mode sheet adds how to go live. */
+    val viewerIsOnTeam: Boolean = false,
+    /** What happens to the business's test bookings, which its Test mode sheet says. */
+    val testModeClearing: TestModeClearing = TestModeClearing.Kept,
 ) {
     /** The profile header's tag beside the mark, which explains itself in a sheet (the web's `HeroHelpTag`). */
     val statusTag: HomeStatusTag?
@@ -263,7 +297,11 @@ sealed interface LeadSubscribeResult {
 
 @Serializable internal data class HomeContactDto(val phone: String? = null)
 
-@Serializable internal data class HomeStripeDto(val paymentsMode: String? = null)
+@Serializable internal data class HomeStripeDto(
+    val paymentsMode: String? = null,
+    /** What the Test mode sheet says happens to test bookings: `deleted`, `cleared`, `kept`. */
+    val testRecordClearing: String? = null,
+)
 
 @Serializable internal data class HomeBusinessDto(
     val id: String? = null,
@@ -350,8 +388,8 @@ class HomeBlocksRepository(
         val page = business.toDomain()
         return page.copy(
             mapboxToken = services?.mapBox?.token?.takeIf { it.isNotBlank() },
-            // Only the business's team sees "Test mode", as on the web.
-            isTestMode = page.isTestMode && HomeStatusTag.viewerIsOnTeam(me?.businesses?.map { it.id }, business.id),
+            // Everyone sees "Test mode", as on the web; the team also gets how to go live.
+            viewerIsOnTeam = HomeStatusTag.viewerIsOnTeam(me?.businesses?.map { it.id }, business.id),
         )
     }
 
@@ -397,7 +435,7 @@ internal fun HomeBusinessDto.toDomain(): HomePage = HomePage(
     emailMarketingDescriptor = emailMarketing.descriptor?.takeIf { it.isNotBlank() },
     isDemo = HomeStatusTag.isDemo(kind),
     isTestMode = HomeStatusTag.isTestMode(stripe?.paymentsMode),
-    isThrowawayTestBusiness = HomeStatusTag.isThrowaway(kind),
+    testModeClearing = TestModeClearing.of(stripe?.testRecordClearing),
     locationPages = channels?.public?.locationPages ?: false,
     highlights = AboutMapping.tags(highlights, AboutTags.highlights),
     amenities = AboutMapping.tags(amenities, AboutTags.amenities),

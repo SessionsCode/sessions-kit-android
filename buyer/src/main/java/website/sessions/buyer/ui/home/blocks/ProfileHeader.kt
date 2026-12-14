@@ -80,6 +80,7 @@ import website.sessions.buyer.data.HeroBlockConfig
 import website.sessions.buyer.data.HeroCta
 import website.sessions.buyer.data.HomeAssets
 import website.sessions.buyer.data.HomeStatusTag
+import website.sessions.buyer.data.TestModeClearing
 import website.sessions.buyer.data.profileTagline
 import website.sessions.buyer.data.repeatsName
 import website.sessions.buyer.data.strongIndex
@@ -258,7 +259,7 @@ internal fun ProfileHeader(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            tag?.let { ProfileStatusTag(it, throwaway = context.page.isThrowawayTestBusiness) }
+                            tag?.let { ProfileStatusTag(it, clearing = context.page.testModeClearing, viewerIsOnTeam = context.page.viewerIsOnTeam) }
                             identity.corner?.invoke()
                         }
                     }
@@ -290,7 +291,7 @@ internal fun ProfileHeader(
  * "?", opening a sheet that says what it means. The web's `HeroHelpTag`, iOS's `HeroStatusTagButton`.
  */
 @Composable
-private fun ProfileStatusTag(tag: HomeStatusTag, throwaway: Boolean, modifier: Modifier = Modifier) {
+private fun ProfileStatusTag(tag: HomeStatusTag, clearing: TestModeClearing, viewerIsOnTeam: Boolean, modifier: Modifier = Modifier) {
     val brand = LocalBrandTheme.current
     var explaining by remember { mutableStateOf(false) }
     val label = stringResource(if (tag == HomeStatusTag.Demo) R.string.homeblocks_status_demo_label else R.string.homeblocks_status_testmode_label)
@@ -317,18 +318,19 @@ private fun ProfileStatusTag(tag: HomeStatusTag, throwaway: Boolean, modifier: M
             modifier = Modifier.size(17.dp),
         )
     }
-    if (explaining) ProfileStatusSheet(tag, throwaway, onDismiss = { explaining = false })
+    if (explaining) ProfileStatusSheet(tag, clearing, viewerIsOnTeam, onDismiss = { explaining = false })
 }
 
 /**
  * What the tag means: the shared spot illustration on a soft band in the brand's accent, a line
  * saying what the tag is, then its points, each led by its icon on a soft tile — the shape of
  * checkout's Test mode explainer, iOS's `HeroStatusTagSheet` and the web's `HeroHelpTag` sheet. A
- * throwaway test business says it is deleted after a day; a real one that its test bookings stay.
+ * throwaway test business says it is deleted after a day, a business that set up payments that
+ * its test bookings are cleared after a week, and any other that they stay (`testRecordClearing`).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ProfileStatusSheet(tag: HomeStatusTag, throwaway: Boolean, onDismiss: () -> Unit) {
+private fun ProfileStatusSheet(tag: HomeStatusTag, clearing: TestModeClearing, viewerIsOnTeam: Boolean, onDismiss: () -> Unit) {
     val brand = LocalBrandTheme.current
     val demo = tag == HomeStatusTag.Demo
     val bandTint = if (brand.colorScheme == website.sessions.core.design.BrandColorScheme.Dark) 0.18f else 0.12f
@@ -339,14 +341,15 @@ private fun ProfileStatusSheet(tag: HomeStatusTag, throwaway: Boolean, onDismiss
             Icons.Outlined.Person to R.string.homeblocks_status_demo_account,
         )
     } else {
-        listOf(
+        listOfNotNull(
             Icons.Outlined.CreditCard to R.string.homeblocks_status_testmode_no_charge,
-            if (throwaway) {
-                Icons.Outlined.Delete to R.string.homeblocks_status_testmode_throwaway
-            } else {
-                Icons.Outlined.Schedule to R.string.homeblocks_status_testmode_kept
+            when (clearing) {
+                TestModeClearing.Deleted -> Icons.Outlined.Delete to R.string.homeblocks_status_testmode_throwaway
+                TestModeClearing.Kept -> Icons.Outlined.Schedule to R.string.homeblocks_status_testmode_kept
+                TestModeClearing.Cleared -> Icons.Outlined.Schedule to R.string.homeblocks_status_testmode_cleared
             },
-            Icons.Outlined.Settings to R.string.homeblocks_status_testmode_go_live,
+            // How to go live is for the team, who can act on it.
+            (Icons.Outlined.Settings to R.string.homeblocks_status_testmode_go_live).takeIf { viewerIsOnTeam },
         )
     }
     // Risen to its content, never half way: half way hid the last point under the gesture bar.

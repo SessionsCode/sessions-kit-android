@@ -791,12 +791,15 @@ class HomeBlocksTest {
         assertNull(HomeBusinessDto().toDomain().statusTag)
     }
 
-    @Test fun onlyThrowawayTestBusinessesSayTheyAreDeleted() {
-        assertTrue(HomeBusinessDto(kind = "agentSandbox", stripe = HomeStripeDto("test")).toDomain().isThrowawayTestBusiness)
-        assertTrue(HomeStatusTag.isThrowaway("endToEndTest"))
-        assertFalse(HomeBusinessDto(kind = "standard", stripe = HomeStripeDto("test")).toDomain().isThrowawayTestBusiness)
-        assertFalse(HomeStatusTag.isThrowaway("showcase"))
-        assertFalse(HomeStatusTag.isThrowaway(null))
+    @Test fun theTestModeSheetSaysWhatTheServerDecided() {
+        // The server picks the line (`BusinessStripe.testRecordClearing`): deleted with a sandbox,
+        // cleared after a week at a business that set up payments, otherwise kept.
+        assertEquals(TestModeClearing.Deleted, HomeBusinessDto(kind = "agentSandbox", stripe = HomeStripeDto("test", "deleted")).toDomain().testModeClearing)
+        assertEquals(TestModeClearing.Cleared, HomeBusinessDto(kind = "standard", stripe = HomeStripeDto("test", "cleared")).toDomain().testModeClearing)
+        assertEquals(TestModeClearing.Kept, HomeBusinessDto(kind = "standard", stripe = HomeStripeDto("test", "kept")).toDomain().testModeClearing)
+        // An answer without the field never promises a clearing.
+        assertEquals(TestModeClearing.Kept, HomeBusinessDto(kind = "standard", stripe = HomeStripeDto("test")).toDomain().testModeClearing)
+        assertEquals(TestModeClearing.Kept, TestModeClearing.of(null))
     }
 
     // endregion

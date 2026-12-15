@@ -20,7 +20,8 @@ import website.sessions.buyer.data.GuestBuyer
 
 /**
  * Name, email and the bot challenge for a guest checkout — the web's guest
- * fields, and the twin of the iOS `GuestBuyerForm`.
+ * fields, and the twin of the iOS `GuestBuyerForm`. No account is promised
+ * here: the confirmation offers the guest one ([GuestAccountOfferCard]).
  */
 @Composable
 fun GuestBuyerForm(guest: GuestBuyer, onChange: (GuestBuyer) -> Unit) {
@@ -44,11 +45,6 @@ fun GuestBuyerForm(guest: GuestBuyer, onChange: (GuestBuyer) -> Unit) {
             label = { Text(stringResource(R.string.checkout_guest_email)) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-        )
-        Text(
-            stringResource(R.string.checkout_guest_account_note),
-            style = SessionsType.rowSubtitle,
-            color = brand.surfacePrimaryTextSubdued,
         )
         guest.siteKey?.let { siteKey ->
             BotChallengeWebView(

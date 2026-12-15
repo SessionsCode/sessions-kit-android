@@ -143,12 +143,30 @@ class SignInFlow(
         val autofillOptions: String? = null,
         /** The flow's [allowsPasskeys], carried so the state alone decides what draws. */
         val passkeysAllowed: Boolean = true,
+        /**
+         * The address [startOnCreateAccountCode] was handed (a guest who has
+         * just paid with it), which needs no name: their checkout may not
+         * have asked for one. It holds while that is still the address, so a
+         * refused code can be retried from the form; one typed by hand asks
+         * for a name as usual.
+         */
+        val nameOptionalFor: String? = null,
     ) {
         /**
          * The code step's passkey card: only for a new account, until a
          * passkey is held (then it folds to its "saved" line).
          */
         val offersSignUpPasskey: Boolean get() = step == Step.Code && mode == Mode.CreateAccount && passkeysAllowed
+
+        /**
+         * Whether a whole code waits for the step's button ("Create") rather
+         * than submitting itself: only while the sign-up passkey card is on
+         * offer and no passkey is made yet, so the passkey can come first. The
+         * code field lets go of focus instead, so the keyboard drops and the
+         * card and the button are in reach. Everywhere else a sixth digit
+         * submits. The web's `ConfirmationCodeField` `completion="wait"`.
+         */
+        val holdsCompleteCode: Boolean get() = offersSignUpPasskey && signUpPasskey == null
         val emailValid: Boolean get() = email.contains("@") && email.contains(".")
         val codeValid: Boolean get() = code.length >= 6
     }
@@ -210,7 +228,7 @@ class SignInFlow(
     fun createAccount() {
         val current = _state.value
         val name = current.name.trim()
-        if (name.isEmpty()) {
+        if (name.isEmpty() && current.nameOptionalFor != current.email.trim()) {
             _state.update { it.copy(nameError = UiText.Res(R.string.design_signIn_error_name)) }
             return
         }
@@ -221,7 +239,7 @@ class SignInFlow(
         scope.launch {
             _state.update { it.copy(isSending = true, error = null, nameError = null) }
             try {
-                val errors = backend.createAccount(current.email.trim(), name)
+                val errors = backend.createAccount(current.email.trim(), name.ifEmpty { null })
                 if (errors.isNotEmpty()) {
                     _state.update { it.copy(isSending = false, error = errors.first().message.orUiText(messages.sendFailed)) }
                 } else {
@@ -241,6 +259,30 @@ class SignInFlow(
                 _state.update { it.copy(isSending = false, error = e.toUiText(messages.sendFailed)) }
             }
         }
+    }
+
+    /**
+     * Opens on a new account's code step for an address a code has already
+     * gone to: a guest who has just paid with it, whose confirmation sent a
+     * create-account code (`createAccount(email, name)`) before raising the
+     * sheet. Nothing is sent here. [name] is the one they checked out with,
+     * if any, never an invented one. [sendError] is why that code didn't go:
+     * the sheet then opens on the create-account form with the reason, for
+     * the guest to fix or retry from there, as the web's `startCreateAccount`
+     * does.
+     */
+    fun startOnCreateAccountCode(email: String, name: String?, sendError: UiText? = null) {
+        autofill = null
+        val address = email.trim()
+        _state.value = State(
+            step = if (sendError == null) Step.Code else Step.CreateAccount,
+            mode = Mode.CreateAccount,
+            email = address,
+            name = name?.trim().orEmpty(),
+            error = sendError,
+            passkeysAllowed = allowsPasskeys,
+            nameOptionalFor = address,
+        )
     }
 
     /** "Resend code": a new account asks for the account again, a sign-in for a sign-in code. */

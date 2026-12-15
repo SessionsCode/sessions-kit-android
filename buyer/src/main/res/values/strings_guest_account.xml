@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A guest's Sessions account, offered on the confirmation of a purchase or booking made without signing in, and the sign-in sheet it opens. Mirrors the web's createAccountOffer and signInToRegister.continueBusiness* copy. -->
+<resources>
+    <string name="guest_account_offer_heading">Create your Sessions account</string>
+    <string name="guest_account_offer_purchase_body">See this purchase, and everything else you buy or book with Sessions, in one place.</string>
+    <string name="guest_account_offer_booking_body">Manage this booking, and book faster next time, anywhere that uses Sessions.</string>
+    <string name="guest_account_offer_waitlist_body">Manage your place on the waitlist, and book faster next time, anywhere that uses Sessions.</string>
+    <string name="guest_account_offer_action">Create account</string>
+    <string name="guest_account_create_continue">Create a Sessions account to continue with %1$s.</string>
+    <string name="guest_account_sign_in_continue">Sign in with your Sessions account to continue with %1$s.</string>
+</resources>

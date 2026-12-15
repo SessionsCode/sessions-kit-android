@@ -57,7 +57,7 @@ enum class ProductCheckoutGate {
 data class BuyerInput(
     val email: String,
     val name: String? = null,
-    /** Makes the guest a Sessions account they can sign in to later, as the web's guest checkout does. */
+    /** Ignored by the server: the confirmation offers a guest their account instead. Still part of `BuyerInput`, so older apps keep working. */
     val createAccount: Boolean? = true,
     val botChallengeToken: String? = null,
 )

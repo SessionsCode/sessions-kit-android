@@ -3,6 +3,7 @@ package website.sessions.buyer.ui.auth
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import website.sessions.buyer.R
+import website.sessions.buyer.app.SignInIntent
 import website.sessions.core.auth.PasskeyOfferMemory
 import website.sessions.core.auth.SignInBackend
 import website.sessions.core.auth.SignInFlow
@@ -31,4 +32,23 @@ class SignInViewModel(
         ),
         allowsPasskeys = allowsPasskeys,
     )
+
+    /** The sheet's last intent, by identity: the view model outlives the sheet (and a rotation). */
+    private var preparedFor: SignInIntent? = null
+
+    /**
+     * Readies the flow for the sheet [intent] raised, once per raise. A
+     * guest's account offer ([SignInIntent.CreateAccount]) opens on the code
+     * already sent; the next ordinary sign-in after one starts fresh rather
+     * than on that guest's code step.
+     */
+    fun prepare(intent: SignInIntent) {
+        if (preparedFor === intent) return
+        val previous = preparedFor
+        preparedFor = intent
+        when {
+            intent is SignInIntent.CreateAccount -> flow.startOnCreateAccountCode(intent.email, intent.name, intent.sendError)
+            previous is SignInIntent.CreateAccount -> flow.reset()
+        }
+    }
 }

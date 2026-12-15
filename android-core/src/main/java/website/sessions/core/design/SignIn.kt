@@ -84,6 +84,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -95,8 +96,11 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -273,7 +277,10 @@ sealed interface SignInIdentity {
     /** The app's own account sign-in: its mark alone (the Sessions tile in Go, ScoreKeep and white label; [LocalSessionsApp]). */
     data object Sessions : SignInIdentity
 
-    /** A Sessions account used with a business, as in its own app: its mark, with a small Sessions badge on the corner. */
+    /**
+     * A Sessions account used with a business, as in its own app: its mark, large, with the
+     * Sessions badge tucked under its bottom-right corner — the web sheet's `AccountConnectionMark`.
+     */
     data class Business(val name: String, val iconUrl: String?) : SignInIdentity
 }
 
@@ -283,37 +290,127 @@ private fun SignInIdentityMark(identity: SignInIdentity) {
     Box(Modifier.clearAndSetSemantics {}) {
         when (identity) {
             SignInIdentity.Sessions -> SessionsMarkTile(app = LocalSessionsApp.current)
-            // The business leads; Sessions is the badge on its corner, in the
-            // brand's gradient or accent where that stands off the sheet and
-            // carries a legible S ([BrandTheme.sessionsBadge], the web's
-            // `brandSessionsBadge`), else in the theme's own ink with the S
-            // knocked out in its surface. Never in Sessions' colours.
-            is SignInIdentity.Business -> Box {
-                // Without an icon the avatar is the monogram on that same gradient,
-                // so the badge keeps the default to stand off it.
-                val badge = if (identity.iconUrl == null) null else brand.sessionsBadge?.fill
-                Avatar(imageUrl = identity.iconUrl, initials = initials(identity.name), diameter = 68.dp, brandFill = true, rounded = true)
-                Box(
+            // The business leads; the Sessions badge is tucked under its
+            // bottom-right corner, in the theme's own ink touched with the
+            // business's accent, never Sessions' violet: the web's
+            // `AccountConnectionMark`. A soft ring of the accent leaves the
+            // badge every few seconds, the way a live link pings.
+            is SignInIdentity.Business -> Box(Modifier.padding(bottom = 6.dp)) {
+                val shape = RoundedCornerShape(16.dp)
+                Avatar(
+                    imageUrl = identity.iconUrl,
+                    initials = initials(identity.name),
+                    diameter = 72.dp,
+                    brandFill = true,
+                    rounded = true,
+                    modifier = Modifier
+                        .shadow(
+                            18.dp,
+                            shape,
+                            ambientColor = brand.accent.copy(alpha = 0.4f),
+                            spotColor = brand.accent.copy(alpha = 0.4f),
+                        )
+                        .border(1.dp, brand.surfacePrimaryText.copy(alpha = 0.16f), shape),
+                )
+                SignInSessionsBadge(
+                    30.dp,
                     Modifier
                         .align(Alignment.BottomEnd)
-                        .offset(x = 8.dp, y = 8.dp)
-                        .size(35.dp)
-                        .clip(CircleShape)
-                        .background(brand.surfacePrimaryBackground)
-                        .padding(2.5.dp)
-                        .clip(CircleShape)
-                        .then(
-                            if (badge != null) Modifier.background(badge.brush())
-                            else Modifier.background(brand.surfacePrimaryText),
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    // The S fills only about four fifths of its own box, so it's
-                    // drawn nearly as wide as the disc.
-                    SessionsLanesMark(27.dp, color = badge?.inkColor ?: brand.surfacePrimaryBackground, animated = false)
-                }
+                        .offset(x = 8.dp, y = 8.dp),
+                )
             }
         }
+    }
+}
+
+/**
+ * The Sessions S on a disc of the theme's own ink touched with the business's
+ * accent, cut into the icon's corner by a ring of the surface. The web's `.Badge`
+ * in `AccountConnectionMark`.
+ */
+@Composable
+internal fun SignInSessionsBadge(
+    size: Dp,
+    modifier: Modifier = Modifier,
+    /** The ring that leaves it every few seconds; off at a card's size, where it would only fidget. */
+    pings: Boolean = true,
+    /** The ring of surface that cuts it into the icon's corner. */
+    ring: Dp = 3.dp,
+) {
+    val brand = LocalBrandTheme.current
+    val tint = brand.accent
+    val reduceMotion = rememberReduceMotion()
+    val ping = if (reduceMotion || !pings) {
+        null
+    } else {
+        val transition = rememberInfiniteTransition(label = "sign-in-badge")
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(2800, easing = LinearEasing)),
+            label = "sign-in-badge-ping",
+        )
+    }
+    Box(modifier, contentAlignment = Alignment.Center) {
+        // A ring of the accent that leaves the badge and fades.
+        Box(
+            Modifier
+                .size(size)
+                .graphicsLayer {
+                    val progress = ((ping?.value ?: 1f) / 0.55f).coerceAtMost(1f)
+                    val eased = 1f - (1f - progress) * (1f - progress) * (1f - progress)
+                    scaleX = 1f + 0.9f * eased
+                    scaleY = scaleX
+                    alpha = 0.9f * (1f - progress)
+                }
+                .border(2.dp, tint.copy(alpha = 0.55f), CircleShape),
+        )
+        Box(
+            Modifier
+                .shadow(if (pings) 5.dp else 2.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.2f), spotColor = Color.Black.copy(alpha = 0.2f))
+                .background(brand.surfacePrimaryBackground, CircleShape)
+                .padding(ring)
+                .size(size)
+                .clip(CircleShape)
+                .background(lerp(brand.surfacePrimaryBackground, tint, 0.14f))
+                .border(1.dp, tint.copy(alpha = 0.26f), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            SessionsLanesMark(size * 0.72f, color = lerp(brand.surfacePrimaryText, tint, 0.4f), animated = false)
+        }
+    }
+}
+
+/**
+ * The business's mark at a card's size with the Sessions badge tucked under
+ * its bottom-right corner: the folded form of the connection the sign-in
+ * sheet's head draws ([SignInIdentity.Business]), led by the business. The
+ * media of the account offer on a guest's confirmation ([SessionsInviteCard]),
+ * the web's `AccountConnectionMedallion`. Decorative; still, so it doesn't
+ * fidget beside the words.
+ */
+@Composable
+fun AccountConnectionMedallion(businessName: String, iconUrl: String?, modifier: Modifier = Modifier) {
+    val brand = LocalBrandTheme.current
+    // The avatar's own squircle, so the hairline follows its corner.
+    val shape = RoundedCornerShape(minOf(40.dp * 0.28f, brand.radii.round))
+    Box(modifier.padding(end = 6.dp, bottom = 6.dp).clearAndSetSemantics {}) {
+        Avatar(
+            imageUrl = iconUrl,
+            initials = initials(businessName),
+            diameter = 40.dp,
+            brandFill = true,
+            rounded = true,
+            modifier = Modifier.border(1.dp, brand.surfacePrimaryText.copy(alpha = 0.12f), shape),
+        )
+        SignInSessionsBadge(
+            18.dp,
+            Modifier
+                .align(Alignment.BottomEnd)
+                .offset(x = 6.dp, y = 6.dp),
+            pings = false,
+            ring = 2.dp,
+        )
     }
 }
 
@@ -735,7 +832,10 @@ fun SignInEmailStep(
 
 /**
  * The second step: the six boxes. The code submits itself when the last digit
- * lands, so the button is the TalkBack path and the retry.
+ * lands, so the button is the TalkBack path and the retry — except while
+ * [holdsCompleteCode] (a new account's passkey card is on offer): then a whole
+ * code waits for the button, and the field lets go of focus so the keyboard
+ * drops and the card and the button are in reach.
  *
  * A refused code shakes the row and empties it, keeping the message on screen
  * until the next digit: `onCodeChange("")` clears a view model's error, so the
@@ -751,8 +851,16 @@ fun SignInCodeStep(
     onVerify: () -> Unit,
     onResend: () -> Unit,
     onChangeEmail: () -> Unit,
-    /** Drawn between the heading and the boxes: a new account's passkey card ([SignInSignUpPasskeyCard]). */
-    header: (@Composable () -> Unit)? = null,
+    /**
+     * Drawn between the boxes and the button: a new account's passkey card
+     * ([SignInSignUpPasskeyCard]), part of what the button finishes, never a
+     * second primary beside it. The web's `afterInput`.
+     */
+    beforeAction: (@Composable () -> Unit)? = null,
+    /** A whole code waits for the button instead of submitting itself ([SignInFlow.State.holdsCompleteCode]). */
+    holdsCompleteCode: Boolean = false,
+    /** The code creates an account: the button says "Create" rather than "Sign in". */
+    createsAccount: Boolean = false,
 ) {
     val brand = LocalBrandTheme.current
     var shownError by remember { mutableStateOf<String?>(null) }
@@ -784,7 +892,6 @@ fun SignInCodeStep(
             },
             Modifier.padding(bottom = Spacing.sm),
         )
-        header?.invoke()
         SessionsCodeField(
             value = code,
             onValueChange = change,
@@ -792,11 +899,13 @@ fun SignInCodeStep(
             isError = shownError != null && code.isEmpty(),
             refusals = refusals,
             enabled = !isBusy,
+            submitsWhenComplete = !holdsCompleteCode,
         )
         InlineError(shownError)
-        // Nothing to check until the code is whole; it then submits itself.
+        beforeAction?.invoke()
+        // Nothing to check until the code is whole; it then submits itself (or waits here).
         SessionsButton(
-            stringResource(R.string.design_signIn_verify),
+            stringResource(if (createsAccount) R.string.design_signIn_verifyCreate else R.string.design_signIn_verify),
             onVerify,
             loading = isBusy,
             enabled = !isBusy && code.length == SIGN_IN_CODE_LENGTH,
@@ -808,7 +917,7 @@ fun SignInCodeStep(
                 val digits = codeDigits(pasted, SIGN_IN_CODE_LENGTH)
                 if (digits.isNotEmpty()) {
                     change(digits)
-                    if (digits.length == SIGN_IN_CODE_LENGTH) onVerify()
+                    if (digits.length == SIGN_IN_CODE_LENGTH && !holdsCompleteCode) onVerify()
                 }
             },
             onResend = onResend,
@@ -836,11 +945,13 @@ fun SignInCreateAccountStep(
     isBusy: Boolean,
     onCreate: () -> Unit,
     onSignIn: () -> Unit,
+    /** The app's own line under the title (what the account is for); the default says a code confirms it. */
+    message: String? = null,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xl), modifier = Modifier.fillMaxWidth()) {
         SignInHeading(
             stringResource(R.string.design_signIn_createAccount_title),
-            AnnotatedString(stringResource(R.string.design_signIn_createAccount_message)),
+            AnnotatedString(message ?: stringResource(R.string.design_signIn_createAccount_message)),
         )
         // One form: the two fields close together, the button a step below
         // them, and "Sign in instead" just under it (its 44dp target already
@@ -934,9 +1045,12 @@ private fun SignInNameField(value: String, onValueChange: (String) -> Unit, isIn
 }
 
 /**
- * A new account's passkey, offered at the top of the code step while the
- * code travels. The code is what creates the account either way, so this is
- * an extra the person can take or leave — no skip, they just type the code.
+ * A new account's passkey, offered on the code step between the boxes and
+ * "Create" while the code travels: a [SessionsInviteCard], the same card as
+ * the account offer on a guest's confirmation. The code is what creates the
+ * account either way, so this is an extra the person can take or leave — no
+ * skip, they just type the code (which then waits for "Create",
+ * [website.sessions.core.auth.SignInFlow.State.holdsCompleteCode]).
  * Once the passkey is saved the card folds to one checked line; the code
  * boxes below stay live throughout. A failure takes the card's place as the
  * titled problem callout (Try again, and a dismiss that brings the offer
@@ -989,40 +1103,22 @@ fun SignInSignUpPasskeyCard(
                         onDismiss = onDismissProblem,
                     )
                 } else {
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .signInCalloutSurface(brand.accentText)
-                            .padding(Spacing.lg),
-                        verticalArrangement = Arrangement.spacedBy(Spacing.lg),
+                    // One card style with the account offer: the whole card is the press,
+                    // its action the strip along its foot (the web's subdued `PasskeyCard`).
+                    SessionsInviteCard(
+                        heading = stringResource(R.string.design_signIn_signUpPasskey_title),
+                        description = stringResource(R.string.design_signIn_signUpPasskey_message),
+                        actionLabel = stringResource(R.string.design_signIn_signUpPasskey_button),
+                        actionIcon = Icons.Filled.Fingerprint,
+                        onAction = onCreate,
+                        loading = isBusy,
                     ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.Top) {
-                            Box(
-                                Modifier.size(36.dp).background(brand.accentText.copy(alpha = 0.16f), CircleShape),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(Icons.Filled.Fingerprint, contentDescription = null, tint = brand.accentText, modifier = Modifier.size(20.dp))
-                            }
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                                Text(
-                                    stringResource(R.string.design_signIn_signUpPasskey_title),
-                                    style = SessionsType.rowTitleStrong,
-                                    color = brand.surfacePrimaryText,
-                                    modifier = Modifier.semantics { heading() },
-                                )
-                                Text(
-                                    stringResource(R.string.design_signIn_signUpPasskey_message),
-                                    style = SessionsType.rowSubtitle,
-                                    color = brand.surfacePrimaryTextSubdued,
-                                )
-                            }
+                        Box(
+                            Modifier.size(40.dp).background(brand.accent.copy(alpha = 0.14f), CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(Icons.Filled.Fingerprint, contentDescription = null, tint = brand.accentText, modifier = Modifier.size(22.dp))
                         }
-                        SessionsButton(
-                            stringResource(R.string.design_signIn_signUpPasskey_button),
-                            onCreate,
-                            loading = isBusy,
-                            enabled = !isBusy,
-                        )
                     }
                 }
             }
@@ -1153,6 +1249,10 @@ private fun ColumnScope.PasteAndResend(
  * naturally, and TalkBack hearing one field with its value.
  *
  * @param refusals Counts refused codes; each increase shakes the row and buzzes.
+ * @param submitsWhenComplete What a whole code does: true runs [onComplete];
+ * false holds it for the step's button and lets go of focus instead, so the
+ * keyboard drops and what sits under the boxes is in reach (the web's
+ * `completion="wait"`).
  */
 @Composable
 fun SessionsCodeField(
@@ -1164,9 +1264,20 @@ fun SessionsCodeField(
     isError: Boolean = false,
     refusals: Int = 0,
     enabled: Boolean = true,
+    submitsWhenComplete: Boolean = true,
 ) {
     val reduceMotion = rememberReduceMotion()
     val haptics = LocalHapticFeedback.current
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val complete: () -> Unit = {
+        if (submitsWhenComplete) {
+            onComplete()
+        } else {
+            keyboard?.hide()
+            focusManager.clearFocus()
+        }
+    }
     val focus = remember { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
     val shake = remember { Animatable(1f) }
@@ -1196,7 +1307,7 @@ fun SessionsCodeField(
             if (next != value) {
                 val completed = next.length == length && value.length < length
                 onValueChange(next)
-                if (completed) onComplete()
+                if (completed) complete()
             }
         },
         // Read-only, not disabled: that would drop focus and take the keyboard
@@ -1208,7 +1319,7 @@ fun SessionsCodeField(
         textStyle = TextStyle(color = Color.Transparent, fontSize = 1.sp),
         cursorBrush = SolidColor(Color.Transparent),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { if (value.length == length) onComplete() }),
+        keyboardActions = KeyboardActions(onDone = { if (value.length == length) complete() else keyboard?.hide() }),
         modifier = modifier
             .fillMaxWidth()
             .focusRequester(focus)

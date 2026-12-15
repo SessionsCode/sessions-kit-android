@@ -249,6 +249,9 @@ import website.sessions.buyer.data.waitOnWaitingRoomSocket
 import website.sessions.buyer.app.AppPhase
 import website.sessions.buyer.app.Deps
 import website.sessions.buyer.ui.checkout.GuestBuyerForm
+import website.sessions.buyer.ui.checkout.GuestAccountOfferCard
+import website.sessions.buyer.ui.checkout.GuestAccountOfferKind
+import website.sessions.buyer.app.CompletedGuest
 import website.sessions.buyer.data.GuestBuyer
 import website.sessions.buyer.data.ParticipantsMode
 import website.sessions.buyer.app.SignInPurpose
@@ -529,6 +532,11 @@ class SessionBookingViewModel(
         val guestBuyer: GuestBuyer? = null,
         /** Checking out as that guest buyer — set when the checkout opens signed out. */
         val asGuestBuyer: Boolean = false,
+        /**
+         * Who booked (or joined the waitlist) as a guest buyer, snapshotted as it landed: the
+         * confirmation offers them their Sessions account. Null for a signed-in booking.
+         */
+        val completedGuest: CompletedGuest? = null,
         /**
          * Adding tickets to a booking: each tap holds one more seat under the
          * key (or lets a picked one go), up to [pickCap], instead of one seat.
@@ -2090,6 +2098,7 @@ class SessionBookingViewModel(
                         it?.copy(
                             submitting = false,
                             waitlisted = true,
+                            completedGuest = CompletedGuest.of(s.asGuestBuyer, s.guestBuyer),
                             bookedAdmissions = admissions,
                             waitlistPosition = result.position.takeIf { s.detail.showsWaitlistPosition },
                         )
@@ -2279,6 +2288,7 @@ class SessionBookingViewModel(
         it?.copy(
             submitting = false,
             booked = true,
+            completedGuest = CompletedGuest.of(s.asGuestBuyer, s.guestBuyer),
             bookedAdmissions = s.places,
             bookedSeatLabels = s.heldSeatLabels,
             confirmation = BookingConfirmation(
@@ -4643,6 +4653,13 @@ private fun BookingLanded(
                 )
             }
             Column(inset.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                // Booked as a guest: their Sessions account, a tap away.
+                GuestAccountOfferCard(
+                    s.completedGuest,
+                    GuestAccountOfferKind.Booking,
+                    detail.businessName,
+                    detail.businessIconUrl ?: LocalBusiness.current.chrome?.iconUrl,
+                )
                 SessionsButton(stringResource(R.string.common_done), onClick = onDone)
             }
         }
@@ -4665,6 +4682,13 @@ private fun BookingLanded(
                 color = brand.surfacePrimaryTextSubdued,
             )
         }
+        // On the waitlist as a guest: their Sessions account, to manage that place.
+        GuestAccountOfferCard(
+            s.completedGuest,
+            GuestAccountOfferKind.Waitlist,
+            s.detail.businessName,
+            s.detail.businessIconUrl ?: LocalBusiness.current.chrome?.iconUrl,
+        )
         SessionsButton(stringResource(R.string.common_done), onClick = onDone)
     }
 }

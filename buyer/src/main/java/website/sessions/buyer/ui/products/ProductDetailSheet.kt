@@ -126,6 +126,9 @@ import website.sessions.buyer.R
 import website.sessions.buyer.app.AppPhase
 import website.sessions.buyer.app.Deps
 import website.sessions.buyer.ui.checkout.GuestBuyerForm
+import website.sessions.buyer.ui.checkout.GuestAccountOfferCard
+import website.sessions.buyer.ui.checkout.GuestAccountOfferKind
+import website.sessions.buyer.app.CompletedGuest
 import website.sessions.buyer.data.GuestCheckoutPolicy
 import website.sessions.buyer.data.ProductCheckoutGate
 import website.sessions.buyer.app.SignInIntent
@@ -391,6 +394,8 @@ fun ProductDetailSheet(
             cardLast4 = if (testMode && paysByCard) testCard.last4 else null,
             confirmationCode = confirmationCode,
             wasGift = isGift,
+            // Snapshotted now: once the guest signs in, `asGuest` turns false.
+            guest = CompletedGuest.of(asGuest, guest),
         )
         closeCheckout()
         success = true
@@ -759,6 +764,8 @@ fun ProductDetailSheet(
                             val done = completed
                             if (done != null) {
                                 ProductPurchasedArea(product, done, currency, if (books) bookAndClose else null)
+                                // Bought as a guest: their Sessions account, a tap away.
+                                GuestAccountOfferCard(done.guest, GuestAccountOfferKind.Purchase, chrome?.name, iconUrl)
                                 HorizontalDivider(color = brand.surfacePrimaryText.copy(alpha = 0.1f))
                                 AboutProductRow(product.kind, product.description?.let(::plainMarkdown), onClick = { showsMore = true })
                             } else {

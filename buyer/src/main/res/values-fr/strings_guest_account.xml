@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="guest_account_offer_heading">Créez votre compte Sessions</string>
+    <string name="guest_account_offer_purchase_body">Retrouvez cet achat, et tout ce que vous achetez ou réservez avec Sessions, au même endroit.</string>
+    <string name="guest_account_offer_booking_body">Gérez cette réservation, et réservez plus vite la prochaine fois, partout où Sessions est utilisé.</string>
+    <string name="guest_account_offer_waitlist_body">Gérez votre place sur la liste d’attente, et réservez plus vite la prochaine fois, partout où Sessions est utilisé.</string>
+    <string name="guest_account_offer_action">Créer un compte</string>
+    <string name="guest_account_create_continue">Créez un compte Sessions pour continuer avec %1$s.</string>
+    <string name="guest_account_sign_in_continue">Connectez-vous avec votre compte Sessions pour continuer avec %1$s.</string>
+</resources>

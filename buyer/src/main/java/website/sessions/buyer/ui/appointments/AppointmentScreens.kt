@@ -118,6 +118,9 @@ import website.sessions.buyer.data.BookableActivity
 import website.sessions.buyer.data.BookingCreditOption
 import website.sessions.buyer.data.absoluteAssetUrl
 import website.sessions.buyer.ui.checkout.GuestBuyerForm
+import website.sessions.buyer.ui.checkout.GuestAccountOfferCard
+import website.sessions.buyer.ui.checkout.GuestAccountOfferKind
+import website.sessions.buyer.app.CompletedGuest
 import website.sessions.buyer.data.GuestBuyer
 import website.sessions.buyer.data.BookingSlot
 import website.sessions.buyer.data.RegistrationFormState
@@ -188,6 +191,8 @@ class AppointmentBookingViewModel(private val repository: AppointmentsRepository
         val guest: GuestBuyer? = null,
         /** Checking out as that guest — set when the checkout opens signed out. */
         val asGuest: Boolean = false,
+        /** Who booked as a guest, snapshotted as it landed, for the account offer; null signed in. */
+        val completedGuest: CompletedGuest? = null,
     ) {
         /** Where "Next available" goes from [day]: a later open day in the loaded week first. */
         fun nextAvailability(zone: java.time.ZoneId): Instant? =
@@ -367,7 +372,7 @@ class AppointmentBookingViewModel(private val repository: AppointmentsRepository
             try {
                 when (val result = repository.checkout(selection, s.quote?.taxCalculationId)) {
                     is AppointmentCheckoutResult.Failed -> fail(result.message.orUiText(R.string.design_generic_error))
-                    is AppointmentCheckoutResult.Completed -> _state.update { it?.copy(submitting = false, booked = true) }
+                    is AppointmentCheckoutResult.Completed -> _state.update { it?.copy(submitting = false, booked = true, completedGuest = CompletedGuest.of(it.asGuest, it.guest)) }
                     is AppointmentCheckoutResult.NeedsPayment -> when (val outcome = pay(result.clientSecret, result.stripeAccountId)) {
                         is CheckoutOutcome.Completed -> fulfil(result.purchaseId)
                         is CheckoutOutcome.Canceled -> _state.update { it?.copy(submitting = false) }
@@ -388,7 +393,7 @@ class AppointmentBookingViewModel(private val repository: AppointmentsRepository
         try {
             repository.complete(purchaseId)
             paidPurchaseId = null
-            _state.update { it?.copy(submitting = false, booked = true) }
+            _state.update { it?.copy(submitting = false, booked = true, completedGuest = CompletedGuest.of(it.asGuest, it.guest)) }
         } catch (e: Exception) {
             e.rethrowIfCancellation()
             paidPurchaseId = purchaseId
@@ -887,6 +892,13 @@ private fun AppointmentCheckoutSheet(vm: AppointmentBookingViewModel, formatters
                     whenLabel = whenLabel,
                     requested = s.activity.requiresApproval,
                     payment = payment,
+                )
+                // Booked as a guest: their Sessions account, a tap away.
+                GuestAccountOfferCard(
+                    s.completedGuest,
+                    GuestAccountOfferKind.Booking,
+                    s.activity.businessName,
+                    s.activity.businessIconUrl ?: chrome?.iconUrl,
                 )
                 // Done is a way out, not the next step: subdued.
                 SessionsButton(stringResource(R.string.common_done), onClick = onDismiss, variant = ButtonVariant.Secondary)

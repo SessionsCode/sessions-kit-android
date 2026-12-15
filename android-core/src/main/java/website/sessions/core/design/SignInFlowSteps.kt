@@ -16,12 +16,15 @@ import website.sessions.core.auth.passkeyResponseJson
 
 /**
  * Every step of a [SignInFlow], each handing over to the next: email (or
- * passkey), create an account, the code (with a new account's passkey card at
- * its top), and the passkey offer after a code sign-in. Sits inside a [SignInScaffold]; the app supplies the
- * email step's words and the hand-off.
+ * passkey), create an account, the code (with a new account's passkey card
+ * between the boxes and "Create"), and the passkey offer after a code sign-in.
+ * Sits inside a [SignInScaffold]; the app supplies the email step's words and
+ * the hand-off.
  *
  * @param emailError An app's own line for the email step when the flow has
  * none (Business: why a debug sign-in link was refused).
+ * @param createAccountMessage An app's own line under the create-account
+ * step's title ("Create a Sessions account to continue with Juniper Line.").
  */
 @Composable
 fun SignInFlowSteps(
@@ -30,6 +33,7 @@ fun SignInFlowSteps(
     onSignedIn: () -> Unit,
     emailTitle: String? = null,
     emailError: String? = null,
+    createAccountMessage: String? = null,
 ) {
     val context = LocalContext.current
     val state by flow.state.collectAsState()
@@ -76,6 +80,7 @@ fun SignInFlowSteps(
                 isBusy = state.isSending,
                 onCreate = flow::createAccount,
                 onSignIn = flow::showSignIn,
+                message = createAccountMessage,
             )
             SignInFlow.Step.Code -> SignInCodeStep(
                 email = state.email.trim(),
@@ -86,7 +91,9 @@ fun SignInFlowSteps(
                 onVerify = { flow.verifyCode { handOff() } },
                 onResend = flow::resendCode,
                 onChangeEmail = flow::backToEmail,
-                header = if (state.offersSignUpPasskey) {
+                holdsCompleteCode = state.holdsCompleteCode,
+                createsAccount = state.mode == SignInFlow.Mode.CreateAccount,
+                beforeAction = if (state.offersSignUpPasskey) {
                     {
                         SignInSignUpPasskeyCard(
                             saved = state.signUpPasskey != null,

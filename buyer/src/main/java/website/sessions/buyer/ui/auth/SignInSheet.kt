@@ -41,6 +41,10 @@ fun SignInSheet(
         SignInViewModel(container.authClient, SharedPreferencesPasskeyOfferMemory(context, container.build.storagePrefix), allowsPasskeys = container.build.passkeys)
     }
     val chrome = LocalBusiness.current.chrome
+    // A guest's account offer opens on the code it already sent; done before
+    // the steps draw, so the email step never flashes first.
+    vm.prepare(intent)
+    val createAccount = intent as? SignInIntent.CreateAccount
 
     val onSignedIn: () -> Unit = {
         // The view model outlives the sheet, so start the next one fresh
@@ -67,14 +71,22 @@ fun SignInSheet(
             is SignInIntent.Register -> SignInPurpose.book(intent.title, null)
             else -> null
         }
+        // Opened from a guest's account offer, the sheet names the business they
+        // paid instead ("…to continue with Juniper Line"), led by its mark in Go too.
+        val offerBusiness = createAccount?.businessName?.takeIf { it.isNotBlank() }
         SignInScaffold(
             insets = false,
-            identity = chrome?.let { SignInIdentity.Business(it.name, it.iconUrl) } ?: SignInIdentity.Sessions,
+            identity = chrome?.let { SignInIdentity.Business(it.name, it.iconUrl) }
+                ?: offerBusiness?.let { SignInIdentity.Business(it, createAccount.businessIconUrl) }
+                ?: SignInIdentity.Sessions,
         ) {
             SignInFlowSteps(
                 flow = vm.flow,
                 emailTitle = purpose?.heading(),
-                emailMessage = purpose?.reason() ?: stringResource(if (container.build.passkeys) R.string.auth_prompt else R.string.auth_prompt_code),
+                emailMessage = purpose?.reason()
+                    ?: offerBusiness?.let { stringResource(R.string.guest_account_sign_in_continue, it) }
+                    ?: stringResource(if (container.build.passkeys) R.string.auth_prompt else R.string.auth_prompt_code),
+                createAccountMessage = offerBusiness?.let { stringResource(R.string.guest_account_create_continue, it) },
                 onSignedIn = onSignedIn,
             )
         }

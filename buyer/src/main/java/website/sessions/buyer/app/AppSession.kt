@@ -2,6 +2,7 @@ package website.sessions.buyer.app
 
 import androidx.compose.ui.graphics.toArgb
 import website.sessions.core.push.PushAudience
+import website.sessions.core.util.UiText
 import website.sessions.core.util.rethrowIfCancellation
 import android.content.Context
 import kotlinx.coroutines.CoroutineScope
@@ -29,6 +30,25 @@ sealed interface SignInIntent {
     data class Register(val sessionId: String, val handle: String, val title: String) : SignInIntent
     /** A purchase flow's own reason, which the sheet shows. */
     data class Purpose(val purpose: SignInPurpose) : SignInIntent
+
+    /**
+     * A guest's account, from the offer on their confirmation
+     * ([GuestAccountOffer]): a create-account code has already gone to
+     * [email], so the sheet opens on its code step in create-account mode
+     * for that address, never on a form asking again for what the guest
+     * typed a minute ago. [sendError] is why the code didn't go: the sheet
+     * then opens on the create-account form with the reason. An address that
+     * already has an account got a sign-in code instead; the sheet is the
+     * same either way. [businessName] is who they paid, for the sheet's
+     * "…to continue with" line and its mark.
+     */
+    data class CreateAccount(
+        val email: String,
+        val name: String?,
+        val businessName: String?,
+        val businessIconUrl: String?,
+        val sendError: UiText? = null,
+    ) : SignInIntent
 }
 
 /**

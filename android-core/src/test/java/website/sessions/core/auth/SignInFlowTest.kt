@@ -359,4 +359,104 @@ class SignInFlowTest {
         assertNotNull(flow.state.value.autofillOptions)
         assertEquals(2, backend.calls.count { it == "beginPasskeySignIn:null" })
     }
+
+    @Test
+    fun aGuestsCodeOpensOnTheCodeStepWithoutSendingAgain() = runTest {
+        // The confirmation's account offer already sent the code: the sheet lands on the
+        // code step, creating an account for that address, and sends nothing itself.
+        val backend = FakeBackend()
+        val flow = flow(backend)
+        flow.startOnCreateAccountCode(" guest@example.com ", null)
+
+        val state = flow.state.value
+        assertEquals(SignInFlow.Step.Code, state.step)
+        assertEquals(SignInFlow.Mode.CreateAccount, state.mode)
+        assertEquals("guest@example.com", state.email)
+        assertEquals("", state.name)
+        assertTrue(state.offersSignUpPasskey)
+        assertTrue(backend.calls.isEmpty())
+
+        // Resend asks for the account again, with no invented name.
+        flow.resendCode()
+        assertEquals(listOf("createAccount:guest@example.com:null"), backend.calls)
+
+        var signedIn = false
+        flow.enterCode()
+        flow.verifyCode { signedIn = true }
+        assertTrue(signedIn)
+    }
+
+    @Test
+    fun aGuestsRefusedCodeOpensTheFormWithTheReasonAndNeedsNoName() = runTest {
+        val backend = FakeBackend()
+        val flow = flow(backend)
+        flow.startOnCreateAccountCode("guest@example.com", null, sendError = website.sessions.core.util.UiText.Raw("Slow down"))
+        assertEquals(SignInFlow.Step.CreateAccount, flow.state.value.step)
+        assertEquals(website.sessions.core.util.UiText.Raw("Slow down"), flow.state.value.error)
+
+        // Retried from the form: the guest was never asked for a name, so none is needed.
+        flow.createAccount()
+        assertNull(flow.state.value.nameError)
+        assertEquals(SignInFlow.Step.Code, flow.state.value.step)
+        assertEquals(listOf("createAccount:guest@example.com:null"), backend.calls)
+
+        // An address typed by hand asks for a name as usual.
+        flow.backToEmail()
+        flow.setEmail("someone@example.com")
+        flow.createAccount()
+        assertNotNull(flow.state.value.nameError)
+    }
+
+    @Test
+    fun aGuestsNameRidesTheirCode() = runTest {
+        val backend = FakeBackend()
+        val flow = flow(backend)
+        flow.startOnCreateAccountCode("guest@example.com", " Sam Lee ")
+        assertEquals("Sam Lee", flow.state.value.name)
+        flow.resendCode()
+        assertEquals(listOf("createAccount:guest@example.com:Sam Lee"), backend.calls)
+    }
+
+    @Test
+    fun aWholeCodeWaitsForCreateOnlyWhileThePasskeyIsOnOffer() = runTest {
+        val backend = FakeBackend()
+        val flow = flow(backend)
+
+        // Signing in: the sixth digit submits.
+        flow.setEmail("casey@example.com")
+        flow.sendCode()
+        assertEquals(SignInFlow.Step.Code, flow.state.value.step)
+        assertFalse(flow.state.value.holdsCompleteCode)
+
+        // Creating an account with the passkey card showing: it waits for "Create".
+        flow.reset()
+        flow.startNewAccount()
+        assertTrue(flow.state.value.holdsCompleteCode)
+
+        // A passkey made: nothing left to take first, so the code submits again.
+        flow.createSignUpPasskey(FakeAuthenticator())
+        assertNotNull(flow.state.value.signUpPasskey)
+        assertFalse(flow.state.value.holdsCompleteCode)
+
+        // The guest's code step holds too, while its card is on offer.
+        flow.startOnCreateAccountCode("guest@example.com", null)
+        assertTrue(flow.state.value.holdsCompleteCode)
+
+        // A failed passkey leaves the card (as its failure) on offer: still waiting.
+        flow.createSignUpPasskey(FakeAuthenticator().apply { fail = true })
+        assertNotNull(flow.state.value.signUpPasskeyProblem)
+        assertTrue(flow.state.value.holdsCompleteCode)
+    }
+
+    @Test
+    fun withNoPasskeyCardTheCodeAlwaysSubmits() = runTest {
+        // Sessions Kit, in a business's own app: no card, so nothing to wait for.
+        val backend = FakeBackend()
+        val flow = SignInFlow(TestScope(UnconfinedTestDispatcher(testScheduler)), backend, FakeOffers(), messages, allowsPasskeys = false, now = { now })
+        flow.startNewAccount()
+        assertFalse(flow.state.value.offersSignUpPasskey)
+        assertFalse(flow.state.value.holdsCompleteCode)
+        flow.startOnCreateAccountCode("guest@example.com", null)
+        assertFalse(flow.state.value.holdsCompleteCode)
+    }
 }

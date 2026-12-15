@@ -4,7 +4,6 @@
     <string name="checkout_guest_heading">Vos coordonnées</string>
     <string name="checkout_guest_name">Nom</string>
     <string name="checkout_guest_email">Courriel</string>
-    <string name="checkout_guest_account_note">Nous vous enverrons la confirmation par courriel et créerons un compte Sessions auquel vous pourrez vous connecter plus tard</string>
     <string name="checkout_no_payments">Les paiements ne sont pas disponibles pour cette entreprise pour le moment</string>
     <!-- Product checkout preview and codes -->
     <string name="checkout_apply_code">Appliquer</string>

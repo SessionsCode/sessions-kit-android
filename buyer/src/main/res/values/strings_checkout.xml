@@ -4,7 +4,6 @@
     <string name="checkout_guest_heading">Your details</string>
     <string name="checkout_guest_name">Name</string>
     <string name="checkout_guest_email">Email</string>
-    <string name="checkout_guest_account_note">We’ll email your confirmation, and make you a Sessions account you can sign in to later</string>
     <string name="checkout_no_payments">Payments aren’t available for this business right now</string>
     <!-- Product checkout preview and codes -->
     <string name="checkout_apply_code">Apply</string>

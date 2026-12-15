@@ -10,6 +10,7 @@
     <string name="design_signIn_code_sentTo">Enviamos un código de 6 dígitos a %1$s.</string>
     <string name="design_signIn_code_label">Código de 6 dígitos</string>
     <string name="design_signIn_verify">Iniciar sesión</string>
+    <string name="design_signIn_verifyCreate">Crear</string>
     <string name="design_signIn_paste">Pegar código</string>
     <string name="design_signIn_resend">Reenviar código</string>
     <string name="design_signIn_resendIn">Reenviar en %1$d s</string>

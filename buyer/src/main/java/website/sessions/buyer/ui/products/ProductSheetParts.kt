@@ -1,5 +1,6 @@
 package website.sessions.buyer.ui.products
 
+import website.sessions.buyer.app.CompletedGuest
 import website.sessions.core.design.initials
 import website.sessions.core.design.Avatar
 import androidx.compose.ui.layout.FirstBaseline
@@ -338,6 +339,8 @@ internal data class CompletedProductPurchase(
     val cardLast4: String?,
     val confirmationCode: String? = null,
     val wasGift: Boolean = false,
+    /** Who bought it as a guest (signed out), for the account offer; null for a signed-in purchase. */
+    val guest: CompletedGuest? = null,
 )
 
 /** "Book a class" — in the business's own word ("Get tickets" for shows). */

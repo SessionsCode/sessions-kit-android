@@ -115,6 +115,7 @@ import website.sessions.buyer.ui.util.businessCurrency
 import androidx.compose.material.icons.outlined.HowToReg
 import website.sessions.buyer.data.BookedPayment
 import website.sessions.buyer.data.NextStep
+import website.sessions.buyer.data.TestBookingFate
 import website.sessions.core.design.LocalBrandTheme
 import website.sessions.core.design.LocalToastCenter
 import website.sessions.core.design.SessionsType
@@ -640,6 +641,7 @@ fun WhatHappensNextTimeline(
                     title = step.place?.let { stringResource(R.string.booking_next_check_in, it) }
                         ?: stringResource(R.string.booking_next_check_in_no_place),
                     time = remember(step.at, zone) { formatShortDateTime(step.at, zone) },
+                    detail = testBookingDetail(step.testBooking),
                     last = index == steps.lastIndex,
                     strong = !ringsDoor,
                     ringed = ringsDoor,
@@ -652,6 +654,7 @@ fun WhatHappensNextTimeline(
                     title = step.place?.let { stringResource(R.string.booking_next_show_tickets_at, it) }
                         ?: stringResource(R.string.booking_next_show_tickets),
                     time = remember(step.at, zone) { formatShortDateTime(step.at, zone) },
+                    detail = testBookingDetail(step.testBooking),
                     last = index == steps.lastIndex,
                     ringed = ringsDoor,
                     // The door's map and address, as a check-in's: the place said once, here.
@@ -682,6 +685,14 @@ private fun TurnOnRemindersButton(onClick: () -> Unit) {
     ) {
         Text(stringResource(R.string.booking_next_turn_on), style = SessionsType.captionStrong)
     }
+}
+
+/** The door step's line at a business in test mode: a test booking, no real spot or charge, and when it goes. */
+@Composable
+private fun testBookingDetail(fate: TestBookingFate?): String? = when (fate) {
+    TestBookingFate.Cleared -> stringResource(R.string.booking_next_test_booking_cleared)
+    TestBookingFate.Deleted -> stringResource(R.string.booking_next_test_booking_deleted)
+    null -> null
 }
 
 /**

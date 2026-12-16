@@ -982,6 +982,7 @@ private fun BookingStatusCard(
                     place = detail.location?.name,
                     ticketed = ticketed,
                     reminder = null,
+                    testBooking = detail.testBooking,
                 )
             } else {
                 emptyList()

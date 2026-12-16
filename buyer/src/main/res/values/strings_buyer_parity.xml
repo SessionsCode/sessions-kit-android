@@ -18,6 +18,8 @@
     <string name="booking_confirmation_code_copied">Copied</string>
     <string name="booking_next_confirmation_sent">Confirmation sent</string>
     <string name="booking_next_sent_today">Today</string>
+    <string name="booking_next_test_booking_cleared">A test booking: no real spot or charge, and it’s cleared a week after booking</string>
+    <string name="booking_next_test_booking_deleted">A test booking: no real spot or charge, and it’s deleted with this test business</string>
     <string name="booking_next_free_cancellation">Free cancellation closes</string>
     <!-- ⋮ is the status card's menu, where Cancel booking lives. -->
     <string name="booking_next_free_cancellation_detail">Cancel from the ⋮ menu until then</string>

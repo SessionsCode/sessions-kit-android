@@ -62,7 +62,7 @@ internal object SessionBookingDocuments {
               # Upright key art first: a production's one-sheet; a cover otherwise.
               posterImage { url(width: 400) thumbhash }
               coverImage { url(width: 400) thumbhash }
-              business { id name guestCheckoutEnabled brand { icon { url(width: 96, height: 96) thumbhash } } }
+              business { id name guestCheckoutEnabled brand { icon { url(width: 96, height: 96) thumbhash } } stripe { testRecordClearing } }
               registrationBlocks {
                 __typename
                 ... on TextRegistrationBlock { key label placeholder helperText inputType required filters { kind values } }
@@ -465,6 +465,11 @@ data class BookableSession(
     val availability: String?,
     /** When cancelling stops being free: the booked view's "Free cancellation closes" step. */
     val freeCancellationUntil: Instant? = null,
+    /**
+     * What becomes of the booking at a business in test mode: the booked view's "Test booking" step,
+     * since a free booking had no checkout to say so.
+     */
+    val testBooking: TestBookingFate? = null,
     val soldOut: Boolean,
     val registrationOpen: Boolean,
     val individualsAllowed: Boolean = true,
@@ -1339,6 +1344,7 @@ internal object SeatLayout {
     val name: String,
     val guestCheckoutEnabled: Boolean = false,
     val brand: SessionBusinessBrandDto? = null,
+    val stripe: BusinessStripeClearingDto? = null,
 )
 
 @Serializable internal data class JoinWaitlistBookingDto(val id: Id, val status: String, val waitlistPosition: Int? = null)
@@ -1655,6 +1661,7 @@ internal fun BookableSessionDto.toDomain(me: SessionMeDto? = null, botChallengeS
         price = paymentResolution?.price ?: price,
         availability = availability,
         freeCancellationUntil = freeCancellationUntil,
+        testBooking = TestBookingFate.of(activity.business.stripe?.testRecordClearing),
         soldOut = availability == "soldOut",
         registrationOpen = registration.status == "open",
         individualsAllowed = registration.restrictions.individuals.allowed,

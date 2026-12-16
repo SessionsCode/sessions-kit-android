@@ -14,6 +14,8 @@
     <string name="booking_confirmation_code_copied">Copié</string>
     <string name="booking_next_confirmation_sent">Confirmation envoyée</string>
     <string name="booking_next_sent_today">Aujourd’hui</string>
+    <string name="booking_next_test_booking_cleared">Réservation de test : pas de vraie place ni de vrai paiement, et elle est effacée une semaine après</string>
+    <string name="booking_next_test_booking_deleted">Réservation de test : pas de vraie place ni de vrai paiement, et elle est supprimée avec cette entreprise de test</string>
     <string name="booking_next_free_cancellation">Fin de l’annulation gratuite</string>
     <string name="booking_next_free_cancellation_detail">Annulez depuis le menu ⋮ d’ici là</string>
     <string name="booking_next_check_in">Enregistrement à %1$s</string>

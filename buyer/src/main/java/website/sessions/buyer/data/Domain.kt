@@ -404,6 +404,8 @@ data class SessionDetail(
     val availability: String?,
     /** When cancelling stops being free (`freeCancellationUntil`): the booked card's timeline step. */
     val freeCancellationUntil: Instant? = null,
+    /** What becomes of the booking at a business in test mode: the booked card's "Test booking" step. */
+    val testBooking: TestBookingFate? = null,
     /** The door age rule: the minimum age, when checked at the door (`registration.restrictions.age`). */
     val admissionAge: AdmissionAge = AdmissionAge.None,
     val waitlistEnabled: Boolean,

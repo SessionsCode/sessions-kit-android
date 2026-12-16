@@ -515,7 +515,11 @@ internal fun BillingLineupDto.toBillingLineup() = Lineup(
     val taxAddedAtCheckout: Boolean = false,
     val localization: DetailLocalizationDto? = null,
     val brand: DetailBrandDto? = null,
+    val stripe: BusinessStripeClearingDto? = null,
 )
+
+/** `BusinessStripe.testRecordClearing` as the wire sends it: `cleared`, `kept` or `deleted`. */
+@Serializable internal data class BusinessStripeClearingDto(val testRecordClearing: String? = null)
 @Serializable internal data class DetailLocalizationDto(val currency: String, val timezone: String? = null)
 @Serializable internal data class DetailLocationDto(
     val id: Id,
@@ -746,6 +750,7 @@ internal fun SessionDetailDto.toDetail(): SessionDetail {
         instructors = staff.mapNotNull { assignment -> assignment.staffMember?.toStaffDetail(assignment.role) },
         availability = availability,
         freeCancellationUntil = freeCancellationUntil,
+        testBooking = TestBookingFate.of(activity?.business?.stripe?.testRecordClearing),
         admissionAge = registration?.restrictions?.age.let { AdmissionAge.of(it?.minimumAge, it?.checkedAtDoor == true) },
         waitlistEnabled = registration?.waitlist?.enabled ?: false,
         lineup = lineup?.toBillingLineup()?.takeIf { it.sets.isNotEmpty() },

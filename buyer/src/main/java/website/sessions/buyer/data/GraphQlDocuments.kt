@@ -173,6 +173,8 @@ internal object GraphQlDocuments {
                 name handle taxAddedAtCheckout
                 localization { currency timezone }
                 brand { colorScheme theming { name value } icon { url } }
+                # Test mode that clears its bookings a week on: the booked card's "Test booking" step.
+                stripe { testRecordClearing }
               }
             }
             location { id name address addressCity addressRegion latitude longitude }

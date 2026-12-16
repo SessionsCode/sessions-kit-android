@@ -4521,6 +4521,7 @@ private fun BookingLanded(
                     // A show is entered on its tickets, whatever it sells; a class is checked in to.
                     ticketed = detail.saysTickets,
                     reminder = reminder.step,
+                    testBooking = detail.testBooking,
                 )
                 // The guests' codes ride the check-in step, as the session page's own code does: a
                 // stub with the spot, else the step's QR button and ⋮.

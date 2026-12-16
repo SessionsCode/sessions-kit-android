@@ -114,14 +114,17 @@ sealed interface NextStep {
     /** "Free cancellation closes" at [at], with how to cancel until then. */
     data class FreeCancellationCloses(val at: Instant) : NextStep
 
-    /** "Check in at [place]" (or just "Check in") at the session's start. */
-    data class CheckIn(val at: Instant, val place: String?) : NextStep
+    /**
+     * "Check in at [place]" (or just "Check in") at the session's start. At a business in test mode
+     * whose bookings go away, [testBooking] says so under it: a free booking had no checkout that did.
+     */
+    data class CheckIn(val at: Instant, val place: String?, val testBooking: TestBookingFate? = null) : NextStep
 
     /**
      * A ticketed show is entered on a ticket, not checked in to: "Show your tickets at the door of
-     * [place]" ("…at the door" with no place).
+     * [place]" ("…at the door" with no place). [testBooking] as on [CheckIn].
      */
-    data class ShowTickets(val at: Instant, val place: String? = null) : NextStep
+    data class ShowTickets(val at: Instant, val place: String? = null, val testBooking: TestBookingFate? = null) : NextStep
 }
 
 object WhatHappensNext {
@@ -138,6 +141,8 @@ object WhatHappensNext {
         ticketed: Boolean,
         /** The reminder step's state ([ReminderStep]); null when there is nothing to offer. */
         reminder: ReminderStep? = null,
+        /** What becomes of a booking at a business in test mode: said on the door's step. */
+        testBooking: TestBookingFate? = null,
         now: Instant = Instant.now(),
     ): List<NextStep> = buildList {
         if (justBooked) add(NextStep.ConfirmationSent(tickets = ticketed))
@@ -151,7 +156,29 @@ object WhatHappensNext {
         // A class already started or over has nothing left to check in to, as on iPhone.
         if (startAt != null && startAt.isAfter(now)) {
             val named = place?.takeIf { it.isNotBlank() }
-            add(if (ticketed) NextStep.ShowTickets(startAt, named) else NextStep.CheckIn(startAt, named))
+            add(if (ticketed) NextStep.ShowTickets(startAt, named, testBooking) else NextStep.CheckIn(startAt, named, testBooking))
+        }
+    }
+}
+
+/**
+ * What becomes of a booking at a business in test mode (`BusinessStripe.testRecordClearing`), when it
+ * goes away. A booking that stays (`kept`, or live payments) says nothing.
+ */
+enum class TestBookingFate {
+    /** Cleared a week after it was made. */
+    Cleared,
+
+    /** Deleted with a throwaway test business, a day or two on. */
+    Deleted,
+    ;
+
+    companion object {
+        /** From `testRecordClearing` as the wire sends it. */
+        fun of(testRecordClearing: String?): TestBookingFate? = when (testRecordClearing) {
+            "cleared" -> Cleared
+            "deleted" -> Deleted
+            else -> null
         }
     }
 }

@@ -57,6 +57,28 @@ class BookingConfirmationTest {
         )
     }
 
+    @Test fun aTestModeBookingSaysSoOnTheDoorStepJustBookedOrReopened() {
+        assertEquals(
+            listOf(
+                NextStep.ConfirmationSent(),
+                NextStep.Reminder(on = false),
+                NextStep.CheckIn(start, "Hall", TestBookingFate.Cleared),
+            ),
+            WhatHappensNext.steps(true, null, start, "Hall", ticketed = false, reminder = ReminderStep.Offered, testBooking = TestBookingFate.Cleared, now = now),
+        )
+        assertEquals(
+            listOf(NextStep.CheckIn(start, "Hall", TestBookingFate.Deleted)),
+            WhatHappensNext.steps(false, null, start, "Hall", ticketed = false, testBooking = TestBookingFate.Deleted, now = now),
+        )
+        assertEquals(
+            listOf(NextStep.ShowTickets(start, "Hall", TestBookingFate.Cleared)),
+            WhatHappensNext.steps(false, null, start, "Hall", ticketed = true, testBooking = TestBookingFate.Cleared, now = now),
+        )
+        assertEquals(TestBookingFate.Cleared, TestBookingFate.of("cleared"))
+        assertNull(TestBookingFate.of("kept"))
+        assertNull(TestBookingFate.of(null))
+    }
+
     @Test fun noReminderStepReopenedOrForASessionAlreadyStarted() {
         assertEquals(
             listOf(NextStep.CheckIn(start, "Hall")),

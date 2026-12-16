@@ -14,6 +14,8 @@
     <string name="booking_confirmation_code_copied">Copiado</string>
     <string name="booking_next_confirmation_sent">Confirmación enviada</string>
     <string name="booking_next_sent_today">Hoy</string>
+    <string name="booking_next_test_booking_cleared">Reserva de prueba: sin plaza ni cobro reales, y se borra una semana después de reservar</string>
+    <string name="booking_next_test_booking_deleted">Reserva de prueba: sin plaza ni cobro reales, y se elimina con este negocio de prueba</string>
     <string name="booking_next_free_cancellation">Termina la cancelación gratuita</string>
     <string name="booking_next_free_cancellation_detail">Cancela desde el menú ⋮ hasta entonces</string>
     <string name="booking_next_check_in">Regístrate en %1$s</string>

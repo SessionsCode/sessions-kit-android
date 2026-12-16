@@ -405,26 +405,6 @@ class SessionsRepository(
     // endregion
 
     // region Mapping + helpers
-    /**
-     * A free or fully credit-funded basket comes back completed with no
-     * `checkoutSession`; anything owing carries both, and the purchase is what
-     * [completeCheckout] fulfils after Stripe confirms.
-     */
-    private fun CheckoutPayload.toCheckoutResult(): CheckoutResult {
-        errors.firstOrNull()?.let { return CheckoutResult.Failed(it.message) }
-        val purchase = purchase ?: return CheckoutResult.Failed("")
-        val purchaseId = purchase.id ?: return CheckoutResult.Failed("")
-        val session = checkoutSession ?: return purchase.toCompleted()
-        return CheckoutResult.NeedsPayment(session.clientSecret, purchaseId, session.stripeAccountId, purchase.confirmationCode)
-    }
-
-    /** A purchase that booked places reads as a booking; otherwise as a purchase. */
-    private fun PurchaseLite.toCompleted(): CheckoutResult {
-        val booking = bookings.firstOrNull()
-            ?: return CheckoutResult.Purchased(id, confirmationCode)
-        return CheckoutResult.Booked(booking.id, booking.status, booking.waitlistPosition)
-    }
-
     private fun List<OperationError>.throwIfPresent() {
         if (isNotEmpty()) throw OperationException(this)
     }

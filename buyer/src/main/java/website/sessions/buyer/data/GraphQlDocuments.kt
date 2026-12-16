@@ -462,7 +462,7 @@ internal object GraphQlDocuments {
             attribution: ${'$'}attribution
           ) {
             purchase {
-              id status
+              id status confirmationCode
               bookings { id status waitlistPosition }
             }
             checkoutSession { clientSecret stripeAccountId }
@@ -480,7 +480,7 @@ internal object GraphQlDocuments {
         mutation CompleteCheckout(${'$'}purchase: ID!) {
           completePurchase(purchase: ${'$'}purchase) {
             purchase {
-              id status
+              id status confirmationCode
               bookings { id status waitlistPosition }
             }
             errors { field message }

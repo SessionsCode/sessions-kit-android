@@ -1165,7 +1165,10 @@ internal fun ChallengeRegistrationDto.toChallengeItem(): ChallengeItem? {
 @Serializable internal data class PurchaseLite(
     val id: Id? = null,
     val status: String? = null,
-    /** The order's code; only the product mint asks for it. */
+    /**
+     * The order's code, for a bought product's payment card (its ⋮ copies it): the product mint
+     * and its completion ask for it, as iPhone's `ProductCheckoutMutation` does.
+     */
     val confirmationCode: String? = null,
     val bookings: List<BookingLite> = emptyList(),
 )
@@ -1174,6 +1177,28 @@ internal fun ChallengeRegistrationDto.toChallengeItem(): ChallengeItem? {
     val status: String? = null,
     val waitlistPosition: Int? = null,
 )
+
+/**
+ * A free or fully credit-funded basket comes back completed with no `checkoutSession`; anything
+ * owing carries both, and the purchase is what `completeCheckout` fulfils after Stripe confirms.
+ */
+internal fun CheckoutPayload.toCheckoutResult(): CheckoutResult {
+    errors.firstOrNull()?.let { return CheckoutResult.Failed(it.message) }
+    val purchase = purchase ?: return CheckoutResult.Failed("")
+    val purchaseId = purchase.id ?: return CheckoutResult.Failed("")
+    val session = checkoutSession ?: return purchase.toCompleted()
+    return CheckoutResult.NeedsPayment(session.clientSecret, purchaseId, session.stripeAccountId, purchase.shownCode)
+}
+
+/** A purchase that booked places reads as a booking; otherwise as a purchase, with its code. */
+internal fun PurchaseLite.toCompleted(): CheckoutResult {
+    val booking = bookings.firstOrNull()
+        ?: return CheckoutResult.Purchased(id, shownCode)
+    return CheckoutResult.Booked(booking.id, booking.status, booking.waitlistPosition)
+}
+
+/** The code to show, never a blank one. */
+private val PurchaseLite.shownCode: String? get() = confirmationCode?.takeIf { it.isNotBlank() }
 
 @Serializable internal data class CheckoutData(val checkout: CheckoutPayload)
 

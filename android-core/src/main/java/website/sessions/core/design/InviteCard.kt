@@ -36,13 +36,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import website.sessions.core.R
 
 /**
  * An invitation that rides along with a step that owns the primary action:
@@ -99,6 +102,7 @@ fun SessionsInviteCard(
     // Half the theme's text: the tone is a business's accent, and a light one
     // mixed any lighter misses 4.5:1 on the strip.
     val ink = lerp(brand.surfacePrimaryText, tone, 0.5f)
+    val loadingLabel = stringResource(R.string.design_loading)
 
     Column(
         modifier
@@ -128,6 +132,9 @@ fun SessionsInviteCard(
                 role = Role.Button,
                 onClick = onAction,
             )
+            // TalkBack hears the card is busy, not just "disabled", while
+            // what it started is on its way (iOS reads "Loading" here too).
+            .semantics { if (loading) stateDescription = loadingLabel }
             .padding(Spacing.lg),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {

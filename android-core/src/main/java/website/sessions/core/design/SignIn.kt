@@ -296,7 +296,8 @@ private fun SignInIdentityMark(identity: SignInIdentity) {
             // `AccountConnectionMark`. A soft ring of the accent leaves the
             // badge every few seconds, the way a live link pings.
             is SignInIdentity.Business -> Box(Modifier.padding(bottom = 6.dp)) {
-                val shape = RoundedCornerShape(16.dp)
+                // The avatar's own corner, so the glow and hairline sit on it.
+                val shape = RoundedCornerShape(minOf(72.dp * 0.28f, brand.radii.round))
                 Avatar(
                     imageUrl = identity.iconUrl,
                     initials = initials(identity.name),

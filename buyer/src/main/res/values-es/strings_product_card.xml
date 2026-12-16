@@ -33,14 +33,10 @@
     <string name="product_card_checkout_pay">Pagar</string>
     <string name="product_card_checkout_show_summary">Muestra el resumen del pedido</string>
     <string name="product_card_checkout_title">Pago</string>
-    <string name="product_card_purchased_book_detail_membership">Elige un horario. Tu membresía se aplica al reservar.</string>
-    <string name="product_card_purchased_book_detail_pass">Elige un horario. Tu pase se aplica al reservar.</string>
     <string name="product_card_purchased_confirmation_sent">Confirmación enviada</string>
     <string name="product_card_purchased_confirmation_sent_detail">Tu recibo está en tu correo</string>
     <string name="product_card_purchased_gift_sent">Regalo en camino</string>
     <string name="product_card_purchased_gift_sent_detail">Se lo enviamos por correo en la fecha elegida</string>
-    <string name="product_card_purchased_paid_on">%1$s con</string>
-    <string name="product_card_purchased_paid_on_card">%1$s con %2$s terminada en %3$s</string>
     <string name="product_card_purchased_title">Compra confirmada</string>
     <string name="product_card_tag_gift_sent">Regalo enviado</string>
     <string name="product_card_tag_purchased">Comprado</string>

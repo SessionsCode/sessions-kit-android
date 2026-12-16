@@ -735,9 +735,26 @@ internal fun TimelineRow(
      * ringed in the accent, so the title and line sit in the same column as every other step's.
      */
     face: Pair<String?, String>? = null,
+    /**
+     * The step as a way to do what it names ("Book a class with your pass"): the whole row taps,
+     * one TalkBack button, with a trailing chevron saying so — the same action as the sheet's
+     * primary button, so the step and the bar never disagree. Null keeps the step a status row.
+     */
+    onClick: (() -> Unit)? = null,
 ) {
     val brand = LocalBrandTheme.current
     val density = LocalDensity.current
+    // A step that goes somewhere ends on the About row's chevron, where a step's own buttons sit.
+    val chevron: (@Composable () -> Unit)? = if (onClick == null) null else {
+        {
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = brand.surfacePrimaryTextSubdued,
+            )
+        }
+    }
+    val trailingContent = trailing ?: chevron
     // The title's first line and the marker share one centre: whichever is shorter is let down by
     // half the difference (a large font scale makes the line the taller).
     val line = if (lead) TimelineLeadTitleLine else TimelineTitleLine
@@ -747,7 +764,19 @@ internal fun TimelineRow(
     val markerInset = ((titleLine - iconSize) / 2).coerceAtLeast(0.dp)
     // Still ahead and asking nothing yet (free cancellation closing): an outlined marker, a quieter title.
     val upcoming = !past && !strong && !ringed && face == null
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min)
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(role = Role.Button, onClick = onClick).semantics(mergeDescendants = true) {}
+                } else {
+                    Modifier
+                },
+            ),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+    ) {
         Column(Modifier.width(TimelineColumn).fillMaxHeight().padding(top = markerInset), horizontalAlignment = Alignment.CenterHorizontally) {
             if (face != null) {
                 Avatar(
@@ -842,7 +871,7 @@ internal fun TimelineRow(
                     time?.let { Text(it, style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued) }
                     detail?.let { Text(it, style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued) }
                 }
-                trailing?.let {
+                trailingContent?.let {
                     // Its 48dp targets centred on the title's first line (and so the marker), taking
                     // only that line's height, so they never push the title or the next step down.
                     Box(

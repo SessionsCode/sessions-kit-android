@@ -33,14 +33,10 @@
     <string name="product_card_checkout_pay">Pay</string>
     <string name="product_card_checkout_show_summary">Shows the order summary</string>
     <string name="product_card_checkout_title">Checkout</string>
-    <string name="product_card_purchased_book_detail_membership">Pick a time on the schedule. Your membership is applied when you book.</string>
-    <string name="product_card_purchased_book_detail_pass">Pick a time on the schedule. Your pass is applied when you book.</string>
     <string name="product_card_purchased_confirmation_sent">Confirmation sent</string>
     <string name="product_card_purchased_confirmation_sent_detail">Your receipt is in your email</string>
     <string name="product_card_purchased_gift_sent">Gift on its way</string>
     <string name="product_card_purchased_gift_sent_detail">We email it to them when it\'s due</string>
-    <string name="product_card_purchased_paid_on">%1$s on</string>
-    <string name="product_card_purchased_paid_on_card">%1$s on %2$s ending in %3$s</string>
     <string name="product_card_purchased_title">Purchase confirmed</string>
     <string name="product_card_tag_gift_sent">Gift sent</string>
     <string name="product_card_tag_purchased">Purchased</string>

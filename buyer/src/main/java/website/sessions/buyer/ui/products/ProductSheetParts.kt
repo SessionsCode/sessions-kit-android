@@ -1,5 +1,10 @@
 package website.sessions.buyer.ui.products
 
+import website.sessions.core.util.UiText
+import website.sessions.buyer.ui.session.TimelineRow
+import website.sessions.buyer.ui.session.BookedPaymentChip
+import website.sessions.buyer.data.PaidCard
+import website.sessions.buyer.data.BookedPaymentChipLine
 import website.sessions.buyer.app.CompletedGuest
 import website.sessions.core.design.initials
 import website.sessions.core.design.Avatar
@@ -16,7 +21,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -31,7 +35,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.ConfirmationNumber
-import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.GridView
@@ -41,10 +44,8 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,16 +53,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
@@ -79,12 +76,12 @@ import website.sessions.buyer.data.ProductKind
 import website.sessions.buyer.data.shopPrice
 import website.sessions.buyer.data.billingCycleOf
 import website.sessions.buyer.data.shopBilledNote
-import website.sessions.core.design.CardBrandIcon
-import website.sessions.core.design.CardBrandTone
+import website.sessions.buyer.data.ShopBoardCopy
+import website.sessions.buyer.data.shopRowMeta
+import website.sessions.buyer.data.toShopItem
 import website.sessions.core.design.FactsLine
 import website.sessions.core.design.LocalBrandTheme
 import website.sessions.core.design.PriceText
-import website.sessions.core.design.cardBrandLabel
 import website.sessions.core.design.StatusBadge
 import website.sessions.core.design.StatusTone
 import website.sessions.core.design.ProductCardFace
@@ -95,7 +92,6 @@ import website.sessions.core.design.ProductMiniCard
 import website.sessions.core.design.ProductMiniCardSize
 import website.sessions.core.design.SessionsType
 import website.sessions.core.design.Spacing
-import website.sessions.core.orders.maskedLastFour
 import website.sessions.core.util.Money
 import website.sessions.core.vocabulary.LocalVocabulary
 import website.sessions.core.vocabulary.SessionTerm
@@ -334,7 +330,13 @@ internal fun ProductFactList(facts: List<ProductFact>) {
 
 /** A product purchase that went through, as its sheet shows it. */
 internal data class CompletedProductPurchase(
+    /** What the card was charged: the order's total less any gift card. */
     val amount: Int,
+    /**
+     * The order's total, which the bought view's "Paid" line shows when no card it knows paid (a
+     * gift card covered it, or a live card form reports none back) — the web's `purchasedPaymentLines`.
+     */
+    val total: Int = amount,
     val cardBrand: String?,
     val cardLast4: String?,
     val confirmationCode: String? = null,
@@ -387,125 +389,66 @@ internal fun boughtTag(product: Product, completed: CompletedProductPurchase): S
 )
 
 /**
- * The purchase, as a booked session shows its booking: the check ("Purchase confirmed"), what
- * paid ("$446.35 on [visa] •••• 4242"), the confirmation code as a quiet line with copy, then "What's
- * next" on the same rail — the confirmation sent, and booking with it, emphasized with its button.
+ * The purchase, as a booked session shows its booking, on the booked sheet's own timeline
+ * ([TimelineRow]): the check ("Purchase confirmed") with what paid and the confirmation code on the
+ * booked step's payment card ([BookedPaymentChip]), then "What's next" on the same rail — the
+ * confirmation sent, and "Book a class with your pass" as a row that taps through to the schedule
+ * behind a trailing chevron: [onBook], the sheet's own primary action. iPhone's `ProductPurchasedArea`.
  */
 @Composable
 internal fun ProductPurchasedArea(product: Product, completed: CompletedProductPurchase, currency: String, onBook: (() -> Unit)?) {
-    val brand = LocalBrandTheme.current
     val term = LocalVocabulary.current.session
     val books = (product.kind == ProductKind.Pass || product.kind == ProductKind.Membership) && !completed.wasGift
-    val clipboard = LocalClipboardManager.current
-    val reduce = website.sessions.core.design.rememberReduceMotion()
-    var arrived by remember { mutableStateOf(reduce) }
-    LaunchedEffect(Unit) { arrived = true }
-    val scale by androidx.compose.animation.core.animateFloatAsState(
-        if (arrived) 1f else 0.4f,
-        androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 300f),
-        label = "check",
-    )
     Column {
-        TimelineStep(continues = true, medallion = {
-            Box(
-                Modifier.size(32.dp).graphicsScale(scale).clip(CircleShape).background(brand.accent),
-                contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Filled.Check, contentDescription = null, tint = brand.accentOn, modifier = Modifier.size(18.dp)) }
-        }) {
-            Text(stringResource(R.string.product_card_purchased_title), style = SessionsType.sectionTitle, color = brand.surfacePrimaryText)
-            val amount = Money.format(completed.amount, currency)
-            if (completed.cardBrand != null && completed.cardLast4 != null) {
-                // "$446.35 on [visa] •••• 4242", read as one sentence: "$446.35 on Visa ending in 4242".
-                val ink = brand.surfacePrimaryTextSubdued
-                val spoken = stringResource(R.string.product_card_purchased_paid_on_card, amount, cardBrandLabel(completed.cardBrand), completed.cardLast4)
-                Row(
-                    Modifier.clearAndSetSemantics { contentDescription = spoken },
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(stringResource(R.string.product_card_purchased_paid_on, amount), style = SessionsType.rowSubtitle, color = ink)
-                    CardBrandIcon(completed.cardBrand, height = 12.dp, tone = CardBrandTone.Mono(ink))
-                    Text(maskedLastFour(completed.cardLast4), style = SessionsType.rowSubtitle, color = ink)
+        TimelineRow(
+            icon = Icons.Filled.Check,
+            title = stringResource(R.string.product_card_purchased_title),
+            last = false,
+            strong = true,
+            lead = true,
+            extra = purchasePaymentLines(completed, currency).let { lines ->
+                if (lines.isEmpty() && completed.confirmationCode == null) {
+                    null
+                } else {
+                    { BookedPaymentChip(lines = lines, code = completed.confirmationCode, receiptUrl = null) }
                 }
-            } else {
-                Text(amount, style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued)
-            }
-            completed.confirmationCode?.let { code ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "${stringResource(R.string.booking_confirmation_code_eyebrow)} $code",
-                        style = SessionsType.rowSubtitle.copy(fontFamily = FontFamily.Monospace),
-                        color = brand.surfacePrimaryTextSubdued,
-                    )
-                    IconButton(onClick = { clipboard.setText(AnnotatedString(code)) }) {
-                        Icon(Icons.Outlined.ContentCopy, contentDescription = stringResource(R.string.booking_confirmation_code_copy), tint = brand.surfacePrimaryTextSubdued, modifier = Modifier.size(16.dp))
-                    }
-                }
-            }
-        }
-        TimelineStep(continues = books, medallion = { PlainMedallion(Icons.Outlined.Email) }) {
-            Text(
-                stringResource(if (completed.wasGift) R.string.product_card_purchased_gift_sent else R.string.product_card_purchased_confirmation_sent),
-                style = SessionsType.rowTitleStrong,
-                color = brand.surfacePrimaryText,
-            )
-            Text(
-                stringResource(if (completed.wasGift) R.string.product_card_purchased_gift_sent_detail else R.string.product_card_purchased_confirmation_sent_detail),
-                style = SessionsType.caption,
-                color = brand.surfacePrimaryTextSubdued,
-            )
-        }
+            },
+        )
+        TimelineRow(
+            icon = Icons.Outlined.Email,
+            title = stringResource(if (completed.wasGift) R.string.product_card_purchased_gift_sent else R.string.product_card_purchased_confirmation_sent),
+            detail = stringResource(if (completed.wasGift) R.string.product_card_purchased_gift_sent_detail else R.string.product_card_purchased_confirmation_sent_detail),
+            last = !books,
+            past = true,
+        )
         if (books) {
-            TimelineStep(continues = false, medallion = {
-                Box(
-                    Modifier.size(32.dp).clip(CircleShape).background(brand.surfacePrimaryBackground).border(1.5.dp, brand.accent, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) { Icon(Icons.Outlined.CalendarMonth, contentDescription = null, tint = brand.accentText, modifier = Modifier.size(16.dp)) }
-            }) {
-                Text(bookWithLabel(term, product.kind == ProductKind.Membership), style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText)
-                Text(
-                    stringResource(if (product.kind == ProductKind.Membership) R.string.product_card_purchased_book_detail_membership else R.string.product_card_purchased_book_detail_pass),
-                    style = SessionsType.caption,
-                    color = brand.surfacePrimaryTextSubdued,
-                )
-                if (onBook != null) {
-                    Spacer(Modifier.height(Spacing.xs))
-                    website.sessions.core.design.SessionsButton(
-                        bookLabel(term),
-                        onClick = onBook,
-                        variant = website.sessions.core.design.ButtonVariant.Secondary,
-                        fullWidth = false,
-                    )
-                }
-            }
+            TimelineRow(
+                icon = Icons.Outlined.CalendarMonth,
+                title = bookWithLabel(term, product.kind == ProductKind.Membership),
+                last = true,
+                ringed = true,
+                onClick = onBook,
+            )
         }
     }
 }
 
-private fun Modifier.graphicsScale(scale: Float) = this.graphicsLayer { scaleX = scale; scaleY = scale }
-
-@Composable
-private fun PlainMedallion(icon: ImageVector) {
-    val brand = LocalBrandTheme.current
-    Box(
-        Modifier.size(32.dp).clip(CircleShape).background(brand.surfaceSecondaryBackground).border(1.dp, brand.surfacePrimaryBorder, CircleShape),
-        contentAlignment = Alignment.Center,
-    ) { Icon(icon, contentDescription = null, tint = brand.surfacePrimaryTextSubdued, modifier = Modifier.size(16.dp)) }
-}
-
-/** One step of the purchased timeline: the medallion in the leading column, the rail under it. */
-@Composable
-private fun TimelineStep(continues: Boolean, medallion: @Composable () -> Unit, content: @Composable () -> Unit) {
-    val brand = LocalBrandTheme.current
-    Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            medallion()
-            if (continues) {
-                Box(Modifier.width(2.dp).weight(1f).background(brand.surfacePrimaryText.copy(alpha = 0.15f)))
-            }
-        }
-        Column(Modifier.weight(1f).padding(top = 4.dp, bottom = Spacing.lg), verticalArrangement = Arrangement.spacedBy(2.dp)) { content() }
+/**
+ * What paid, as the payment card's one line — the web's `purchasedPaymentLines`: the card that paid —
+ * its tile, "•••• 4242" and what it was charged (gift-card credit came off first) — or, where this
+ * client doesn't know the card or no card was charged (a gift card covered it), one "Paid" line with
+ * the order's total; nothing for a free purchase, where the card carries the code alone.
+ */
+internal fun purchasePaymentLines(completed: CompletedProductPurchase, currency: String): List<BookedPaymentChipLine> {
+    if (completed.total <= 0) return emptyList()
+    val brand = completed.cardBrand
+    val last4 = completed.cardLast4
+    if (completed.amount > 0 && brand != null && last4 != null) {
+        return listOf(PaidCard(brand, last4, amount = completed.amount).chipLine(Money.format(completed.amount, currency)))
     }
+    return listOf(
+        BookedPaymentChipLine(id = "paid", method = null, label = UiText.Res(R.string.session_booking_paid_label), amount = Money.format(completed.total, currency)),
+    )
 }
 
 /** The checkout's head: the product's small card, its name, "Pass · Harbour Yoga Downtown". */
@@ -649,12 +592,17 @@ internal fun aboutHeading(kind: ProductKind): String = stringResource(
 
 /**
  * Bought, the product's details step back behind one row, as a booked class's do (the booked
- * sheet's `AboutSessionRow`): "About this pass", the start of its description, and a chevron into
- * the sheet holding the rest. One TalkBack stop.
+ * sheet's `AboutSessionRow`): "About this pass", its [aboutLine] under it, and a chevron into the
+ * sheet holding the rest. One TalkBack stop.
  */
 @Composable
-internal fun AboutProductRow(kind: ProductKind, preview: String?, onClick: () -> Unit) {
+internal fun AboutProductRow(product: Product, currency: String, zone: ZoneId, onClick: () -> Unit) {
     val brand = LocalBrandTheme.current
+    val shopCopy = rememberShopBoardCopy()
+    val facts = remember(product, currency, zone, shopCopy) {
+        aboutFacts(product, shopCopy, { Money.format(it, currency) }, zone, Instant.now())
+    }
+    val line = product.description?.let(::plainMarkdown)?.takeIf { it.isNotBlank() } ?: facts ?: cardKindLabel(product.kind)
     Row(
         Modifier
             .fillMaxWidth()
@@ -666,14 +614,24 @@ internal fun AboutProductRow(kind: ProductKind, preview: String?, onClick: () ->
         horizontalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(aboutHeading(kind), style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText)
-            preview?.takeIf { it.isNotBlank() }?.let {
+            Text(aboutHeading(product.kind), style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText)
+            line?.let {
                 Text(it, style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = brand.surfacePrimaryTextSubdued)
     }
 }
+
+/**
+ * The About row's secondary text without a description — the web's `aboutSubtitle` fallback: the
+ * shop's own facts for it, as its price-board row says them ([shopRowMeta]: "5 classes · Use within
+ * 3 months · $2.00/class", a membership's allowance and minimum term), in checkout's [money] as the
+ * web's are. Null when the board has no facts for it (a gift card, goods), where the row says what
+ * it is instead.
+ */
+internal fun aboutFacts(product: Product, copy: ShopBoardCopy, money: (Int) -> String, zone: ZoneId, now: Instant): String? =
+    shopRowMeta(product.toShopItem(), copy, money, zone, now).ifBlank { null }
 
 /** The product's photos beyond its card, after the description. */
 @Composable

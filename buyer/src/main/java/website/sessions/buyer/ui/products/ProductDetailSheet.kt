@@ -390,6 +390,7 @@ fun ProductDetailSheet(
         val paysByCard = showsCardPayment(unavailable, preview?.amountDue)
         completed = CompletedProductPurchase(
             amount = preview?.amountDue ?: product.effectivePriceSubunits,
+            total = preview?.total ?: product.effectivePriceSubunits,
             cardBrand = if (testMode && paysByCard) testCard.brand else null,
             cardLast4 = if (testMode && paysByCard) testCard.last4 else null,
             confirmationCode = confirmationCode,
@@ -763,11 +764,16 @@ fun ProductDetailSheet(
                         ) {
                             val done = completed
                             if (done != null) {
+                                // The Book step taps through to the schedule, as the bar's button does.
                                 ProductPurchasedArea(product, done, currency, if (books) bookAndClose else null)
                                 // Bought as a guest: their Sessions account, a tap away.
                                 GuestAccountOfferCard(done.guest, GuestAccountOfferKind.Purchase, chrome?.name, iconUrl)
-                                HorizontalDivider(color = brand.surfacePrimaryText.copy(alpha = 0.1f))
-                                AboutProductRow(product.kind, product.description?.let(::plainMarkdown), onClick = { showsMore = true })
+                                // "About this pass" between hairlines, as a booked class's About row sits.
+                                Column {
+                                    HorizontalDivider(color = brand.surfacePrimaryText.copy(alpha = 0.1f))
+                                    AboutProductRow(product, currency, zone, onClick = { showsMore = true })
+                                    HorizontalDivider(color = brand.surfacePrimaryText.copy(alpha = 0.1f))
+                                }
                             } else {
                                 ProductDetailPrice(product, currency, taxNote, minimumTerm?.let(shopCopy::minimumTerm), spokenListPrice)
                                 // What it is, then what it includes: the description leads the facts.
@@ -1058,7 +1064,7 @@ private fun ProductHeading(
 }
 
 /** Markdown as one plain run, for the bought view's three-line preview. */
-private fun plainMarkdown(markdown: String): String =
+internal fun plainMarkdown(markdown: String): String =
     markdown.replace(Regex("(?m)^\\s*[-*+]\\s+"), "").replace(Regex("[#*_`>]+"), "").replace(Regex("\\[([^\\]]*)\\]\\([^)]*\\)"), "$1").replace(Regex("\\s+"), " ").trim()
 
 /** The order itemized, in the bar's tray: the product's line with its small card, then what the server priced it at. */

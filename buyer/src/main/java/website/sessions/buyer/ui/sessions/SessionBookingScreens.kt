@@ -4314,7 +4314,7 @@ private fun SeatMap(s: SessionBookingViewModel.State, onTap: (Seat) -> Unit) {
                             Seat.State.Withheld -> SpotMapSpot.State.Withheld
                         },
                     )
-                    drawMapSpot(spot, point(seat.x, seat.y), scale.toFloat(), brand, measurer)
+                    drawMapSpot(spot, point(seat.x, seat.y), scale.toFloat(), brand, measurer, zoom)
                     // Not for sale: a disc keeps its faint ring so it reads apart from a taken seat;
                     // a drawn seat is told apart by its fainter fill alone, as on the web map.
                     if (seat.state == Seat.State.Withheld && seat.icon == null) {

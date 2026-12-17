@@ -244,6 +244,72 @@ object SpotMapPartyLayout {
         )
     }
 
+    /** The most a close-up widens to give the capsule floor of its own: the web's `CAPSULE_ROOM_MAX_GROWTH`. */
+    const val CAPSULE_ROOM_MAX_GROWTH = 1.25f
+
+    /**
+     * The close-up moved so its spare floor sits under the capsule — the web's `clearCapsule`. A
+     * close-up wider than the room it shows (a narrow house on a wide card) centred the room with
+     * floor either side, and the capsule in its corner covered the room's last column. The room
+     * moves away from the capsule's side, its ring kept, until the capsule sits over floor; a
+     * little short of floor, the close-up widens (up to [CAPSULE_ROOM_MAX_GROWTH], never to the
+     * room's whole depth) so it fits. The same down the card when moving across doesn't clear it.
+     */
+    fun clearCapsule(view: MapFrame, room: MapFrame, pitch: Float, corner: PartyCorner, across: Float, down: Float): MapFrame {
+        if (pitch <= 0f || view.width <= 0f || view.height <= 0f) return view
+        val around = pitch * AROUND_PITCHES
+        val trailing = corner == PartyCorner.TopRight || corner == PartyCorner.BottomRight
+        val lower = corner == PartyCorner.BottomLeft || corner == PartyCorner.BottomRight
+        var moved = view
+        val x = clearAxis(view.x, view.width, view.y, view.height, room.x, room.width, room.y, room.height, around, across, trailing)
+        if (x != null) moved = MapFrame(x.start, x.cross, x.size, x.crossSize)
+        if (x?.cleared != true) {
+            clearAxis(moved.y, moved.height, moved.x, moved.width, room.y, room.height, room.x, room.width, around, down, lower)?.let {
+                moved = MapFrame(it.cross, it.start, it.crossSize, it.size)
+            }
+        }
+        return moved
+    }
+
+    private class ClearedAxis(val start: Float, val size: Float, val cross: Float, val crossSize: Float, val cleared: Boolean)
+
+    /**
+     * One axis of [clearCapsule]: the close-up along it (and the cross axis, which grows with it)
+     * moved so the room ends short of the capsule's [share] at the [end] of the picture, or starts
+     * past it at the start, as far as its floor allows. Null with no floor to spare along it.
+     */
+    private fun clearAxis(
+        start: Float, size: Float, crossStart: Float, crossSize: Float,
+        roomStart: Float, roomSize: Float, roomCrossStart: Float, roomCrossSize: Float,
+        around: Float, share: Float, end: Boolean,
+    ): ClearedAxis? {
+        val grownStart = roomStart - around
+        val grownSize = roomSize + around * 2
+        if (size <= grownSize || share >= 1f) return null
+        val needed = (roomSize + around) / (1 - share)
+        var newSize = size
+        var newCrossSize = crossSize
+        var newCrossStart = crossStart
+        if (needed > size) {
+            val growth = needed / size
+            val grownCrossStart = roomCrossStart - around
+            val grownCrossSize = roomCrossSize + around * 2
+            // Short of floor by more than the close-up may grow: it only moves.
+            if (growth <= CAPSULE_ROOM_MAX_GROWTH && crossSize * growth < grownCrossSize) {
+                newSize = needed
+                newCrossSize = crossSize * growth
+                val center = crossStart + crossSize / 2
+                newCrossStart = min(max(center - newCrossSize / 2, grownCrossStart), grownCrossStart + grownCrossSize - newCrossSize)
+            }
+        }
+        val at = if (end) {
+            min(grownStart, max(start, roomStart + roomSize - newSize * (1 - share)))
+        } else {
+            max(grownStart + grownSize - newSize, min(start, roomStart - newSize * share))
+        }
+        return ClearedAxis(at, newSize, newCrossStart, newCrossSize, newSize >= needed - 1e-4f)
+    }
+
     /** How deep the close-up's fade runs, in spot pitches: the web's `FADE_PITCHES`. */
     private const val FADE_PITCHES = 1.3f
 
@@ -616,13 +682,10 @@ fun BookedMapCard(
         // front at the top, whatever the card's shape.
         val turned = !fill && !closeUp && SpotMapPartyLayout.shouldTurn(frame, fullWidth - roomInset * 2, fullHeight - roomInset * 2)
         val roomView = if (turned) frame.turned() else frame
-        val shownSpots = (if (turned) SpotMapPartyLayout.turn(spots) else spots).map { spot ->
-            val party = bareSpotId(spot.id) in lit
-            spot.copy(state = if (party) SpotMapSpot.State.Selected else SpotMapSpot.State.Unavailable)
-        }
+        val shownSpots = bookedPictureSpots(if (turned) SpotMapPartyLayout.turn(spots) else spots, lit)
         // The close-up is cut from the room as drawn, edge to edge: the spots it cuts are cut by
         // the card, not by a margin inside it.
-        val zoomed = if (closeUp) {
+        val framed = if (closeUp) {
             SpotMapPartyLayout.closeUp(
                 roomView,
                 SpotMapPartyLayout.partyBounds(shownSpots, lit),
@@ -633,6 +696,18 @@ fun BookedMapCard(
             )
         } else {
             roomView
+        }
+        val partySpots = shownSpots.filter { bareSpotId(it.id) in lit }
+        val capsuleAcross = (SpotMapPartyLayout.CAPSULE_WIDTH_DP * density.density / fullWidth).coerceIn(0f, 1f)
+        val capsuleDown = (SpotMapPartyLayout.CAPSULE_HEIGHT_DP * density.density / fullHeight).coerceIn(0f, 1f)
+        val partyPitch = SpotMapPartyLayout.pitch(shownSpots, lit)
+        val framedCorner = SpotMapPartyLayout.capsuleCorner(partySpots.map { it.x to it.y }, framed, partyPitch, capsuleAcross, capsuleDown)
+        // A close-up with floor to spare puts it under the capsule, so the capsule covers no seat
+        // (the web's `clearCapsule`).
+        val zoomed = if (framed != roomView) {
+            SpotMapPartyLayout.clearCapsule(framed, roomView, partyPitch, framedCorner, capsuleAcross, capsuleDown)
+        } else {
+            framed
         }
         val view = zoomed
         val inset = if (zoomed != roomView || fill) 0f else roomInset
@@ -665,7 +740,6 @@ fun BookedMapCard(
         // just inside the faded edge), so it reads as a corner of the house: the web's
         // `closeUpFade` and `closeUpRowLabels`. Everything here is in the drawn (turned) frame.
         val cutFromRoom = zoomed != roomView
-        val partySpots = shownSpots.filter { bareSpotId(it.id) in lit }
         val pitch = if (cutFromRoom) SpotMapPartyLayout.pitch(shownSpots, lit) else 0f
         val fade = if (cutFromRoom) {
             SpotMapPartyLayout.closeUpFade(view, roomView, pitch, SpotMapPartyLayout.partyBounds(shownSpots, lit))
@@ -717,13 +791,8 @@ fun BookedMapCard(
             }
             if (!placeholder) SpotOccupantFaces(shownSpots, partyOccupants, geometry)
         }
-        val corner = SpotMapPartyLayout.capsuleCorner(
-            partySpots.map { it.x to it.y },
-            view,
-            SpotMapPartyLayout.pitch(shownSpots, lit),
-            across = (SpotMapPartyLayout.CAPSULE_WIDTH_DP * density.density / fullWidth).coerceIn(0f, 1f),
-            down = (SpotMapPartyLayout.CAPSULE_HEIGHT_DP * density.density / fullHeight).coerceIn(0f, 1f),
-        )
+        // Worked out on the close-up as framed: moving it for the capsule never brings the party under it.
+        val corner = framedCorner
         if (!placeholder) {
             // Faces and labels in the order the picture draws the party's seats, after any turn.
             PartyCapsule(
@@ -756,6 +825,20 @@ private fun DrawScope.drawCloseUpFade(fade: CloseUpFade, view: MapFrame, geometr
             blendMode = BlendMode.DstIn,
         )
     }
+}
+
+/**
+ * The room's spots as a booked picture draws them: the party's ([lit], bare ids) as picked, every
+ * other one in one quiet tone, and no step-free or companion badges: they help a person choose a
+ * seat, and on a picture of seats already booked they only crowd the faces. A wheelchair space
+ * stays a space. The card's own description says who sits where.
+ */
+internal fun bookedPictureSpots(spots: List<SpotMapSpot>, lit: Set<String>): List<SpotMapSpot> = spots.map { spot ->
+    spot.copy(
+        state = if (bareSpotId(spot.id) in lit) SpotMapSpot.State.Selected else SpotMapSpot.State.Unavailable,
+        accessible = false,
+        companion = false,
+    )
 }
 
 /** The party over the map: up to three faces, "+N", and the places they hold, on a small frosted tag. */

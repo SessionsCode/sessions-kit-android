@@ -175,8 +175,11 @@ internal fun BookedPartyMapArea(
     // real outline rather than an empty box.
     var outline by remember(sessionId) { mutableStateOf(if (map == null) container.sessionBooking.keptBookedRoomOutline(sessionId) else null) }
     // While the booking is still read, the room this session last drew stands in, as on iPhone;
-    // once it says its spot isn't on the map, there is no room to show.
-    if (!holdsSpots && (managed != null || map == null)) return
+    // with none, a booked place that names a spot holds the card's height (its skeleton) from the
+    // first frame, so the room doesn't push the page down when it lands. Once the booking says its
+    // spot isn't on the map, there is no room to show.
+    val awaitingBooking = managed == null && booking.spotLabel != null
+    if (!holdsSpots && !awaitingBooking && (managed != null || map == null)) return
     LaunchedEffect(sessionId, holdsSpots) {
         if (!holdsSpots || map != null) return@LaunchedEffect
         val read = try {

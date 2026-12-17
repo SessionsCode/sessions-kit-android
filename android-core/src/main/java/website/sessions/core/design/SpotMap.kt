@@ -521,7 +521,16 @@ fun SpotMapStageLegend(stage: SpotMapStageShape, modifier: Modifier = Modifier) 
     }
 }
 
-internal data class MapGeometry(val minX: Float, val minY: Float, val scale: Float, val width: Float, val height: Float, val inset: Offset = Offset.Zero) {
+internal data class MapGeometry(
+    val minX: Float,
+    val minY: Float,
+    val scale: Float,
+    val width: Float,
+    val height: Float,
+    val inset: Offset = Offset.Zero,
+    /** How far two fingers have drawn the map in: 1 is fitted. */
+    val zoom: Float = 1f,
+) {
     fun point(x: Float, y: Float) = Offset((x - minX) * scale + inset.x, (y - minY) * scale + inset.y)
 }
 
@@ -559,7 +568,7 @@ internal fun spotMapGeometry(spots: List<SpotMapSpot>, stage: SpotMapStageShape?
     }
     val cell = spots.minOfOrNull { min(it.cellWidth, it.cellDepth) } ?: 1f
     val scale = max(available / extentX, minimumSpot / max(cell, 0.001f)) * zoom
-    return MapGeometry(minX, minY, scale, max(available, extentX * scale), extentY * scale)
+    return MapGeometry(minX, minY, scale, max(available, extentX * scale), extentY * scale, zoom = zoom)
 }
 
 private fun pickableSpots(spots: List<SpotMapSpot>) =
@@ -643,7 +652,7 @@ internal fun DrawScope.draw(
             }
         }
     }
-    spots.forEach { spot -> drawMapSpot(spot, geometry.point(spot.x, spot.y), geometry.scale, brand, measurer) }
+    spots.forEach { spot -> drawMapSpot(spot, geometry.point(spot.x, spot.y), geometry.scale, brand, measurer, geometry.zoom) }
 }
 
 /** Who is on a spot: their photo (and its ThumbHash), or their initials. The web's `SpotOccupant`. */
@@ -736,7 +745,7 @@ internal fun SpotOccupantFaces(spots: List<SpotMapSpot>, occupants: Map<String, 
  * same as on the web: its block's drawing turned with its row (a disc when the block has
  * none), coloured from its state, its number upright on top when there is room to read it.
  */
-fun DrawScope.drawMapSpot(spot: SpotMapSpot, center: Offset, mapScale: Float, brand: BrandTheme, measurer: TextMeasurer) {
+fun DrawScope.drawMapSpot(spot: SpotMapSpot, center: Offset, mapScale: Float, brand: BrandTheme, measurer: TextMeasurer, zoom: Float = 1f) {
     val (body, detail, ink) = spotMapColors(spot.state, brand)
     // A seat already yours, while picking more, is striped as the web picker stripes it:
     // never mistaken for the seat being picked.
@@ -782,10 +791,25 @@ fun DrawScope.drawMapSpot(spot: SpotMapSpot, center: Offset, mapScale: Float, br
             (labelOffset.x * kotlin.math.cos(radians) - labelOffset.y * kotlin.math.sin(radians)).toFloat(),
             (labelOffset.x * kotlin.math.sin(radians) + labelOffset.y * kotlin.math.cos(radians)).toFloat(),
         )
-        // A wheelchair space carries the wheelchair, big, in place of its number, in the number's
-        // own ink so it reads on every state's fill.
+        // A wheelchair space carries the wheelchair, in the number's own ink so it reads on every
+        // state's fill, and its number under it when there's room for one, as a seat shows its
+        // own: the web's `WHEELCHAIR_SPACE_NUMBERED`.
         if (spot.wheelchair) {
-            drawAccessGlyph(AccessGlyph.Wheelchair, upright, room * WHEELCHAIR_GLYPH_SHARE, ink, 2.8f)
+            if (spot.number.isNotEmpty() && room * 0.42f >= 8.sp.toPx()) {
+                drawAccessGlyph(
+                    AccessGlyph.Wheelchair,
+                    Offset(upright.x, upright.y - room * SPACE_NUMBERED_GLYPH_RAISE),
+                    room * SPACE_NUMBERED_GLYPH_SHARE,
+                    ink,
+                    SPACE_GLYPH_STROKE,
+                )
+                val size = min(room * SPACE_NUMBERED_NUMBER_SHARE, room * 0.9f / (spot.number.length * 0.6f)).coerceAtMost(13.sp.toPx()).toSp()
+                val text = measurer.measure(spot.number, TextStyle(fontSize = size, fontWeight = FontWeight.SemiBold, color = ink))
+                val at = upright.y + room * SPACE_NUMBERED_NUMBER_DROP
+                drawText(text, topLeft = Offset(upright.x - text.size.width / 2f, at - text.size.height / 2f))
+            } else {
+                drawAccessGlyph(AccessGlyph.Wheelchair, upright, room * WHEELCHAIR_GLYPH_SHARE, ink, SPACE_GLYPH_STROKE)
+            }
             return@translate
         }
         // A number squeezed under 8sp reads as noise; the map's own semantics still name every spot.
@@ -797,14 +821,16 @@ fun DrawScope.drawMapSpot(spot: SpotMapSpot, center: Offset, mapScale: Float, br
         // A step-free or companion seat keeps its number and wears its badge on the top-right
         // corner, as the web does.
         if (spot.accessible || spot.companion) {
-            val radius = room * ACCESS_BADGE_SHARE
-            val inset = radius * 0.4f
+            val (radius, inset) = accessBadge(room, ACCESS_BADGE_MAX_RADIUS.toPx() * max(zoom, 1f))
+            // On a seat that can't be had the badge recedes with it: mixed into the seat rather
+            // than drawn see-through, so the seat's backrest doesn't show through the disc.
+            val faded = spot.state == SpotMapSpot.State.Unavailable || spot.state == SpotMapSpot.State.Withheld
             drawAccessBadge(
                 companion = spot.companion,
                 center = Offset(upright.x + room / 2 - inset, upright.y - room / 2 + inset),
                 radius = radius,
-                faded = spot.state == SpotMapSpot.State.Unavailable || spot.state == SpotMapSpot.State.Withheld,
-                brand = brand,
+                ink = if (faded) mix(body, spotMapInk(brand), 0.45f) else ink,
+                ground = body,
             )
         }
     }
@@ -812,7 +838,8 @@ fun DrawScope.drawMapSpot(spot: SpotMapSpot, center: Offset, mapScale: Float, br
 
 /** The two access glyphs, on the web's 24-unit grid (`SpotMapView`'s `WheelchairPaths` / `CompanionPaths`). */
 private enum class AccessGlyph(val head: Triple<Float, Float, Float>, d: String) {
-    Wheelchair(Triple(12.5f, 3.6f, 2.6f), "M11.5 8.5V14h5.5l2 5.5M11.5 10.8h4.5M7.6 11.4a6 6 0 1 0 7.9 8.2"),
+    // The plain access symbol, upright: the web's `WheelchairPaths`.
+    Wheelchair(Triple(11f, 4f, 2.4f), "M11 8V14h6v5.5h2.2M11 10.5h4M12.38 11.33A5.5 5.5 0 1 0 14.71 20.04"),
     Companion(Triple(12f, 7.2f, 3.4f), "M5.5 20.5a6.5 6.5 0 0 1 13 0"),
     ;
 
@@ -840,18 +867,30 @@ private fun DrawScope.drawAccessGlyph(glyph: AccessGlyph, center: Offset, side: 
 }
 
 /**
- * The step-free badge (a solid disc in the text colour, the wheelchair and a ring in the surface
- * colour) or, for a companion seat, the same badge turned inside out (a surface disc, an ink ring,
- * a person in ink). A solid disc and a hollow one tell apart at any size, where the two glyphs
- * alone don't. On a seat that can't be had it recedes with it, as on the web.
+ * The access badge's radius on a seat [room] px across, and how far in from the corner of that room
+ * its centre sits. Small, it is the web's: a third of the seat, straddling the corner so it clears
+ * the number. Drawn big (a full-width picker, a staff sheet) it stops at [maxRadius] and slides in
+ * to sit wholly on the seat's corner, where it no longer spills over the row ahead or the seat
+ * beside it. [maxRadius] is the fitted map's cap times its pinch zoom, so zooming in to find the
+ * step-free row grows the badges with the seats. iPhone's `SpotMapDrawing.accessBadge(room:zoom:)`.
  */
-private fun DrawScope.drawAccessBadge(companion: Boolean, center: Offset, radius: Float, faded: Boolean, brand: BrandTheme) {
-    val alpha = if (faded) 0.45f else 1f
-    val text = brand.surfacePrimaryText.copy(alpha = alpha)
-    val surface = brand.surfacePrimaryBackground.copy(alpha = alpha)
-    drawCircle(if (companion) surface else text, radius, center)
+internal fun accessBadge(room: Float, maxRadius: Float): Pair<Float, Float> {
+    val natural = room * ACCESS_BADGE_SHARE
+    val radius = min(natural, maxRadius)
+    return radius to min(radius, radius * 0.4f + (natural - radius))
+}
+
+/**
+ * The step-free badge (a solid disc in the seat's own number ink, the wheelchair and a ring in the
+ * seat's colour) or, for a companion seat, the same badge turned inside out (a disc in the seat's
+ * colour, an ink ring, a person in ink). A solid disc and a hollow one tell apart at any size, where
+ * the two glyphs alone don't. In the seat's own two colours, it reads as a mark on the seat rather
+ * than a sticker over it.
+ */
+private fun DrawScope.drawAccessBadge(companion: Boolean, center: Offset, radius: Float, ink: Color, ground: Color) {
+    drawCircle(if (companion) ground else ink, radius, center)
     drawCircle(
-        if (companion) text else surface,
+        if (companion) ink else ground,
         radius,
         center,
         style = androidx.compose.ui.graphics.drawscope.Stroke(width = max(1f, radius * if (companion) 0.22f else 0.18f)),
@@ -860,16 +899,35 @@ private fun DrawScope.drawAccessBadge(companion: Boolean, center: Offset, radius
         if (companion) AccessGlyph.Companion else AccessGlyph.Wheelchair,
         center,
         radius * 2 * 0.72f,
-        if (companion) text else surface,
-        2.6f,
+        if (companion) ink else ground,
+        BADGE_GLYPH_STROKE,
     )
 }
 
 /** The badge's radius as a share of the seat's width: the web's 0.27 on a 0.86 seat. */
 private const val ACCESS_BADGE_SHARE = 0.27f / 0.86f
 
-/** How much of a wheelchair space's side the wheelchair in it fills. */
-private const val WHEELCHAIR_GLYPH_SHARE = 0.78f
+/** The largest a badge is drawn: a small icon's 14dp across. */
+private val ACCESS_BADGE_MAX_RADIUS = 7.dp
+
+/** A badge's glyph strokes, in grid units: the web's `.AccessibleGlyph`. */
+private const val BADGE_GLYPH_STROKE = 2.6f
+
+/** A wheelchair space's glyph strokes, a touch heavier: the web's `.SpaceGlyph`. */
+private const val SPACE_GLYPH_STROKE = 2.8f
+
+/**
+ * How much of a wheelchair space's side the wheelchair in it fills standing alone (zoomed out, or
+ * in the legend): the web's `WHEELCHAIR_GLYPH_SHARE`. About a seat's number's size, so the space
+ * reads as a place in the row rather than a road sign.
+ */
+private const val WHEELCHAIR_GLYPH_SHARE = 0.56f
+
+/** A wheelchair space with its number: the web's `WHEELCHAIR_SPACE_NUMBERED`, shares of its side. */
+private const val SPACE_NUMBERED_GLYPH_SHARE = 0.42f
+private const val SPACE_NUMBERED_GLYPH_RAISE = 0.16f
+private const val SPACE_NUMBERED_NUMBER_SHARE = 0.34f
+private const val SPACE_NUMBERED_NUMBER_DROP = 0.25f
 
 /** A wheelchair space's corner radius, as a share of its side: the web's `WHEELCHAIR_CORNER_SHARE`. */
 private const val WHEELCHAIR_CORNER_SHARE = 0.22f
@@ -890,7 +948,8 @@ fun SpotMapAccessSwatch(kind: SpotMapAccessKind, modifier: Modifier = Modifier) 
     Canvas(modifier) {
         val side = min(size.width, size.height)
         val wheelchair = kind == SpotMapAccessKind.Wheelchair
-        // A seat's badge reaches 0.6 of its radius past the seat's corner.
+        // A seat's badge reaches 0.6 of its radius past the seat's corner at a swatch's size (well
+        // under the badge's cap, so [accessBadge] still straddles it).
         val seat = if (wheelchair) side else side / (1 + ACCESS_BADGE_SHARE * 0.6f)
         val at = Offset(seat / 2, side - seat / 2)
         // The Available key's faint ring, under the place, so it holds its edge on a dark card.

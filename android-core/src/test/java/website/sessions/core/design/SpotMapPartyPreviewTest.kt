@@ -15,6 +15,72 @@ class SpotMapPartyPreviewTest {
 
     private val view = MapFrame(0f, 0f, 10f, 4f)
 
+    @Test fun aBookedPictureLightsThePartyAndDrawsNoAccessBadges() {
+        val room = listOf(
+            spot("1", 0f, 0f).copy(companion = true),
+            spot("2", 1f, 0f).copy(accessible = true),
+            spot("3", 2f, 0f).copy(wheelchair = true, accessible = true),
+        )
+        val shown = bookedPictureSpots(room, setOf("2"))
+        assertEquals(listOf(SpotMapSpot.State.Unavailable, SpotMapSpot.State.Selected, SpotMapSpot.State.Unavailable), shown.map { it.state })
+        assertTrue(shown.none { it.accessible || it.companion })
+        // A wheelchair space is a different kind of place, not a badge: it stays.
+        assertTrue(shown[2].wheelchair)
+    }
+
+    @Test fun aSmallSeatWearsTheWebsBadgeStraddlingItsCorner() {
+        val (radius, inset) = accessBadge(16f, 21f)
+        assertEquals(16f * 0.27f / 0.86f, radius, 0.0001f)
+        assertEquals(radius * 0.4f, inset, 0.0001f)
+    }
+
+    @Test fun aPinchedMapsCapGrowsWithItsZoom() {
+        // drawMapSpot hands accessBadge the fitted cap times the zoom.
+        val fitted = accessBadge(240f, 21f).first
+        assertEquals(fitted * 2, accessBadge(480f, 21f * 2).first, 0.0001f)
+    }
+
+    @Test fun aBigSeatsBadgeStopsAtItsCapAndTucksOntoTheSeat() {
+        val (radius, inset) = accessBadge(240f, 21f)
+        assertEquals(21f, radius, 0.0001f)
+        // Wholly inside the seat's corner: nothing reaches past its edge.
+        assertEquals(radius, inset, 0.0001f)
+    }
+
+    @Test fun aNarrowRoomsCloseUpGivesTheCapsuleFloorOfItsOwn() {
+        // Four seats a row, twelve rows deep, on a phone-wide card: as the web's `clearCapsule`.
+        val narrow = MapFrame(0f, 0f, 4f, 12f)
+        val across = 140f / 360f
+        val down = 44f / 168f
+        val view = SpotMapPartyLayout.closeUp(narrow, MapFrame(2f, 4f, 1f, 1f), 1f, 360f, 168f)
+        // Centred, the capsule's share of the right reaches into the room.
+        assertTrue(view.x + view.width * (1 - across) < 4f)
+
+        val right = SpotMapPartyLayout.clearCapsule(view, narrow, 1f, PartyCorner.TopRight, across, down)
+        assertTrue(right.x + right.width * (1 - across) >= 4f - 0.001f)
+        assertEquals(-0.5f, right.x, 0.001f)
+        assertEquals(view.width / view.height, right.width / right.height, 0.001f)
+        assertTrue(right.width / view.width <= SpotMapPartyLayout.CAPSULE_ROOM_MAX_GROWTH)
+        assertEquals(view.y + view.height / 2, right.y + right.height / 2, 0.001f)
+
+        val left = SpotMapPartyLayout.clearCapsule(view, narrow, 1f, PartyCorner.TopLeft, across, down)
+        assertTrue(left.x + left.width * across <= 0.001f)
+        assertEquals(4.5f, left.x + left.width, 0.001f)
+
+        // A seat wider: too short of floor to widen, so it only moves.
+        val wider = MapFrame(0f, 0f, 5f, 12f)
+        val close = SpotMapPartyLayout.closeUp(wider, MapFrame(2f, 4f, 1f, 1f), 1f, 360f, 168f)
+        val moved = SpotMapPartyLayout.clearCapsule(close, wider, 1f, PartyCorner.TopRight, across, down)
+        assertEquals(close.width, moved.width, 0.0001f)
+        assertEquals(-0.5f, moved.x, 0.001f)
+    }
+
+    @Test fun aCloseUpCutFromABiggerRoomStaysWhereItIs() {
+        val studio = MapFrame(0f, 0f, 16f, 6f)
+        val view = SpotMapPartyLayout.closeUp(studio, MapFrame(7.5f, 3.5f, 1f, 1f), 1f, 300f, 100f)
+        assertEquals(view, SpotMapPartyLayout.clearCapsule(view, studio, 1f, PartyCorner.TopRight, 0.4f, 0.3f))
+    }
+
     @Test fun theCapsuleSitsTopRightUnlessItWouldCoverTheParty() {
         // Nobody seated, or the party clear of it: top right, on every client.
         assertEquals(PartyCorner.TopRight, SpotMapPartyLayout.capsuleCorner(emptyList(), view))

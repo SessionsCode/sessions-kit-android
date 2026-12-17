@@ -32,6 +32,8 @@ import website.sessions.buyer.data.FixtureRowAnswer
 import website.sessions.buyer.data.ForfeitSide
 import website.sessions.buyer.data.LineupPlayer
 import website.sessions.buyer.data.LeagueDetail
+import website.sessions.buyer.data.HeldGiftCard
+import website.sessions.buyer.data.HeldGiftCardSplit
 import website.sessions.buyer.data.LeagueEntryResult
 import website.sessions.buyer.data.LeagueFixture
 import website.sessions.buyer.data.LeagueSummary
@@ -240,6 +242,10 @@ class LeagueSignUpViewModel(
         val error: UiText? = null,
         val completed: Boolean = false,
         val completedTeamId: Id? = null,
+        /** The gift cards the signed-in buyer holds at the league's business that can pay. */
+        val heldGiftCards: List<HeldGiftCard> = emptyList(),
+        /** The buyer's pick: true pays with the held gift card, false with the card; null until they pick. */
+        val giftCardChosen: Boolean? = null,
     )
 
     private val _state = MutableStateFlow(initialState())
@@ -276,6 +282,38 @@ class LeagueSignUpViewModel(
 
     fun price(state: State = _state.value): Int? =
         if (state.mode == Mode.Team) detail.teamPriceSubunits else detail.individualPriceSubunits
+
+    /**
+     * The gift card the buyer holds at the league's business that this entry offers — the best of
+     * them, as a product's checkout picks — on a paid entry only.
+     */
+    fun heldGiftCard(state: State = _state.value): HeldGiftCard? {
+        val price = price(state) ?: return null
+        if (price <= 0) return null
+        return HeldGiftCard.preferred(state.heldGiftCards, price)
+    }
+
+    /** Paying with the held gift card: chosen by default, even when it covers only part. */
+    fun paysWithGiftCard(state: State = _state.value): Boolean = heldGiftCard(state) != null && (state.giftCardChosen ?: true)
+
+    /** What the held gift card pays of the price and leaves to the card, while it pays. */
+    fun giftCardSplit(state: State = _state.value): HeldGiftCardSplit? =
+        heldGiftCard(state)?.takeIf { paysWithGiftCard(state) }?.split(price(state) ?: 0)
+
+    /** What the card is charged: the price, less what the gift card pays while it does. */
+    fun amountDue(state: State = _state.value): Int? = giftCardSplit(state)?.remainder ?: price(state)
+
+    /** Reads the gift cards the signed-in buyer holds at the league's business; none signed out. */
+    fun loadHeldGiftCards() {
+        val business = detail.businessId ?: return
+        viewModelScope.launch {
+            val cards = repository.heldGiftCards(business)
+            _state.update { it.copy(heldGiftCards = cards) }
+        }
+    }
+
+    /** Pays with the held gift card ([giftCard] true) or the card. */
+    fun choosePayment(giftCard: Boolean) = _state.update { if (it.submitting) it else it.copy(giftCardChosen = giftCard) }
 
     fun selectDivision(id: Id) = _state.update { current ->
         val division = detail.divisions.firstOrNull { it.id == id } ?: return@update current
@@ -362,7 +400,8 @@ class LeagueSignUpViewModel(
                         }
                     }
                 }
-                when (val result = repository.enter(division.id, teamId, start.form.formData())) {
+                val giftCardCode = heldGiftCard(start)?.code?.takeIf { paysWithGiftCard(start) }
+                when (val result = repository.enter(division.id, teamId, start.form.formData(), giftCardCode)) {
                     is LeagueEntryResult.Failed -> fail(result.message.orUiText(R.string.design_generic_error))
                     is LeagueEntryResult.Completed -> finish(start, teamId)
                     is LeagueEntryResult.NeedsPayment -> when (val outcome = pay(result.clientSecret, result.stripeAccountId)) {

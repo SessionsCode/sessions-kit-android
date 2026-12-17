@@ -15,6 +15,9 @@
     <string name="checkout_discount">Discount</string>
     <string name="checkout_tax">Tax</string>
     <string name="checkout_gift_card">Gift card</string>
+    <!-- A gift card the buyer holds, as a way to pay: its last four, then its balance, or what it pays and what the card takes. -->
+    <string name="checkout_held_gift_card_balance">•••• %1$s · %2$s available</string>
+    <string name="checkout_held_gift_card_split">•••• %1$s · Pays %2$s, %3$s by card</string>
     <string name="checkout_amount_due">Amount due</string>
     <string name="checkout_pay_amount">Pay %1$s</string>
     <string name="product_checkout_renews_then">Then %1$s</string>

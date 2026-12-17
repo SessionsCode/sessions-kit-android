@@ -179,3 +179,22 @@ class BalancePayment(private val steps: Steps, private val store: ConfirmedStore
         val lock = Any()
     }
 }
+
+/**
+ * The held gift cards a balance tries, best first, when the buyer has applied none: the one a
+ * checkout would offer for [balanceCents] ([HeldGiftCard.preferred]), then the rest, fullest first.
+ * Each is tried once, the first the server takes stays applied — so one from another business,
+ * which it refuses, never loops.
+ */
+fun heldGiftCardsToTry(cards: List<HeldGiftCard>, balanceCents: Int): List<HeldGiftCard> {
+    if (balanceCents <= 0) return emptyList()
+    val preferred = HeldGiftCard.preferred(cards, balanceCents) ?: return emptyList()
+    return listOf(preferred) + cards.filter { it.id != preferred.id }.sortedByDescending { it.balance }
+}
+
+/**
+ * How an applied gift card code reads: a held card's by its last four ("•••• 32J4"), never in
+ * full; a code the buyer typed as they typed it.
+ */
+fun appliedGiftCardLabel(code: String, held: List<HeldGiftCard>): String =
+    held.firstOrNull { it.code.equals(code.trim(), ignoreCase = true) }?.let { "•••• ${it.last4}" } ?: code

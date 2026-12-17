@@ -30,7 +30,8 @@ internal object AppointmentDocuments {
               id name description stripePublishableKey bookingMode fulfilledBy
               coverImage { url(width: 800) thumbhash }
               staff { id role staffMember { id name { full } profileImage { url(width: 96) thumbhash } } }
-              registration { acceptsTips }
+              # paymentCollection manual: billed later, so no gift card pays at booking.
+              registration { acceptsTips paymentCollection }
               slotIncrementMinutes minIncrements maxIncrements bookingPricePerIncrement bookingPricingMode
               bookingServices { id kind sortOrder service { id name description price durationMinutes } }
               bookingPaymentResolution {
@@ -72,6 +73,7 @@ internal object AppointmentDocuments {
           ${'$'}items: [CheckoutItemInput!]!
           ${'$'}buyer: BuyerInput
           ${'$'}formData: [RegistrationDataInput!]
+          ${'$'}giftCardCode: String
           ${'$'}tipAmount: Int
           ${'$'}taxCalculationId: ID
         ) {
@@ -79,6 +81,7 @@ internal object AppointmentDocuments {
             items: ${'$'}items
             buyer: ${'$'}buyer
             formData: ${'$'}formData
+            giftCardCode: ${'$'}giftCardCode
             tipAmount: ${'$'}tipAmount
             taxCalculationId: ${'$'}taxCalculationId
           ) {
@@ -94,6 +97,7 @@ internal object AppointmentDocuments {
           ${'$'}items: [CheckoutItemInput!]!
           ${'$'}buyer: BuyerInput
           ${'$'}formData: [RegistrationDataInput!]
+          ${'$'}giftCardCode: String
           ${'$'}tipAmount: Int
           ${'$'}taxCalculationId: ID
           ${'$'}attribution: AttributionInput
@@ -102,6 +106,7 @@ internal object AppointmentDocuments {
             items: ${'$'}items
             buyer: ${'$'}buyer
             formData: ${'$'}formData
+            giftCardCode: ${'$'}giftCardCode
             tipAmount: ${'$'}tipAmount
             taxCalculationId: ${'$'}taxCalculationId
             attribution: ${'$'}attribution
@@ -248,6 +253,11 @@ data class BookableActivity(
     val businessIconUrl: String? = null,
     /** The place's address, on the booked view's check-in step. */
     val locationAddress: String? = null,
+    /**
+     * The business collects payment after booking (`registration.paymentCollection: manual`): no
+     * money moves at booking time, so a held gift card isn't offered.
+     */
+    val defersPayment: Boolean = false,
 ) {
     enum class PricingMode { Services, Duration }
 
@@ -293,6 +303,8 @@ data class AppointmentSelection(
     val buyer: BuyerInput? = null,
     /** A guest's email alone, on the preview. */
     val previewBuyer: BuyerInput? = null,
+    /** The held gift card's code while it pays: what it covers comes off, the card takes the rest. */
+    val giftCardCode: String? = null,
 )
 
 sealed interface AppointmentCheckoutResult {
@@ -334,7 +346,7 @@ const val AGE_RULE_FIELD = "ageRuleAccepted"
 @Serializable internal data class PersonNameLiteDto(val full: String = "")
 @Serializable internal data class BookingStaffMemberDto(val id: Id, val name: PersonNameLiteDto = PersonNameLiteDto(), val profileImage: CoverDto? = null)
 @Serializable internal data class BookingStaffDto(val id: Id, val role: String? = null, val staffMember: BookingStaffMemberDto)
-@Serializable internal data class TipsDto(val acceptsTips: Boolean = false)
+@Serializable internal data class TipsDto(val acceptsTips: Boolean = false, val paymentCollection: String? = null)
 @Serializable internal data class ServiceDto(val id: Id, val name: String, val description: String? = null, val price: Int = 0, val durationMinutes: Int = 0)
 @Serializable internal data class ServiceLinkDto(val id: Id, val kind: String, val sortOrder: Int = 0, val service: ServiceDto)
 @Serializable internal data class CreditEntitlementDto(
@@ -343,6 +355,9 @@ const val AGE_RULE_FIELD = "ageRuleAccepted"
     val guestCreditsRemaining: Int? = null,
     /** When a pass runs out; only asked of a pass. */
     @Contextual val expiresAt: Instant? = null,
+    /** A gift card's: what is left on it, and the code checkout settles it by. */
+    val balanceRemaining: Int? = null,
+    val giftCardCode: String? = null,
 )
 @Serializable internal data class CreditProductDto(
     val id: Id,
@@ -427,6 +442,7 @@ const val AGE_RULE_FIELD = "ageRuleAccepted"
 @Serializable internal data class AppointmentInput(
     val items: List<AppointmentItem>,
     val formData: List<AppointmentFormEntry>? = null,
+    val giftCardCode: String? = null,
     val tipAmount: Int? = null,
     val taxCalculationId: String? = null,
     val buyer: BuyerInput? = null,
@@ -498,9 +514,13 @@ class AppointmentsRepository(
                 },
                 blocks = a.registrationBlocks.mapIndexedNotNull { index, block -> block.toFormBlock(index) },
                 guestCheckout = guestCheckout,
+                defersPayment = a.registration.paymentCollection == "manual",
             )
         }
     }
+
+    /** The gift cards the signed-in viewer holds at [business] that can pay; empty signed out. */
+    suspend fun heldGiftCards(business: Id): List<HeldGiftCard> = client.heldGiftCards(business)
 
     suspend fun slots(activity: Id, from: Instant, to: Instant, services: List<Id>?): SlotWindow {
         val data: SlotsData = client.execute(
@@ -559,6 +579,7 @@ internal fun AppointmentSelection.input(taxCalculationId: String?) = Appointment
         ),
     ),
     formData = formData?.map { AppointmentFormEntry(it.first, it.second) },
+    giftCardCode = giftCardCode?.takeIf { it.isNotBlank() },
     tipAmount = tipAmount,
     taxCalculationId = taxCalculationId,
     buyer = buyer,

@@ -65,6 +65,10 @@ import website.sessions.buyer.app.Deps
 import website.sessions.buyer.data.BalanceCollectionDto
 import website.sessions.buyer.data.BalancePayment
 import website.sessions.buyer.data.SettlementPreviewDto
+import website.sessions.buyer.data.HeldGiftCard
+import website.sessions.buyer.data.appliedGiftCardLabel
+import website.sessions.buyer.data.heldGiftCardsToTry
+import website.sessions.buyer.ui.LocalBusiness
 
 /**
  * "Pay <balance>" for one order, on the receipt and in the outstanding list.
@@ -86,6 +90,8 @@ fun BalancePayButton(
     fullWidth: Boolean = true,
     enabled: Boolean = true,
     onBusyChange: (Boolean) -> Unit = {},
+    /** The business the order is owed to, when known: the gift cards held there are offered. */
+    businessId: Id? = null,
 ) {
     val container = Deps.current
     val context = LocalContext.current
@@ -147,6 +153,7 @@ fun BalancePayButton(
             purchaseId = purchaseId,
             initial = collection,
             publishableKey = publishableKey,
+            businessId = businessId ?: LocalBusiness.current.chrome?.id,
             onDismiss = { sheet = null },
             onFinished = { outcome ->
                 sheet = null
@@ -189,6 +196,7 @@ private fun BalancePaySheet(
     purchaseId: Id,
     initial: BalanceCollectionDto,
     publishableKey: String?,
+    businessId: Id?,
     onDismiss: () -> Unit,
     onFinished: (BalancePayment.Outcome) -> Unit,
 ) {
@@ -207,6 +215,10 @@ private fun BalancePaySheet(
     var testCard by rememberSaveable { mutableStateOf(TestCard.Success) }
     /** The balance's lines, risen from the bar's total. */
     var showsSummary by remember { mutableStateOf(false) }
+    /** The gift cards the buyer holds, so an applied one reads by its last four. */
+    var heldGiftCards by remember { mutableStateOf<List<HeldGiftCard>>(emptyList()) }
+    /** The buyer took the held gift card applied for them off: it isn't put back. */
+    var heldGiftCardRemoved by remember { mutableStateOf(false) }
     val presentingPayment by payment.isPresentingPayment.collectAsState()
 
     val currency = collection.currency
@@ -243,6 +255,35 @@ private fun BalancePaySheet(
                 e.rethrowIfCancellation()
                 codeError = e.accountMessage(failed)
             }
+            applying = false
+        }
+    }
+
+    // A gift card the buyer holds here pays the balance first, applied for them through the same
+    // preview a typed code goes through, so the gift card line shows its share. Each card is tried
+    // once and the first the server takes stays; one the buyer removes isn't applied again.
+    LaunchedEffect(Unit) {
+        if (!collection.businessSellsGiftCards) return@LaunchedEffect
+        val cards = container.account.heldGiftCards(businessId)
+        heldGiftCards = cards
+        val candidates = heldGiftCardsToTry(cards, collection.amountCents)
+        if (candidates.isEmpty()) return@LaunchedEffect
+        applying = true
+        try {
+            for (card in candidates) {
+                if (heldGiftCardRemoved || applied != null || paying) break
+                val preview = try {
+                    container.account.balanceSettlementPreview(purchaseId, card.code)
+                } catch (e: Exception) {
+                    e.rethrowIfCancellation()
+                    null
+                }
+                if (preview != null && preview.errors.isEmpty() && preview.giftCardCode != null) {
+                    if (!heldGiftCardRemoved && applied == null) applied = preview
+                    break
+                }
+            }
+        } finally {
             applying = false
         }
     }
@@ -362,13 +403,13 @@ private fun BalancePaySheet(
                     Icon(Icons.Default.Check, contentDescription = null, tint = brand.positive)
                     Spacer(Modifier.width(Spacing.sm))
                     Text(
-                        "${stringResource(R.string.commerce_balance_giftCard)} · $appliedCode",
+                        "${stringResource(R.string.commerce_balance_giftCard)} · ${appliedGiftCardLabel(appliedCode, heldGiftCards)}",
                         style = SessionsType.rowSubtitle,
                         color = brand.surfacePrimaryText,
                         modifier = Modifier.weight(1f),
                     )
                     TextButton(
-                        onClick = { applied = null; codeError = null },
+                        onClick = { applied = null; codeError = null; heldGiftCardRemoved = true },
                         enabled = !paying,
                         modifier = Modifier.heightIn(min = 48.dp),
                     ) {

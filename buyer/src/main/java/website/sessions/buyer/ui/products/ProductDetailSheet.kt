@@ -159,6 +159,10 @@ import website.sessions.buyer.data.productCheckoutApi
 import website.sessions.buyer.ui.checkout.CheckoutOutcome
 import website.sessions.buyer.ui.checkout.rememberStripeCheckout
 import website.sessions.buyer.ui.checkout.CheckoutPaymentSection
+import website.sessions.buyer.ui.checkout.CardPaymentDetails
+import website.sessions.buyer.data.HeldGiftCard
+import website.sessions.buyer.ui.sessions.PayOption
+import website.sessions.buyer.ui.sessions.PayWithList
 import website.sessions.buyer.data.TestCard
 
 /**
@@ -283,6 +287,28 @@ fun ProductDetailSheet(
     // offer this buyer can't buy (there's nothing to apply one to).
     val showsCodes = product.kind != ProductKind.GiftCard && !product.firstTimeOnly
 
+    // A gift card the buyer holds here, read for whoever is signed in: the best of them leads the
+    // ways to pay, as on a session's checkout, and is chosen until the buyer picks their card or
+    // types a gift card code (one order spends one gift card).
+    var heldGiftCards by remember { mutableStateOf<List<HeldGiftCard>>(emptyList()) }
+    LaunchedEffect(user?.id, chrome?.id) {
+        val business = chrome?.id
+        heldGiftCards = if (user != null && business != null) repo.heldGiftCards(business) else emptyList()
+    }
+    /** The buyer's pick: true pays with the held gift card, false with their card; null until they pick. */
+    var heldGiftCardChosen by remember(product.id) { mutableStateOf<Boolean?>(null) }
+    // Sized against the total before any gift card: what's due drops once it pays, and mustn't take it away.
+    val totalBeforeGiftCard = preview?.total ?: product.effectivePriceSubunits
+    // Never on a gift card (one never pays for another) or an intro offer, as the codes aren't.
+    val heldGiftCard = if (user != null && showsCodes && !unavailable && totalBeforeGiftCard > 0) {
+        HeldGiftCard.preferred(heldGiftCards, totalBeforeGiftCard)
+    } else {
+        null
+    }
+    val paysWithHeldGiftCard = heldGiftCard != null && (heldGiftCardChosen ?: (appliedGiftCardCode == null))
+    /** The gift card code the order spends: the typed one, or the held card's while it pays. */
+    val checkoutGiftCardCode = appliedGiftCardCode ?: heldGiftCard?.code?.takeIf { paysWithHeldGiftCard }
+
     /** The basket as checkout and the preview both take it. */
     fun request(discount: String?, giftCard: String?, forSubmit: Boolean) = ProductPurchaseRequest(
         productId = product.id,
@@ -299,10 +325,10 @@ fun ProductDetailSheet(
     // Re-price whenever the basket changes: the gift choice and recipient,
     // and the applied codes. A preview the server refused (a gift whose
     // recipient is still blank) leaves the last quote in place, as the web does.
-    LaunchedEffect(product.id, needsSignIn, isGift, giftComplete, giftSendInstant, appliedDiscountCode, appliedGiftCardCode) {
+    LaunchedEffect(product.id, needsSignIn, isGift, giftComplete, giftSendInstant, appliedDiscountCode, checkoutGiftCardCode) {
         // Nothing to price for a product the viewer can't buy (its preview would fail anyway).
         if (needsSignIn || unavailable) return@LaunchedEffect
-        runCatching { repo.previewProduct(request(appliedDiscountCode, appliedGiftCardCode, forSubmit = false)) }
+        runCatching { repo.previewProduct(request(appliedDiscountCode, checkoutGiftCardCode, forSubmit = false)) }
             .getOrNull()
             ?.takeIf { it.errors.isEmpty() }
             ?.let { preview = it.preview }
@@ -319,14 +345,19 @@ fun ProductDetailSheet(
                 val result = repo.previewProduct(
                     request(
                         if (giftCard) appliedDiscountCode else candidate,
-                        if (giftCard) candidate else appliedGiftCardCode,
+                        if (giftCard) candidate else checkoutGiftCardCode,
                         forSubmit = false,
                     ),
                 )
                 val accepted = if (giftCard) result.preview.giftCard > 0 else result.preview.discountApplied
                 if (accepted) {
                     preview = result.preview
-                    if (giftCard) { appliedGiftCardCode = candidate; giftCardCode = "" }
+                    if (giftCard) {
+                        appliedGiftCardCode = candidate
+                        giftCardCode = ""
+                        // The typed card replaces a held one that was paying.
+                        if (heldGiftCardChosen == true) heldGiftCardChosen = false
+                    }
                     else { appliedDiscountCode = candidate; discountCode = "" }
                 } else {
                     val message = result.message(if (giftCard) "giftCardCode" else "discountCode")
@@ -411,7 +442,7 @@ fun ProductDetailSheet(
             try {
                 val pk = product.stripePublishableKey
                 // A purchase already paid for only completes.
-                when (val result = purchaseFlow.start(request(appliedDiscountCode, appliedGiftCardCode, forSubmit = true))) {
+                when (val result = purchaseFlow.start(request(appliedDiscountCode, checkoutGiftCardCode, forSubmit = true))) {
                     is CheckoutResult.Purchased -> finish(result.confirmationCode)
                     is CheckoutResult.Booked -> finish(null)
                     is CheckoutResult.NeedsPayment -> {
@@ -625,8 +656,64 @@ fun ProductDetailSheet(
         // iPhone's too. The card is entered on Stripe's sheet next, and nothing is
         // charged until it's confirmed there. Shown once the server has priced the
         // basket, so a code that covers it all never shows it only to take it away.
+        // A gift card the buyer holds here leads, as on a session's checkout. Short of the total, it
+        // pays what it can and the card's form for the rest sits under it.
+        val testMode = TestCard.isTestMode(product.stripePublishableKey)
         AnimatedVisibility(
-            visible = cardShown,
+            visible = !needsSignIn && heldGiftCard != null,
+            enter = sessionsEnter(),
+            exit = sessionsExit(),
+        ) {
+            val held = heldGiftCard ?: return@AnimatedVisibility
+            val split = held.split(totalBeforeGiftCard)
+            val form: @Composable () -> Unit = {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                    if (!paysWithHeldGiftCard || cardShown) {
+                        CardPaymentDetails(testMode, testCard, { testCard = it }, enabled = !working)
+                    }
+                    if (showsCodeEntry) codes()
+                }
+            }
+            PayWithList(
+                listOf(
+                    PayOption(
+                        stringResource(R.string.checkout_gift_card),
+                        selected = paysWithHeldGiftCard,
+                        secondary = if (split.remainder > 0) {
+                            stringResource(
+                                R.string.checkout_held_gift_card_split,
+                                held.last4,
+                                Money.format(split.covered, currency),
+                                Money.format(split.remainder, currency),
+                            )
+                        } else {
+                            stringResource(R.string.checkout_held_gift_card_balance, held.last4, Money.format(held.balance, currency))
+                        },
+                        passOf = chrome?.name.orEmpty(),
+                        passIconUrl = chrome?.iconUrl,
+                        passGiftCard = true,
+                        details = form,
+                    ) {
+                        if (!working) {
+                            heldGiftCardChosen = true
+                            appliedGiftCardCode = null
+                            giftCardCodeError = null
+                        }
+                    },
+                    PayOption(
+                        stringResource(R.string.checkout_payment_card),
+                        selected = !paysWithHeldGiftCard,
+                        cardBrand = if (testMode) testCard.brand else null,
+                        tagsTestMode = testMode,
+                        details = form,
+                    ) {
+                        if (!working) heldGiftCardChosen = false
+                    },
+                ),
+            )
+        }
+        AnimatedVisibility(
+            visible = cardShown && heldGiftCard == null,
             enter = sessionsEnter(),
             exit = sessionsExit(),
         ) {
@@ -642,7 +729,7 @@ fun ProductDetailSheet(
         // A code that covers the whole price takes the card away with it, so then an applied one
         // stays in the card's place, removable.
         AnimatedVisibility(
-            visible = showsCodeEntry && !cardShown && (appliedDiscountCode != null || appliedGiftCardCode != null),
+            visible = showsCodeEntry && !cardShown && heldGiftCard == null && (appliedDiscountCode != null || appliedGiftCardCode != null),
             enter = sessionsEnter(),
             exit = sessionsExit(),
         ) { codes() }

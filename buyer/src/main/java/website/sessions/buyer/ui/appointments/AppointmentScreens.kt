@@ -132,6 +132,9 @@ import website.sessions.buyer.ui.checkout.CheckoutPaymentSection
 import website.sessions.buyer.data.TestCard
 import website.sessions.buyer.ui.sessions.PayOption
 import website.sessions.buyer.ui.sessions.PayWithList
+import website.sessions.buyer.ui.sessions.heldGiftCardLine
+import website.sessions.buyer.data.HeldGiftCard
+import website.sessions.buyer.data.HeldGiftCardSplit
 import website.sessions.buyer.ui.leagues.toServerUiText
 import website.sessions.buyer.ui.registration.RegistrationBlocksForm
 import website.sessions.buyer.ui.rememberViewModel
@@ -193,6 +196,10 @@ class AppointmentBookingViewModel(private val repository: AppointmentsRepository
         val asGuest: Boolean = false,
         /** Who booked as a guest, snapshotted as it landed, for the account offer; null signed in. */
         val completedGuest: CompletedGuest? = null,
+        /** The gift cards the signed-in buyer holds at this business that can pay. */
+        val heldGiftCards: List<HeldGiftCard> = emptyList(),
+        /** The buyer's pick: true pays with the held gift card, false doesn't; null until they pick. */
+        val giftCardChosen: Boolean? = null,
     ) {
         /** Where "Next available" goes from [day]: a later open day in the loaded week first. */
         fun nextAvailability(zone: java.time.ZoneId): Instant? =
@@ -213,6 +220,34 @@ class AppointmentBookingViewModel(private val repository: AppointmentsRepository
             else BookingCreditOption.offered(activity.creditOptions, increments, places = 1)
         val tipAmount: Int?
             get() = if (activity.acceptsTips && creditId == null && tipPercent > 0) basePrice * tipPercent / 100 else null
+
+        /**
+         * What the booking charges before any gift card, whichever way it is paid — the quote's
+         * total, tax and tip in, once it lands — so choosing the gift card or a pass can't take it away.
+         */
+        val chargeBeforeGiftCard: Int get() = quote?.total ?: (basePrice + (tipAmount ?: 0))
+
+        /**
+         * The gift card the buyer holds here that this checkout offers — the best of them, as a
+         * product's checkout picks — never to a guest, nor on a booking billed later (no money moves
+         * now), nor on a free one.
+         */
+        val heldGiftCard: HeldGiftCard?
+            get() = if (asGuest || activity.defersPayment || basePrice <= 0) null
+            else HeldGiftCard.preferred(heldGiftCards, chargeBeforeGiftCard)
+
+        /**
+         * Paying with the held gift card: chosen by default, even when it covers only part (the card
+         * takes the rest). Picking the card, or a pass or membership, spends none.
+         */
+        val paysWithGiftCard: Boolean get() = creditId == null && heldGiftCard != null && (giftCardChosen ?: true)
+
+        /** What the held gift card pays of the charge, and what it leaves to the card. */
+        val giftCardSplit: HeldGiftCardSplit? get() = heldGiftCard?.split(chargeBeforeGiftCard)
+
+        /** What the card is charged now: the charge, less what the gift card pays while it does. */
+        val amountDue: Int
+            get() = if (paysWithGiftCard) giftCardSplit?.remainder ?: chargeBeforeGiftCard else chargeBeforeGiftCard
         val serviceIds: List<Id>?
             get() = if (activity.pricingMode != BookableActivity.PricingMode.Services) null
             else listOfNotNull(primaryId) + activity.addOns.map { it.id }.filter { it in addOnIds }
@@ -280,9 +315,30 @@ class AppointmentBookingViewModel(private val repository: AppointmentsRepository
         requote()
     }
 
+    /** Pays with the card ([id] null) or a held pass or membership: either spends no gift card. */
     fun selectCredit(id: Id?) {
-        _state.update { it?.copy(creditId = id) }
+        _state.update { it?.copy(creditId = id, giftCardChosen = false) }
         requote()
+    }
+
+    /** Pays with the gift card the buyer holds here; the card takes what it leaves. */
+    fun selectGiftCard() {
+        _state.update { it?.copy(creditId = null, giftCardChosen = true) }
+        requote()
+    }
+
+    /**
+     * Reads the gift cards the signed-in buyer holds at this business, as the checkout opens (a
+     * buyer may have just signed in), and prices the booking with the one that pays.
+     */
+    fun loadHeldGiftCards() {
+        val s = _state.value ?: return
+        if (s.asGuest) return
+        viewModelScope.launch {
+            val cards = repository.heldGiftCards(s.activity.businessId)
+            _state.update { it?.copy(heldGiftCards = cards) }
+            if (cards.isNotEmpty()) requote()
+        }
     }
 
     fun selectTip(percent: Int) {
@@ -332,6 +388,7 @@ class AppointmentBookingViewModel(private val repository: AppointmentsRepository
             s.activity, slot.startAt, s.serviceIds, s.creditId?.takeIf { id -> s.creditOptions.any { it.id == id } }, s.tipAmount, s.form.formData(),
             buyer = if (s.asGuest) s.guest?.input else null,
             previewBuyer = if (s.asGuest) s.guest?.previewInput else null,
+            giftCardCode = s.heldGiftCard?.code?.takeIf { s.paysWithGiftCard },
         )
     }
 
@@ -852,7 +909,10 @@ private fun AppointmentCheckoutSheet(vm: AppointmentBookingViewModel, formatters
     // The test card Book pays with at a business in test mode (every demo business).
     var testCard by rememberSaveable { mutableStateOf(TestCard.Success) }
     val s = state ?: return
-    LaunchedEffect(Unit) { vm.requote() }
+    LaunchedEffect(Unit) {
+        vm.loadHeldGiftCards()
+        vm.requote()
+    }
 
     SessionsModalBottomSheet(
         onDismissRequest = { if (!s.submitting) onDismiss() },
@@ -885,7 +945,7 @@ private fun AppointmentCheckoutSheet(vm: AppointmentBookingViewModel, formatters
                 val payment = s.creditId?.let { id -> s.creditOptions.firstOrNull { it.id == id } }
                     ?.let { creditLabel(it, s.increments) }
                     // Nothing paid is not news under "You're booked".
-                    ?: (s.quote?.total ?: (s.basePrice + (s.tipAmount ?: 0))).takeIf { it > 0 }?.let { money(it) }
+                    ?: s.amountDue.takeIf { it > 0 }?.let { money(it) }
                 AppointmentBookedView(
                     activity = s.activity,
                     slot = s.slot,
@@ -916,8 +976,7 @@ private fun AppointmentCheckoutSheet(vm: AppointmentBookingViewModel, formatters
         val totalText = when {
             credits != null -> credits
             s.creditId != null -> money(0)
-            quote != null -> money(quote.total)
-            else -> money(s.basePrice + (s.tipAmount ?: 0))
+            else -> money(s.amountDue)
         }
         var showsSummary by remember { mutableStateOf(false) }
         // A refusal is said in the sheet under the summary: put it away so the buyer reads it.
@@ -939,12 +998,18 @@ private fun AppointmentCheckoutSheet(vm: AppointmentBookingViewModel, formatters
                     whenLabel = whenLabel,
                     amount = credits ?: money(quote?.subtotal ?: s.basePrice),
                     // What changes the price under it; the total is the bar's, right under the tray.
-                    adjustments = if (quote != null && s.creditId == null) {
-                        checkoutTaxRows(quote.taxLines, quote.taxTotal, stringResource(R.string.appointments_tax)) +
-                            listOfNotNull((stringResource(R.string.appointments_tip) to quote.tipTotal).takeIf { quote.tipTotal > 0 })
-                    } else {
-                        emptyList()
-                    },
+                    adjustments = (
+                        if (quote != null && s.creditId == null) {
+                            checkoutTaxRows(quote.taxLines, quote.taxTotal, stringResource(R.string.appointments_tax)) +
+                                listOfNotNull((stringResource(R.string.appointments_tip) to quote.tipTotal).takeIf { quote.tipTotal > 0 })
+                        } else {
+                            emptyList()
+                        }
+                    ) + listOfNotNull(
+                        // What the held gift card takes off, while it pays.
+                        s.giftCardSplit?.covered?.takeIf { s.paysWithGiftCard && it > 0 }
+                            ?.let { stringResource(R.string.checkout_gift_card) to -it },
+                    ),
                 )
             },
             bar = {
@@ -996,16 +1061,33 @@ private fun AppointmentCheckoutSheet(vm: AppointmentBookingViewModel, formatters
 
             // The web's Payment section, with the test cards in test mode.
             val testMode = TestCard.isTestMode(s.activity.stripePublishableKey)
-            if (s.creditOptions.isNotEmpty()) {
+            val heldGiftCard = s.heldGiftCard
+            if (s.creditOptions.isNotEmpty() || heldGiftCard != null) {
+                val iconUrl = s.activity.businessIconUrl?.let { absoluteAssetUrl(Deps.current.origin, it) }
+                // The card is charged by itself, or for what the held gift card leaves.
+                val chargesCard = s.creditId == null && s.basePrice > 0 && (!s.paysWithGiftCard || (s.giftCardSplit?.remainder ?: 0) > 0)
                 CheckoutPaymentSection(
                     testMode = testMode,
                     testCard = testCard,
                     onTestCardChange = { testCard = it },
                     enabled = !s.submitting,
-                    cardSelected = s.creditId == null && s.basePrice > 0,
+                    cardSelected = chargesCard,
                 ) {
+                    // A gift card the buyer holds here leads, as on a product's checkout: chosen until
+                    // the buyer picks the card or a pass. Short of the total, it pays what it can.
+                    val giftCardOption = heldGiftCard?.let { card ->
+                        PayOption(
+                            stringResource(R.string.checkout_gift_card),
+                            selected = s.paysWithGiftCard,
+                            secondary = heldGiftCardLine(card, s.giftCardSplit ?: card.split(s.chargeBeforeGiftCard), businessCurrency()),
+                            passOf = s.activity.businessName,
+                            passIconUrl = iconUrl,
+                            passGiftCard = true,
+                        ) { if (!s.submitting) vm.selectGiftCard() }
+                    }
                     PayWithList(
-                        listOf(PayOption(stringResource(R.string.checkout_payment_card), s.creditId == null, cardBrand = if (testMode) testCard.brand else null) { vm.selectCredit(null) }) +
+                        listOfNotNull(giftCardOption) +
+                        listOf(PayOption(stringResource(R.string.checkout_payment_card), s.creditId == null && !s.paysWithGiftCard, cardBrand = if (testMode) testCard.brand else null) { vm.selectCredit(null) }) +
                             s.creditOptions.map { option ->
                                 // Each pass or membership as the business's small card, as the
                                 // class booking's options draw them — never a bank card's tile.
@@ -1013,7 +1095,7 @@ private fun AppointmentCheckoutSheet(vm: AppointmentBookingViewModel, formatters
                                     creditLabel(option, s.increments),
                                     s.creditId == option.id,
                                     passOf = s.activity.businessName,
-                                    passIconUrl = s.activity.businessIconUrl?.let { absoluteAssetUrl(Deps.current.origin, it) },
+                                    passIconUrl = iconUrl,
                                     passMembership = option.kind == BookingCreditOption.Kind.Membership,
                                 ) { vm.selectCredit(option.id) }
                             },

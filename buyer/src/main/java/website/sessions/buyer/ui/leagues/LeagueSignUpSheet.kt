@@ -71,6 +71,11 @@ import website.sessions.buyer.data.LeagueDetail
 import website.sessions.buyer.ui.checkout.CheckoutOutcome
 import website.sessions.buyer.ui.checkout.rememberStripeCheckout
 import website.sessions.buyer.ui.checkout.CheckoutPaymentSection
+import website.sessions.buyer.ui.sessions.PayOption
+import website.sessions.buyer.ui.sessions.PayWithList
+import website.sessions.buyer.ui.sessions.heldGiftCardLine
+import website.sessions.buyer.ui.util.businessCurrency
+import androidx.compose.material3.HorizontalDivider
 import website.sessions.buyer.data.TestCard
 import website.sessions.buyer.ui.registration.RegistrationBlocksForm
 import website.sessions.buyer.ui.rememberViewModel
@@ -94,6 +99,7 @@ fun LeagueSignUpSheet(detail: LeagueDetail, onDismiss: () -> Unit, onFinished: (
     val noPaymentsMessage = stringResource(R.string.checkout_no_payments)
     // The test card Pay uses at a business in test mode (every demo business).
     var testCard by rememberSaveable { mutableStateOf(TestCard.Success) }
+    LaunchedEffect(Unit) { vm.loadHeldGiftCards() }
 
     SessionsModalBottomSheet(
         onDismissRequest = { if (!state.submitting) onDismiss() },
@@ -121,6 +127,7 @@ fun LeagueSignUpSheet(detail: LeagueDetail, onDismiss: () -> Unit, onFinished: (
             return@SessionsModalBottomSheet
         }
         val price = vm.price(state)
+        val amountDue = vm.amountDue(state)
         var showsSummary by remember { mutableStateOf(false) }
         // A refusal is said in the sheet under the summary: put it away so the buyer reads it.
         LaunchedEffect(state.error) { if (state.error != null) showsSummary = false }
@@ -147,11 +154,12 @@ fun LeagueSignUpSheet(detail: LeagueDetail, onDismiss: () -> Unit, onFinished: (
                         ),
                     ).joinToString(" · "),
                     price = price?.let { money(it) }.orEmpty(),
+                    giftCardCredit = vm.giftCardSplit(state)?.covered?.takeIf { it > 0 },
                 )
             },
             bar = {
                 CheckoutTrayBar(open = showsSummary, busy = busy, surface = brand.surfacePrimaryBackground) {
-                    price?.let {
+                    amountDue?.let {
                         SummaryToggleRow(
                             label = stringResource(R.string.leagues_signup_total),
                             value = money(it),
@@ -163,7 +171,7 @@ fun LeagueSignUpSheet(detail: LeagueDetail, onDismiss: () -> Unit, onFinished: (
                     // The summary stays up while it is paid for, the progress line running along
                     // its top.
                     SessionsButton(
-                        text = stringResource(if ((price ?: 0) > 0) R.string.leagues_signup_pay else R.string.leagues_sign_up),
+                        text = stringResource(if ((amountDue ?: 0) > 0) R.string.leagues_signup_pay else R.string.leagues_sign_up),
                         onClick = {
                             vm.submit { clientSecret, stripeAccountId ->
                                 // The key carried on the league, never the platform
@@ -286,9 +294,40 @@ fun LeagueSignUpSheet(detail: LeagueDetail, onDismiss: () -> Unit, onFinished: (
                 }
             }
 
-            if ((price ?: 0) > 0) {
+            val heldGiftCard = vm.heldGiftCard(state)
+            val testMode = TestCard.isTestMode(detail.stripePublishableKey)
+            if (heldGiftCard != null) {
+                // A gift card the buyer holds here leads, as on a product's checkout: chosen until the
+                // buyer picks the card. Short of the price, it pays what it can and the card the rest.
+                val paysWithGiftCard = vm.paysWithGiftCard(state)
                 CheckoutPaymentSection(
-                    testMode = TestCard.isTestMode(detail.stripePublishableKey),
+                    testMode = testMode,
+                    testCard = testCard,
+                    onTestCardChange = { testCard = it },
+                    enabled = !state.submitting,
+                    cardSelected = (amountDue ?: 0) > 0,
+                ) {
+                    PayWithList(
+                        listOf(
+                            PayOption(
+                                stringResource(R.string.checkout_gift_card),
+                                selected = paysWithGiftCard,
+                                secondary = heldGiftCardLine(heldGiftCard, heldGiftCard.split(price ?: 0), businessCurrency()),
+                                passOf = detail.businessName ?: chrome?.name,
+                                passIconUrl = chrome?.iconUrl,
+                                passGiftCard = true,
+                            ) { vm.choosePayment(giftCard = true) },
+                            PayOption(
+                                stringResource(R.string.checkout_payment_card),
+                                selected = !paysWithGiftCard,
+                                cardBrand = if (testMode) testCard.brand else null,
+                            ) { vm.choosePayment(giftCard = false) },
+                        ),
+                    )
+                }
+            } else if ((price ?: 0) > 0) {
+                CheckoutPaymentSection(
+                    testMode = testMode,
                     testCard = testCard,
                     onTestCardChange = { testCard = it },
                     enabled = !state.submitting,
@@ -306,22 +345,32 @@ fun LeagueSignUpSheet(detail: LeagueDetail, onDismiss: () -> Unit, onFinished: (
  * card. The total is the bar's, right under it.
  */
 @Composable
-private fun LeagueOrderSummary(name: String, line: String, price: String) {
+private fun LeagueOrderSummary(name: String, line: String, price: String, giftCardCredit: Int? = null) {
     val brand = LocalBrandTheme.current
-    Row(
+    Column(
         Modifier
             .fillMaxWidth()
             .clip(brand.radii.cardShape)
             .background(brand.surfacePrimaryText.copy(alpha = 0.05f))
             .padding(Spacing.md),
-        verticalAlignment = Alignment.Top,
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(name, style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText)
-            if (line.isNotEmpty()) Text(line, style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued)
+        Row(verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(name, style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText)
+                if (line.isNotEmpty()) Text(line, style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued)
+            }
+            Spacer(Modifier.width(Spacing.sm))
+            Text(price, style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText)
         }
-        Spacer(Modifier.width(Spacing.sm))
-        Text(price, style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText)
+        // What the held gift card takes off, while it pays; the total is the bar's.
+        giftCardCredit?.let { covered ->
+            HorizontalDivider(color = brand.surfacePrimaryBorder)
+            Row {
+                Text(stringResource(R.string.checkout_gift_card), style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued, modifier = Modifier.weight(1f))
+                Text(money(-covered), style = SessionsType.rowSubtitle, color = brand.surfacePrimaryText)
+            }
+        }
     }
 }
 

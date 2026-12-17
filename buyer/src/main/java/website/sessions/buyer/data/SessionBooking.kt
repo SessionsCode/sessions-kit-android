@@ -78,6 +78,8 @@ internal object SessionBookingDocuments {
               acceptsTips
               acceptsDonations
               donationMessage
+              # manual: no money moves at booking time, so a held gift card isn't offered.
+              paymentCollection
               maxTicketsPerOrder
               highDemand
               restrictions {
@@ -133,6 +135,8 @@ internal object SessionBookingDocuments {
                 ... on PassPaymentOption { creditCost entitlement { id creditsRemaining expiresAt } pass { id name featuredImage { url(width: 480) } } }
                 ... on MembershipPaymentOption { creditCost entitlement { id creditsRemaining } membership { id name featuredImage { url(width: 480) } } }
                 ... on MembershipGuestPassPaymentOption { creditCost entitlement { id guestCreditsRemaining } membership { id name featuredImage { url(width: 480) } } }
+                # A gift card the buyer holds here, offered when its balance covers one place; settled by its code.
+                ... on GiftCardPaymentOption { entitlement { id balanceRemaining giftCardCode } }
                 # A pass the buyer can buy here and book with, as the web's "Buy a pass" offers it.
                 ... on BuyPassPaymentOption {
                   passes { id name price effectivePrice sessionCount stripePublishableKey purchaseRules { introOffer } featuredImage { url(width: 480) thumbhash } expiration { after { value unit } at } }
@@ -509,6 +513,16 @@ data class BookableSession(
     /** A sellout on-sale (`registration.highDemand`): buyers wait their turn in the session's waiting room. */
     val highDemand: Boolean = false,
     val creditOptions: List<BookingCreditOption>,
+    /**
+     * The gift card the buyer holds here (`GiftCardPaymentOption`): the server offers its oldest
+     * whose balance covers one place, ordered after passes and memberships. Spent by its code.
+     */
+    val giftCard: HeldGiftCard? = null,
+    /**
+     * The business collects payment after booking (`registration.paymentCollection: manual`) on a
+     * priced session: no money moves at booking time, so neither the card nor a gift card pays now.
+     */
+    val defersPayment: Boolean = false,
     /** Passes the buyer can buy here and book with (`BuyPassPaymentOption`), intro offers first. */
     val buyablePasses: List<BuyablePass> = emptyList(),
     val stage: SeatMapStage?,
@@ -1168,6 +1182,8 @@ internal object SeatLayout {
     val acceptsDonations: Boolean = false,
     /** Markdown in the viewer's language; absent from an older server. */
     val donationMessage: String? = null,
+    /** `automatic` charges at booking; `manual` books now and collects later. */
+    val paymentCollection: String? = null,
     val maxTicketsPerOrder: Int? = null,
     /** A sellout on-sale: buyers go through the waiting room. */
     val highDemand: Boolean = false,
@@ -1693,6 +1709,8 @@ internal fun BookableSessionDto.toDomain(me: SessionMeDto? = null, botChallengeS
         maxTicketsPerOrder = ticketLimit(registration.maxTicketsPerOrder, viewerTicketsRemaining),
         highDemand = registration.highDemand,
         creditOptions = paymentResolution?.options.orEmpty().mapNotNull { option ->
+            // A gift card is money, not a credit: it has a row of its own ([giftCard]).
+            if (option.typename == GIFT_CARD_PAYMENT_OPTION) return@mapNotNull null
             val entitlement = option.entitlement ?: return@mapNotNull null
             BookingCreditOption(
                 entitlement.id,
@@ -1705,6 +1723,8 @@ internal fun BookableSessionDto.toDomain(me: SessionMeDto? = null, botChallengeS
                 artUrl = (option.pass?.featuredImage ?: option.membership?.featuredImage)?.url,
             )
         },
+        giftCard = heldGiftCardOption(paymentResolution?.options.orEmpty()),
+        defersPayment = registration.paymentCollection == "manual" && (paymentResolution?.price ?: price) > 0,
         buyablePasses = BuyablePass.offered(paymentResolution?.options.orEmpty()),
         stage = spotMap?.map?.stage?.let { SeatMapStage(
                 it.kind == "screen", it.label?.takeIf { l -> l.isNotBlank() }, it.x, it.y, it.width, it.depth, it.rotation,

@@ -240,9 +240,10 @@ internal object LeagueDocuments {
         mutation LeagueEntryCheckout(
           ${'$'}items: [CheckoutItemInput!]!
           ${'$'}formData: [RegistrationDataInput!]
+          ${'$'}giftCardCode: String
           ${'$'}attribution: AttributionInput
         ) {
-          checkout(items: ${'$'}items, formData: ${'$'}formData, attribution: ${'$'}attribution) {
+          checkout(items: ${'$'}items, formData: ${'$'}formData, giftCardCode: ${'$'}giftCardCode, attribution: ${'$'}attribution) {
             purchase { id status bookings { id status division { id name } } }
             checkoutSession { clientSecret paymentId stripeAccountId }
             errors { field message }

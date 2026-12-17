@@ -290,6 +290,13 @@ class SessionsRepository(
         return data.checkout.toCheckoutResult()
     }
 
+    /**
+     * The gift cards the signed-in viewer holds at [business] with a balance left, oldest first —
+     * a checkout there offers the best of them as a way to pay. Empty when the read fails: the card
+     * stays the way to pay.
+     */
+    suspend fun heldGiftCards(business: Id): List<HeldGiftCard> = client.heldGiftCards(business)
+
     /** Prices the basket without minting anything; a bad code comes back in `errors`. */
     suspend fun previewProduct(request: ProductPurchaseRequest): ProductPreviewResult {
         val data: PreviewProductData = client.execute(

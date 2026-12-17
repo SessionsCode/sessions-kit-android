@@ -96,6 +96,8 @@ import website.sessions.core.util.UiText
 import website.sessions.core.util.orUiText
 import website.sessions.core.util.toUiText
 import website.sessions.buyer.data.BookingCreditOption
+import website.sessions.buyer.data.HeldGiftCard
+import website.sessions.buyer.data.HeldGiftCardSplit
 import website.sessions.buyer.data.BookingInstructor
 import website.sessions.buyer.data.EventDateLine
 import website.sessions.buyer.data.checkoutTaxRows
@@ -503,6 +505,8 @@ class SessionBookingViewModel(
         val creditPreselected: Boolean = false,
         /** The pass picked to buy and book with (the web's "Buy a pass"); null pays another way. */
         val buyPassId: Id? = null,
+        /** The held gift card ([heldGiftCard]) is the way to pay; the card otherwise, when no credit or pass is picked. */
+        val giftCardChosen: Boolean = false,
         /** The server's quote for the pass to buy, tax in, and which pass it priced. */
         val passQuote: ProductPreview? = null,
         val passQuoteId: Id? = null,
@@ -717,8 +721,33 @@ class SessionBookingViewModel(
         /** The pass being bought with this booking, while it is still offered. */
         val buyingPass: BuyablePass? get() = buyPassId?.let { id -> buyablePasses.firstOrNull { it.id == id } }
 
-        /** Paying by card for the session itself: no credit picked, no pass bought. Tip, donation and codes ride only this. */
-        val paysByCard: Boolean get() = creditId == null && buyingPass == null
+        /**
+         * The gift card the buyer holds here, while it can pay — the web's `GiftCardPaymentOption`
+         * row. Never on a waitlist join or a booking whose payment is collected later (no money
+         * moves now), nor once a discount code is typed; beside a typed gift card code only when it
+         * is this card's. A party it doesn't cover still takes it: it pays what it can, the card the rest.
+         */
+        val heldGiftCard: HeldGiftCard?
+            get() = detail.giftCard?.takeIf { card ->
+                !joinsWaitlist && !asGuestBuyer && !detail.defersPayment && subtotal > 0 && discountCode.isBlank() &&
+                    (giftCardCode.isBlank() || giftCardCode.trim().equals(card.code, ignoreCase = true))
+            }
+
+        /** Paying with the held gift card: picked, while no credit or pass to buy is. */
+        val paysWithGiftCard: Boolean get() = giftCardChosen && creditId == null && buyingPass == null && heldGiftCard != null
+
+        /**
+         * What the held gift card pays and leaves to the card, sized against the order before any
+         * tip or donation (which ride only the card, as on the web).
+         */
+        val giftCardSplit: HeldGiftCardSplit?
+            get() = heldGiftCard?.split(currentQuote?.let { it.total - it.tipTotal - it.donationTotal } ?: subtotal)
+
+        /**
+         * Paying by card for the session itself: no credit picked, no pass bought, no gift card.
+         * Tip, donation and codes ride only this, as on the web.
+         */
+        val paysByCard: Boolean get() = creditId == null && buyingPass == null && !paysWithGiftCard
 
         /** The pass's quote, once it has priced the pass being bought. */
         val buyingPassQuote: ProductPreview? get() = passQuote?.takeIf { buyingPass != null && passQuoteId == buyPassId }
@@ -806,6 +835,7 @@ class SessionBookingViewModel(
         /** What Pay charges now: the quote once it lands, the local price until then. */
         val amountDue: Int
             get() = buyingPass?.let { pass -> buyingPassQuote?.amountDue ?: pass.effectivePrice }
+                ?: giftCardSplit?.takeIf { paysWithGiftCard }?.remainder
                 ?: shownQuote?.total ?: if (spendingCreditId != null) creditAmountDue else subtotal + (tipAmount ?: 0) + (donationAmount ?: 0)
         val joinsWaitlist get() = detail.joinsWaitlist(attendee, soldOutAtPay)
 
@@ -814,7 +844,19 @@ class SessionBookingViewModel(
          * summary totals and Pay charges, so a pass or membership that covers the class reads Free
          * rather than its list price — iPhone's bar. With ticket types, nothing picked is 0, not Free.
          */
-        val barAmount: Int get() = if (detail.ticketTypes.isNotEmpty() && tickets.partySize == 0) 0 else amountDue
+        val barAmount: Int
+            get() = when {
+                detail.ticketTypes.isNotEmpty() && tickets.partySize == 0 -> 0
+                else -> payBarAmount
+            }
+
+        /**
+         * What the checkout bar says Pay comes to: [amountDue], except that a gift card paying it all
+         * shows the order total it spends, never "Free" — the web's and iPhone's bar. Short of the
+         * total it is what the card is charged.
+         */
+        val payBarAmount: Int
+            get() = giftCardSplit?.takeIf { paysWithGiftCard && it.remainder == 0 && it.covered > 0 }?.covered ?: amountDue
 
         /**
          * The minimum age this checkout asks the buyer to confirm, or null: only a session with a
@@ -1015,6 +1057,7 @@ class SessionBookingViewModel(
                         ?: previous?.seatHoldExpiresAt,
                     placesAdjusted = previous?.placesAdjusted ?: false,
                     buyPassId = previous?.buyPassId,
+                    giftCardChosen = previous?.giftCardChosen ?: false,
                     passQuote = previous?.passQuote,
                     passQuoteId = previous?.passQuoteId,
                 )
@@ -1029,7 +1072,10 @@ class SessionBookingViewModel(
                 // web's default) — unless it costs as much as one place paid by card. A buyer
                 // who then picks the card keeps it.
                 if (previous?.creditPreselected != true) {
-                    _state.value?.takeIf { it.creditId == null && it.buyPassId == null }
+                    // A gift card the buyer holds comes next in the server's order: it leads when
+                    // no pass or membership does, ahead of a pass to buy.
+                    _state.update { st -> st?.takeIf { it.creditId == null && it.heldGiftCard != null }?.copy(giftCardChosen = true) ?: st }
+                    _state.value?.takeIf { it.creditId == null && it.buyPassId == null && !it.paysWithGiftCard }
                         ?.let { BuyablePass.preselected(it.buyablePasses, cardSubtotal = it.detail.price) }
                         ?.let { selectBuyPass(it.id) }
                 }
@@ -1777,10 +1823,17 @@ class SessionBookingViewModel(
     private fun State.withCoveringCredit(): State =
         if (creditId != null && creditOptions.none { it.id == creditId }) copy(creditId = null) else this
 
-    /** Pays with the card ([id] null) or a held pass or membership; either puts back a pass to buy. */
+    /** Pays with the card ([id] null) or a held pass or membership; either puts back a pass to buy and the gift card. */
     fun selectCredit(id: Id?) {
         passQuoteJob?.cancel()
-        _state.update { it?.copy(creditId = id, buyPassId = null) }
+        _state.update { it?.copy(creditId = id, buyPassId = null, giftCardChosen = false) }
+        requote()
+    }
+
+    /** Pays with the gift card the buyer holds here: it spends no pass, and buys none. */
+    fun selectGiftCard() {
+        passQuoteJob?.cancel()
+        _state.update { it?.copy(creditId = null, buyPassId = null, giftCardChosen = true) }
         requote()
     }
 
@@ -1802,7 +1855,7 @@ class SessionBookingViewModel(
         val s = _state.value ?: return
         if (s.buyablePasses.none { it.id == id }) return
         lastBuyPassId = id
-        _state.update { it?.copy(buyPassId = id, creditId = null, error = null) }
+        _state.update { it?.copy(buyPassId = id, creditId = null, giftCardChosen = false, error = null) }
         if (s.passQuoteId == id && s.passQuote != null) return
         passQuoteJob?.cancel()
         passQuoteJob = viewModelScope.launch {
@@ -2013,9 +2066,14 @@ class SessionBookingViewModel(
         // key, and the order takes that hold rather than counting it as somebody else's.
         spotHolderKey = s.holderKey,
         creditId = s.spendingCreditId,
-        // Codes ride only a card checkout, as the tip and the donation do.
+        // Codes ride only a card checkout, as the tip and the donation do. A held gift card is
+        // settled by its code, as the web's `#checkoutGiftCardCode` sends it.
         discountCode = if (s.paysByCard) s.discountCode else "",
-        giftCardCode = if (s.paysByCard) s.giftCardCode else "",
+        giftCardCode = when {
+            s.paysWithGiftCard -> s.heldGiftCard?.code.orEmpty()
+            s.paysByCard -> s.giftCardCode
+            else -> ""
+        },
         tipAmount = s.tipAmount,
         donationAmount = s.donationAmount,
         formData = s.form.formData(),
@@ -4792,7 +4850,7 @@ private fun SessionCheckoutContent(
                         // buying a pass to book with, the pass, which is what the amount pays for.
                         label = s.barTitle,
                         detail = barDetail(s, if (s.places > 1) heldPlacesLabel(s.detail, s.places) else null),
-                        value = credit ?: money(s.amountDue),
+                        value = credit ?: money(s.payBarAmount),
                         open = summaryOpen,
                         onToggle = { summaryOpen = !summaryOpen },
                         onClickLabel = stringResource(R.string.session_booking_order_summary),
@@ -5008,9 +5066,11 @@ private fun SessionCheckoutContent(
                 // The web's Payment section: how Pay pays, and in test mode the test card it pays
                 // with — for the session, or for a priced pass bought with it.
                 val chargesCard = !s.joinsWaitlist &&
-                    (s.buyingPass?.let { it.effectivePrice > 0 } ?: (s.paysByCard && s.subtotal > 0))
+                    (s.buyingPass?.let { it.effectivePrice > 0 } ?: (s.paysByCard && s.subtotal > 0)) ||
+                    // A gift card short of the order leaves the rest to the card.
+                    (s.paysWithGiftCard && (s.giftCardSplit?.remainder ?: 0) > 0)
                 val testMode = TestCard.isTestMode(s.buyingPass?.stripePublishableKey ?: s.detail.stripePublishableKey)
-                if (s.creditOptions.isNotEmpty() || s.buyablePasses.isNotEmpty()) {
+                if (s.creditOptions.isNotEmpty() || s.buyablePasses.isNotEmpty() || s.heldGiftCard != null) {
                     CheckoutPaymentSection(
                         testMode = testMode,
                         testCard = testCard,
@@ -5034,6 +5094,21 @@ private fun SessionCheckoutContent(
                                 passMembership = option.kind == BookingCreditOption.Kind.Membership,
                             ) { vm.selectCredit(option.id) }
                         }
+                        // A gift card the buyer holds comes after passes and memberships, as the
+                        // server orders it. Short of the order, it pays what it can and the card's
+                        // form for the rest sits under it, as on a product's checkout.
+                        val giftCard = s.heldGiftCard?.let { card ->
+                            val split = s.giftCardSplit ?: card.split(s.subtotal)
+                            PayOption(
+                                label = stringResource(R.string.checkout_gift_card),
+                                selected = s.paysWithGiftCard,
+                                secondary = heldGiftCardLine(card, split, businessCurrency()),
+                                passOf = s.detail.businessName,
+                                passIconUrl = iconUrl,
+                                passGiftCard = true,
+                                details = { if (chargesCard) CardPaymentDetails(testMode, testCard, { testCard = it }) },
+                            ) { vm.selectGiftCard() }
+                        }
                         // "Buy a pass" wears the chosen pass as its small card, the way the product
                         // checkout draws a pass being bought; picked, it opens on the passes to choose
                         // from and the card the pass is paid with (the web's `BuyPassDetails`).
@@ -5055,7 +5130,7 @@ private fun SessionCheckoutContent(
                             ) { vm.chooseBuyPass() }
                         }
                         PayWithList(
-                            held + listOfNotNull(buyPass) +
+                            held + listOfNotNull(giftCard, buyPass) +
                                 PayOption(
                                     stringResource(R.string.checkout_payment_card),
                                     s.paysByCard,
@@ -5657,6 +5732,8 @@ internal class PayOption(
     val passIconUrl: String? = null,
     /** A membership pays: its small card wears the satin sheen. */
     val passMembership: Boolean = false,
+    /** A gift card the buyer holds pays: [passOf]'s small gift card. */
+    val passGiftCard: Boolean = false,
     /**
      * The card's brand (a Stripe `card.brand`), drawn as its art: in test mode the test card picked, so
      * choosing the Amex turns the row's card into an Amex. Null draws the plain card.
@@ -5727,7 +5804,7 @@ internal fun PayWithList(options: List<PayOption>) {
                     if (option.selected) Box(Modifier.size(11.dp).clip(CircleShape).background(brand.accent))
                 }
                 Spacer(Modifier.width(12.dp))
-                PayMethodTile(option.passOf, option.passIconUrl, option.passMembership, option.cardBrand, option.passArtUrl)
+                PayMethodTile(option.passOf, option.passIconUrl, option.passMembership, option.cardBrand, option.passArtUrl, option.passGiftCard)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -5776,10 +5853,21 @@ internal fun PayWithList(options: List<PayOption>) {
  * membership as the business's small card ([ProductMiniCard]) — the web's `PaymentMethodArt`.
  */
 @Composable
-internal fun PayMethodTile(passOf: String?, passIconUrl: String? = null, membership: Boolean = false, cardBrand: String? = null, artUrl: String? = null) {
+internal fun PayMethodTile(
+    passOf: String?,
+    passIconUrl: String? = null,
+    membership: Boolean = false,
+    cardBrand: String? = null,
+    artUrl: String? = null,
+    giftCard: Boolean = false,
+) {
     if (passOf != null) {
         ProductMiniCard(
-            kind = if (membership) ProductCardKind.Membership else ProductCardKind.Pass,
+            kind = when {
+                giftCard -> ProductCardKind.GiftCard
+                membership -> ProductCardKind.Membership
+                else -> ProductCardKind.Pass
+            },
             issuer = ProductCardIssuer(passOf, passIconUrl),
             modifier = Modifier.clearAndSetSemantics {},
             artUrl = artUrl,
@@ -5854,6 +5942,9 @@ private fun PaymentSummary(
                 checkoutTaxRows(quote.taxLines, quote.taxTotal, stringResource(R.string.session_booking_tax)).forEach { (label, cents) -> TotalRow(label, cents) }
                 if (quote.tipTotal > 0) TotalRow(stringResource(R.string.session_booking_tip), quote.tipTotal)
                 if (quote.donationTotal > 0) TotalRow(stringResource(R.string.session_booking_donation_line), quote.donationTotal)
+                GiftCardLine(s)
+            } else if (adjustments) {
+                GiftCardLine(s)
             }
             !adjustments -> TotalRow(total, s.amountDue, strong = true, value = credits)
             quote != null -> {
@@ -5861,15 +5952,36 @@ private fun PaymentSummary(
                 checkoutTaxRows(quote.taxLines, quote.taxTotal, stringResource(R.string.session_booking_tax)).forEach { (label, cents) -> TotalRow(label, cents) }
                 if (quote.tipTotal > 0) TotalRow(stringResource(R.string.session_booking_tip), quote.tipTotal)
                 if (quote.donationTotal > 0) TotalRow(stringResource(R.string.session_booking_donation_line), quote.donationTotal)
-                TotalRow(total, quote.total, strong = true, value = credits)
+                GiftCardLine(s)
+                TotalRow(total, if (s.paysWithGiftCard) s.amountDue else quote.total, strong = true, value = credits)
             }
             // Nothing, or the per-ticket fee the pass leaves to the card until its quote (with
             // the fee's tax) lands.
             s.creditId != null -> TotalRow(total, s.creditAmountDue, strong = true, value = credits)
+            s.paysWithGiftCard -> {
+                GiftCardLine(s)
+                TotalRow(total, s.amountDue, strong = true)
+            }
             else -> TotalRow(total, s.subtotal + (s.tipAmount ?: 0) + (s.donationAmount ?: 0), strong = true)
         }
     }
 }
+
+/** What the held gift card takes off the order, while it pays: the summary's gift card line. */
+@Composable
+private fun GiftCardLine(s: SessionBookingViewModel.State) {
+    val covered = s.giftCardSplit?.takeIf { s.paysWithGiftCard }?.covered ?: return
+    if (covered > 0) TotalRow(stringResource(R.string.checkout_gift_card), -covered)
+}
+
+/** "•••• 32J4 · $50.00 available", or "•••• 32J4 · Pays $40.00, $59.00 by card" when it falls short. */
+@Composable
+internal fun heldGiftCardLine(card: HeldGiftCard, split: HeldGiftCardSplit, currency: String): String =
+    if (split.remainder > 0) {
+        stringResource(R.string.checkout_held_gift_card_split, card.last4, Money.format(split.covered, currency), Money.format(split.remainder, currency))
+    } else {
+        stringResource(R.string.checkout_held_gift_card_balance, card.last4, Money.format(card.balance, currency))
+    }
 
 /**
  * What is being booked. A class is one line that says who runs it, with their photo, and when —

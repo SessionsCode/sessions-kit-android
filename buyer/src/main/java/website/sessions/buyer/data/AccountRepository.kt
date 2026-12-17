@@ -416,6 +416,12 @@ class AccountRepository(
         return data.purchaseBalanceCollection
     }
 
+    /**
+     * The gift cards the signed-in viewer holds that can pay: at [business], or at any business when
+     * it isn't known (the server then refuses another business's card on the balance).
+     */
+    suspend fun heldGiftCards(business: Id?): List<HeldGiftCard> = client.heldGiftCards(business)
+
     /** What a gift card would take off [purchaseId]'s balance; a bad code comes back in `errors`. */
     suspend fun balanceSettlementPreview(purchaseId: Id, giftCardCode: String?): SettlementPreviewDto? {
         val data: SettlementPreviewData = client.execute(
@@ -932,6 +938,11 @@ data class EntitlementBooking(
     val fundings: List<ReceiptOrderDto.Funding> = emptyList(),
     val items: List<Item> = emptyList(),
 ) {
+    /** The business the order is owed to: the buyer's participant there, else the business behind what it bought. */
+    val owedBusinessId: Id?
+        get() = buyer?.participant?.business?.id
+            ?: items.firstNotNullOfOrNull { it.activity?.business?.id ?: it.product?.business?.id }
+
     @Serializable data class ReceiptLink(val url: String)
     @Serializable data class Image(val url: String? = null, val thumbhash: String? = null)
     @Serializable data class Buyer(val participant: Participant? = null)

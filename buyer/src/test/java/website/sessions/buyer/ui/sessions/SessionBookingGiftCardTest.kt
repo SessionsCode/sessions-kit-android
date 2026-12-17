@@ -1,0 +1,189 @@
+package website.sessions.buyer.ui.sessions
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import website.sessions.buyer.data.HeldGiftCardSplit
+import website.sessions.buyer.data.HeldGiftCardTestServer
+import website.sessions.buyer.data.SessionBookingRepository
+import website.sessions.buyer.data.SpotHolderKeys
+import website.sessions.buyer.data.TestMain
+import website.sessions.buyer.ui.checkout.CheckoutOutcome
+
+/**
+ * A gift card the buyer holds, on a session's checkout: the server's `GiftCardPaymentOption`,
+ * drawn in its order and settled by its code, as the web's session sheet does.
+ */
+class SessionBookingGiftCardTest {
+    private val main = TestMain()
+    /** One store per model, so a test's second model is a new one rather than the first again. */
+    private val stores = mutableListOf<ViewModelStore>()
+
+    @Before fun setUp() = main.start()
+
+    @After fun tearDown() {
+        stores.forEach { it.clear() }
+        main.stop()
+    }
+
+    private val giftCard = """{"__typename":"GiftCardPaymentOption","entitlement":{"id":"e-gift","balanceRemaining":5000,"giftCardCode":"TL3F-73JH-R4N2-32J4"}}"""
+    private val pass = """{"__typename":"PassPaymentOption","creditCost":1,"entitlement":{"id":"e-pass","creditsRemaining":5},"pass":{"id":"p5","name":"5 Pack"}}"""
+    private val card = """{"__typename":"CardPaymentOption"}"""
+
+    private fun server(
+        options: List<String>,
+        paymentCollection: String = "automatic",
+        waitlist: Boolean = false,
+        soldOut: Boolean = false,
+    ) = HeldGiftCardTestServer { name, variables ->
+        when (name) {
+            "SessionBooking" -> """
+                {"me":{"managedChildren":[]},"services":null,
+                 "session":{"id":"s1","name":null,"startAt":"2026-11-27T11:30:00Z","endAt":null,"status":"scheduled",
+                  "price":4200,"availability":"${if (soldOut) "soldOut" else "open"}","admissionCount":0,"holdsPlaces":false,
+                  "calendar":null,"location":null,
+                  "activity":{"id":"a1","name":"Sunrise Flow","description":null,"stripePublishableKey":"pk_session","coverImage":null,
+                              "business":{"id":"b","name":"Harbour Yoga","guestCheckoutEnabled":false},"registrationBlocks":[]},
+                  "registration":{"status":"open","acceptsTips":true,"acceptsDonations":true,"paymentCollection":"$paymentCollection","maxTicketsPerOrder":null,"highDemand":false,
+                                  "restrictions":{"individuals":{"allowed":true,"limit":12},"age":null},
+                                  "waitlist":{"enabled":$waitlist,"automatic":false,"countVisibility":"visible"},
+                                  "participants":{"mode":"both","guestDetails":"name"}},
+                  "prices":[],
+                  "myBooking":null,"myWaitlistBooking":null,"spotMap":null,
+                  "paymentResolution":{"covered":false,"price":4200,"options":[${options.joinToString(",")}]}}}
+            """.trimIndent()
+            "PreviewSessionCheckout" -> {
+                // One place a session item: priced at $42 each, no tax.
+                val total = 4200 * (variables["items"]?.jsonArray?.size ?: 1)
+                """{"previewCheckout":{"subtotal":$total,"discountTotal":0,"taxTotal":0,"taxBreakdown":[],"tipTotal":0,"donationTotal":0,"total":$total,"taxCalculationId":"tax_1","errors":[]}}"""
+            }
+            "RegisterForActivity" ->
+                """{"checkout":{"purchase":{"id":"p-seat","status":"complete","bookings":[{"id":"bk1","status":"confirmed"}]},"checkoutSession":null,"errors":[],"refusal":null,"placesLeft":null}}"""
+            else -> null
+        }
+    }
+
+    private fun model(server: HeldGiftCardTestServer): SessionBookingViewModel {
+        val keys = mutableMapOf<String, String>()
+        val vm = SessionBookingViewModel(SessionBookingRepository(server.client()), SpotHolderKeys({ keys[it] }, { k, v -> keys[k] = v }))
+        val provided = ViewModelProvider(
+            ViewModelStore().also { stores += it },
+            object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: Class<T>): T = vm as T
+            },
+        )[SessionBookingViewModel::class.java]
+        main.on { provided.load("s1") }
+        main.eventually("the session loads") { provided.state.value != null }
+        return provided
+    }
+
+    private val SessionBookingViewModel.s get() = state.value!!
+
+    @Test fun theGiftCardIsAGiftCardRowNotACreditAndIsChosenWhenNoPassLeads() {
+        val vm = model(server(listOf(giftCard, card)))
+        main.on {
+            assertTrue(vm.s.detail.creditOptions.isEmpty())
+            assertEquals("e-gift", vm.s.heldGiftCard?.id?.raw)
+            assertTrue(vm.s.paysWithGiftCard)
+            assertFalse(vm.s.paysByCard)
+            // It covers the class: nothing is left for the card, and the tip rides only the card.
+            assertEquals(HeldGiftCardSplit(covered = 4200, remainder = 0), vm.s.giftCardSplit)
+            assertEquals(0, vm.s.amountDue)
+            // The bar says the order total it spends, never "Free".
+            assertEquals(4200, vm.s.payBarAmount)
+            assertNull(vm.s.tipAmount)
+        }
+    }
+
+    @Test fun aPassOrMembershipLeadsAndSpendsNoGiftCard() {
+        val vm = model(server(listOf(pass, giftCard, card)))
+        main.on {
+            assertEquals("e-pass", vm.s.spendingCreditId?.raw)
+            assertFalse(vm.s.paysWithGiftCard)
+            // Still offered, second, for the buyer to pick.
+            assertEquals("e-gift", vm.s.heldGiftCard?.id?.raw)
+            vm.selectGiftCard()
+            assertTrue(vm.s.paysWithGiftCard)
+            assertNull(vm.s.spendingCreditId)
+            vm.selectCredit(null)
+            assertFalse(vm.s.paysWithGiftCard)
+            assertTrue(vm.s.paysByCard)
+        }
+    }
+
+    @Test fun bookingSpendsTheGiftCardByItsCodeAndTheCardSpendsNone() {
+        val server = server(listOf(giftCard, card))
+        val vm = model(server)
+        main.on { vm.submit { _, _, _ -> CheckoutOutcome.Completed } }
+        main.eventually("booked") { vm.s.booked }
+        val checkout = server.calls("RegisterForActivity").single()
+        assertEquals("TL3F-73JH-R4N2-32J4", checkout["giftCardCode"]?.jsonPrimitive?.content)
+        val item = checkout["items"]!!.jsonArray.single().jsonObject["session"]!!.jsonObject
+        assertNull(item["useEntitlement"])
+
+        // Picking the card sends no gift card.
+        val other = server(listOf(giftCard, card))
+        val byCard = model(other)
+        main.on {
+            byCard.selectCredit(null)
+            byCard.submit { _, _, _ -> CheckoutOutcome.Completed }
+        }
+        main.eventually("booked by card") { byCard.s.booked }
+        assertNull(other.calls("RegisterForActivity").single()["giftCardCode"])
+    }
+
+    @Test fun aPartyItDoesNotCoverStillTakesItAndTheCardPaysTheRest() {
+        val vm = model(server(listOf(giftCard, card)))
+        main.on {
+            vm.addPartyGuest(signedIn = true)
+            assertEquals(2, vm.s.places)
+            assertTrue(vm.s.paysWithGiftCard)
+            assertEquals(HeldGiftCardSplit(covered = 5000, remainder = 3400), vm.s.giftCardSplit)
+            assertEquals(3400, vm.s.amountDue)
+            // Short of the order, the bar says what the card is charged.
+            assertEquals(3400, vm.s.payBarAmount)
+        }
+    }
+
+    @Test fun neverWhenPaymentIsCollectedLaterOrBesideADiscountCode() {
+        val deferred = model(server(listOf(giftCard, card), paymentCollection = "manual"))
+        main.on {
+            assertTrue(deferred.s.detail.defersPayment)
+            assertNull(deferred.s.heldGiftCard)
+            assertFalse(deferred.s.paysWithGiftCard)
+        }
+
+        val vm = model(server(listOf(giftCard, card)))
+        main.on {
+            vm.selectCredit(null)
+            vm.setDiscountCode("WELCOME")
+            assertNull(vm.s.heldGiftCard)
+            vm.setDiscountCode("")
+            // A typed gift card code keeps the row only when it is this card's.
+            vm.setGiftCardCode("OTHER-CODE")
+            assertNull(vm.s.heldGiftCard)
+            vm.setGiftCardCode("tl3f-73jh-r4n2-32j4")
+            assertEquals("e-gift", vm.s.heldGiftCard?.id?.raw)
+        }
+    }
+
+    @Test fun neverOnAWaitlistJoin() {
+        val vm = model(server(listOf(giftCard, card), waitlist = true, soldOut = true))
+        main.on {
+            assertTrue(vm.s.joinsWaitlist)
+            assertNull(vm.s.heldGiftCard)
+            assertFalse(vm.s.paysWithGiftCard)
+        }
+    }
+}

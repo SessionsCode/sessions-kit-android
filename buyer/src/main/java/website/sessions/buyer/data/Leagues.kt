@@ -938,6 +938,8 @@ internal object LeagueFormat {
     val items: List<EntryItem>,
     val formData: List<FormDataEntry>? = null,
     val attribution: AttributionInput? = null,
+    /** The held gift card's code, while it pays; null is left out. */
+    val giftCardCode: String? = null,
 )
 @Serializable private data class EntryItem(val entry: LeagueEntryInput)
 @Serializable private data class LeagueEntryInput(val division: Id, val team: TeamEntryInput? = null, val individual: Boolean? = null)
@@ -1167,14 +1169,25 @@ class LeaguesRepository(
         return LeagueTeamRef(team.id, team.name, 1, emptySet())
     }
 
-    /** Enters a team (or, with no team, a free agent) into [division]. */
-    suspend fun enter(division: Id, team: Id?, formData: List<Pair<String, String>>?): LeagueEntryResult {
+    /** The gift cards the signed-in viewer holds at [business] that can pay; empty signed out. */
+    suspend fun heldGiftCards(business: Id): List<HeldGiftCard> = client.heldGiftCards(business)
+
+    /**
+     * Enters a team (or, with no team, a free agent) into [division]. [giftCardCode] pays first, up
+     * to its balance; the card takes the rest.
+     */
+    suspend fun enter(division: Id, team: Id?, formData: List<Pair<String, String>>?, giftCardCode: String? = null): LeagueEntryResult {
         val entry = if (team != null) LeagueEntryInput(division, team = TeamEntryInput(team))
         else LeagueEntryInput(division, individual = true)
         val data: EntryCheckoutData = client.execute(
             Doc.ENTRY_CHECKOUT_NAME,
             Doc.ENTRY_CHECKOUT,
-            EntryVars(listOf(EntryItem(entry)), formData?.map { FormDataEntry(it.first, it.second) }, attribution()),
+            EntryVars(
+                listOf(EntryItem(entry)),
+                formData?.map { FormDataEntry(it.first, it.second) },
+                attribution(),
+                giftCardCode?.takeIf { it.isNotBlank() },
+            ),
         )
         val payload = data.checkout
         payload.errors.firstOrNull()?.let { return LeagueEntryResult.Failed(it.message) }

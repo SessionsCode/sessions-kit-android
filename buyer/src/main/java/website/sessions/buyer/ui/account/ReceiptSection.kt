@@ -265,6 +265,7 @@ fun OutstandingBalancesSection(
                         fullWidth = false,
                         enabled = paying == null || paying == order.id.raw,
                         onBusyChange = { busy -> paying = if (busy) order.id.raw else null },
+                        businessId = order.owedBusinessId,
                     )
                 }
             }

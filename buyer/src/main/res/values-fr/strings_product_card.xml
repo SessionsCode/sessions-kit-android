@@ -25,6 +25,7 @@
     <string name="product_card_card_kind_gift_card">Carte-cadeau</string>
     <string name="product_card_card_kind_membership">Abonnement</string>
     <string name="product_card_card_kind_pass">Forfait</string>
+    <string name="product_card_about_kind_physical">Produit</string>
     <string name="product_card_card_remaining">Restants</string>
     <string name="product_card_card_valid_for">Valable</string>
     <string name="product_card_checkout_gift_mode">Pour qui</string>

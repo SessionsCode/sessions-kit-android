@@ -114,6 +114,14 @@ internal fun cardKindLabel(kind: ProductKind): String? = when (kind) {
     else -> null
 }
 
+/**
+ * What the About row says a bought product is when nothing else describes it: the card's kind, or
+ * "Product" for goods (the web's `kindPhysical`), which the card itself leaves unlabelled.
+ */
+@Composable
+internal fun aboutKindLabel(kind: ProductKind): String =
+    cardKindLabel(kind) ?: stringResource(R.string.product_card_about_kind_physical)
+
 /** Whether [name] holds [count] as a number of its own ("10 Class Package" holds 10). */
 internal fun nameCarriesCount(name: String, count: Int?): Boolean =
     count != null && Regex("(^|\\D)$count(\\D|$)").containsMatchIn(name)
@@ -602,7 +610,7 @@ internal fun AboutProductRow(product: Product, currency: String, zone: ZoneId, o
     val facts = remember(product, currency, zone, shopCopy) {
         aboutFacts(product, shopCopy, { Money.format(it, currency) }, zone, Instant.now())
     }
-    val line = product.description?.let(::plainMarkdown)?.takeIf { it.isNotBlank() } ?: facts ?: cardKindLabel(product.kind)
+    val line = product.description?.let(::plainMarkdown)?.takeIf { it.isNotBlank() } ?: facts ?: aboutKindLabel(product.kind)
     Row(
         Modifier
             .fillMaxWidth()

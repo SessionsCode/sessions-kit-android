@@ -25,6 +25,7 @@
     <string name="product_card_card_kind_gift_card">Tarjeta de regalo</string>
     <string name="product_card_card_kind_membership">Membresía</string>
     <string name="product_card_card_kind_pass">Pase</string>
+    <string name="product_card_about_kind_physical">Producto</string>
     <string name="product_card_card_remaining">Restantes</string>
     <string name="product_card_card_valid_for">Válido por</string>
     <string name="product_card_checkout_gift_mode">Para quién</string>

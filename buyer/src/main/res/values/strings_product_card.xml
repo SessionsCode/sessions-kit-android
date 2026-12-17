@@ -25,6 +25,7 @@
     <string name="product_card_card_kind_gift_card">Gift card</string>
     <string name="product_card_card_kind_membership">Membership</string>
     <string name="product_card_card_kind_pass">Pass</string>
+    <string name="product_card_about_kind_physical">Product</string>
     <string name="product_card_card_remaining">Remaining</string>
     <string name="product_card_card_valid_for">Valid for</string>
     <string name="product_card_checkout_gift_mode">Who it\'s for</string>

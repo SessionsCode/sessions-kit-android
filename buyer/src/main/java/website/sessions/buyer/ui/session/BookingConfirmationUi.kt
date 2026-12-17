@@ -840,7 +840,10 @@ internal fun TimelineRow(
         ) {
             Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Column(
-                    Modifier.weight(1f).semantics(mergeDescendants = true) {},
+                    // A status row reads its title, time and detail as one stop. A row that goes
+                    // somewhere already merges them into its button, and a merging node of its own
+                    // here would keep them out of it, leaving TalkBack a button with no name.
+                    Modifier.weight(1f).then(if (onClick == null) Modifier.semantics(mergeDescendants = true) {} else Modifier),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {

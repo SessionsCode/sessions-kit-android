@@ -89,6 +89,9 @@ internal fun Seat.toMapSpot(fallbackCell: Float): SpotMapSpot = SpotMapSpot(
     wheelchair = wheelchair,
     accessible = accessible,
     companion = kind == "companion",
+    // A close-up names the party's lettered row at its ends.
+    rowLabel = rowLabel,
+    sectionId = sectionId,
     state = when (state) {
         Seat.State.Available -> SpotMapSpot.State.Available
         Seat.State.Selected -> SpotMapSpot.State.Selected

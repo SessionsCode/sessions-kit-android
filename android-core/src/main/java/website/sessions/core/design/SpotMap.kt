@@ -143,6 +143,10 @@ data class SpotMapSpot(
     val accessible: Boolean = false,
     /** A companion seat beside a wheelchair space: its number, with the outlined person badge on its corner. */
     val companion: Boolean = false,
+    /** Its row's name ("E"): a close-up names the party's lettered rows at their ends. Empty when unknown. */
+    val rowLabel: String = "",
+    /** Its section, by bare id: rows are runs within one section. Empty when unknown. */
+    val sectionId: String = "",
 ) {
     enum class State {
         /** Free to pick. */
@@ -449,14 +453,14 @@ fun SpotMapCanvas(
             val available = with(density) { maxWidth.toPx() }
             val minimum = with(density) { minimumSpot.toPx() }
             val fitPx = fitHeight?.let { with(density) { it.toPx() } }
-            val geometry = layout(spots, stage, drawnMarkings, available, minimum, fitPx, if (fitHeight == null) zoom else 1f)
+            val geometry = spotMapGeometry(spots, stage, drawnMarkings, available, minimum, fitPx, if (fitHeight == null) zoom else 1f)
             val drawn = if (occupants.isEmpty()) spots else spots.map { it.withoutNumberUnder(occupants) }
             val scroller: @Composable (@Composable () -> Unit) -> Unit = { map ->
                 if (fitHeight != null) {
                     androidx.compose.foundation.layout.Box(Modifier.horizontalScroll(rememberScrollState())) { map() }
                 } else {
                     SpotMapZoomScroll(
-                        fittedHeight = with(density) { layout(spots, stage, drawnMarkings, available, minimum).height.toDp() },
+                        fittedHeight = with(density) { spotMapGeometry(spots, stage, drawnMarkings, available, minimum).height.toDp() },
                         zoom = zoom,
                         onZoomChange = { zoom = it },
                     ) { map() }
@@ -480,17 +484,24 @@ fun SpotMapCanvas(
                     draw(drawn, stage, drawnMarkings, geometry, brand, measurer)
                 }
                 SpotOccupantFaces(spots, occupants, geometry)
-            }
-            // One node per pickable spot, so TalkBack can reach and pick them.
-            spots.filter { it.state == SpotMapSpot.State.Available || it.state == SpotMapSpot.State.Selected }.forEach { spot ->
-                androidx.compose.foundation.layout.Box(
-                    Modifier.semantics {
-                        this.contentDescription = spotDescription(spot)
-                        role = Role.Button
-                        selected = spot.state == SpotMapSpot.State.Selected
-                        onClick { onTap(spot); true }
-                    },
-                )
+                // One node per pickable spot over its drawing, inside the scroller so it moves and
+                // zooms with the map, so TalkBack can reach and pick it where it is drawn.
+                SpotMapTargetLayer {
+                    pickableSpots(spots).forEach { spot ->
+                        val box = spotTargetBox(spot, geometry)
+                        androidx.compose.foundation.layout.Box(
+                            Modifier
+                                .offset { androidx.compose.ui.unit.IntOffset(box.left, box.top) }
+                                .size(with(density) { box.width.toDp() }, with(density) { box.height.toDp() })
+                                .semantics {
+                                    this.contentDescription = spotDescription(spot)
+                                    role = Role.Button
+                                    selected = spot.state == SpotMapSpot.State.Selected
+                                    onClick { onTap(spot); true }
+                                },
+                        )
+                    }
+                }
             }
         }
         // A stage drawn as a mark is keyed with its name, as on the web — not inside a card
@@ -514,7 +525,7 @@ internal data class MapGeometry(val minX: Float, val minY: Float, val scale: Flo
     fun point(x: Float, y: Float) = Offset((x - minX) * scale + inset.x, (y - minY) * scale + inset.y)
 }
 
-private fun layout(spots: List<SpotMapSpot>, stage: SpotMapStageShape?, markings: List<SpotMapMarking>, available: Float, minimumSpot: Float, fitHeight: Float? = null, zoom: Float = 1f): MapGeometry {
+internal fun spotMapGeometry(spots: List<SpotMapSpot>, stage: SpotMapStageShape?, markings: List<SpotMapMarking>, available: Float, minimumSpot: Float, fitHeight: Float? = null, zoom: Float = 1f): MapGeometry {
     val padding = 0.6f
     var minX = Float.POSITIVE_INFINITY
     var minY = Float.POSITIVE_INFINITY
@@ -551,12 +562,26 @@ private fun layout(spots: List<SpotMapSpot>, stage: SpotMapStageShape?, markings
     return MapGeometry(minX, minY, scale, max(available, extentX * scale), extentY * scale)
 }
 
-private fun spotAt(spots: List<SpotMapSpot>, geometry: MapGeometry, offset: Offset): SpotMapSpot? =
+private fun pickableSpots(spots: List<SpotMapSpot>) =
     spots.filter { it.state == SpotMapSpot.State.Available || it.state == SpotMapSpot.State.Selected }
-        .map { it to geometry.point(it.x, it.y) }
-        .map { (spot, center) -> spot to hypot(center.x - offset.x, center.y - offset.y) }
-        .filter { (spot, distance) -> distance <= max(min(spot.cellWidth, spot.cellDepth) * geometry.scale * 0.6f, 42f) }
-        .minByOrNull { it.second }?.first
+
+/** The spot a tap at [offset] on the map picks: the one whose TalkBack node it is on, else the nearest pickable one in reach. */
+internal fun spotAt(spots: List<SpotMapSpot>, geometry: MapGeometry, offset: Offset): SpotMapSpot? =
+    SpotMapTargets.pick(
+        pickableSpots(spots),
+        offset,
+        center = { geometry.point(it.x, it.y) },
+        half = { spotTargetHalf(it, geometry) },
+        reach = { max(min(it.cellWidth, it.cellDepth) * geometry.scale * 0.6f, 42f) },
+    )
+
+/** Half the side of a spot's TalkBack node: its cell's short side as drawn, so neighbours' nodes never overlap. */
+private fun spotTargetHalf(spot: SpotMapSpot, geometry: MapGeometry) =
+    min(spot.cellWidth, spot.cellDepth) * geometry.scale * SPOT_ICON_FILL / 2
+
+/** The box a spot's TalkBack node covers on the drawn map, centred where the spot is drawn. */
+internal fun spotTargetBox(spot: SpotMapSpot, geometry: MapGeometry) =
+    SpotMapTargets.box(geometry.point(spot.x, spot.y), spotTargetHalf(spot, geometry))
 
 /** `a` mixed with `b` at [amount] of `b`, as CSS `color-mix` with `b` at that share. */
 private fun mix(a: Color, b: Color, amount: Float) = lerp(a, b, amount)

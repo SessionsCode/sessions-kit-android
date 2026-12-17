@@ -13,6 +13,8 @@ import website.sessions.core.design.SpotMapFit
 import kotlin.math.abs
 import website.sessions.core.design.SpotMapTurn
 import website.sessions.core.design.SpotMapZoomScroll
+import website.sessions.core.design.SpotMapTargetLayer
+import website.sessions.core.design.SpotMapTargets
 import website.sessions.core.design.turned
 import website.sessions.buyer.ui.util.openMaps
 import website.sessions.buyer.ui.appointments.creditBalance
@@ -168,6 +170,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -350,10 +353,8 @@ import website.sessions.buyer.ui.registration.RegistrationBlocksForm
 import website.sessions.buyer.ui.rememberViewModel
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.roundToInt
 import website.sessions.buyer.ui.showtimes.Poster
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -4150,6 +4151,11 @@ private fun SeatMap(s: SessionBookingViewModel.State, onTap: (Seat) -> Unit) {
             else Offset(((x - minX) * scale).toFloat(), ((y - minY) * scale).toFloat())
         val radius = (seatRadius * scale).toFloat()
         val hitSlop = with(density) { 14.dp.toPx() }
+        val pickable = seats.filter { it.state == Seat.State.Available || it.state == Seat.State.Selected }
+        val currentPickAt by rememberUpdatedState { tap: Offset ->
+            SpotMapTargets.pick(pickable, tap, center = { point(it.x, it.y) }, half = { radius }, reach = { maxOf(radius * 1.25f, hitSlop) })
+        }
+        val currentOnTap by rememberUpdatedState(onTap)
 
         SpotMapZoomScroll(
             fittedHeight = with(density) { (extentY * fitted).toFloat().toDp() },
@@ -4161,15 +4167,10 @@ private fun SeatMap(s: SessionBookingViewModel.State, onTap: (Seat) -> Unit) {
                     .width(with(density) { widthPx.toFloat().toDp() })
                     .height(with(density) { heightPx.toFloat().toDp() })
                     .semantics { contentDescription = seatMapLabel }
-                    .pointerInput(seats, scale) {
-                        detectTapGestures { tap ->
-                            seats
-                                .filter { it.state == Seat.State.Available || it.state == Seat.State.Selected }
-                                .map { it to hypot((point(it.x, it.y) - tap).x, (point(it.x, it.y) - tap).y) }
-                                .filter { it.second <= maxOf(radius * 1.25f, hitSlop) }
-                                .minByOrNull { it.second }
-                                ?.let { onTap(it.first) }
-                        }
+                    .pointerInput(Unit) {
+                        // The pick reads the map as it is drawn now, not as it was when the
+                        // gesture started listening.
+                        detectTapGestures { tap -> currentPickAt(tap)?.let(currentOnTap) }
                     },
             ) {
                 markings.forEach {
@@ -4264,26 +4265,28 @@ private fun SeatMap(s: SessionBookingViewModel.State, onTap: (Seat) -> Unit) {
             }
             // A TalkBack target per seat over the drawing — every seat, so the ones that can't be
             // picked are found too and say why, as the web map reads them. They carry no pointer
-            // input: a finger's tap still lands on the canvas above.
-            val diameter = with(density) { (radius * 2).toDp() }
-            seats.forEach { seat ->
-                val center = point(seat.x, seat.y)
-                val label = seatAccessibilityLabel(seat, s.detail.saysTickets)
-                val pickable = seat.state == Seat.State.Available || seat.state == Seat.State.Selected
-                Box(
-                    Modifier
-                        .offset { IntOffset((center.x - radius).roundToInt(), (center.y - radius).roundToInt()) }
-                        .size(diameter)
-                        .clearAndSetSemantics {
-                            contentDescription = label
-                            if (pickable) {
-                                role = Role.Button
-                                // "…, selected" is in the label itself, as the web says it; the
-                                // selected flag on top would have TalkBack say it twice.
-                                onClick { onTap(seat); true }
-                            }
-                        },
-                )
+            // input: a finger's tap still lands on the canvas above. Each is its seat's own box,
+            // not padded out over its neighbours (`SpotMapTargetLayer`).
+            SpotMapTargetLayer {
+                seats.forEach { seat ->
+                    val box = SpotMapTargets.box(point(seat.x, seat.y), radius)
+                    val label = seatAccessibilityLabel(seat, s.detail.saysTickets)
+                    val canPick = seat.state == Seat.State.Available || seat.state == Seat.State.Selected
+                    Box(
+                        Modifier
+                            .offset { IntOffset(box.left, box.top) }
+                            .size(with(density) { box.width.toDp() }, with(density) { box.height.toDp() })
+                            .clearAndSetSemantics {
+                                contentDescription = label
+                                if (canPick) {
+                                    role = Role.Button
+                                    // "…, selected" is in the label itself, as the web says it; the
+                                    // selected flag on top would have TalkBack say it twice.
+                                    onClick { onTap(seat); true }
+                                }
+                            },
+                    )
+                }
             }
         }
     }

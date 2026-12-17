@@ -15,31 +15,23 @@ class SpotMapPartyPreviewTest {
 
     private val view = MapFrame(0f, 0f, 10f, 4f)
 
-    @Test fun capsuleTakesTheCornerAwayFromTheParty() {
-        // Party top-left: the capsule goes bottom-right.
-        assertEquals(PartyCorner.BottomRight, SpotMapPartyLayout.capsuleCorner(listOf(1f to 1f), view))
-        // Party top-right: bottom-left.
-        assertEquals(PartyCorner.BottomLeft, SpotMapPartyLayout.capsuleCorner(listOf(9f to 0.5f), view))
-        // Party bottom-left: top-right.
+    @Test fun theCapsuleSitsTopRightUnlessItWouldCoverTheParty() {
+        // Nobody seated, or the party clear of it: top right, on every client.
+        assertEquals(PartyCorner.TopRight, SpotMapPartyLayout.capsuleCorner(emptyList(), view))
         assertEquals(PartyCorner.TopRight, SpotMapPartyLayout.capsuleCorner(listOf(2f to 3.5f), view))
-        // Party bottom-right: top-left.
-        assertEquals(PartyCorner.TopLeft, SpotMapPartyLayout.capsuleCorner(listOf(8f to 3f), view))
+        // Party top right: top left.
+        assertEquals(PartyCorner.TopLeft, SpotMapPartyLayout.capsuleCorner(listOf(9f to 0.5f), view))
+        // Party along the whole top: bottom right.
+        assertEquals(PartyCorner.BottomRight, SpotMapPartyLayout.capsuleCorner(listOf(1f to 0.5f, 9f to 0.5f), view))
+        // Party in every corner: top right anyway.
+        val everywhere = listOf(1f to 0.5f, 9f to 0.5f, 1f to 3.5f, 9f to 3.5f)
+        assertEquals(PartyCorner.TopRight, SpotMapPartyLayout.capsuleCorner(everywhere, view))
     }
 
-    @Test fun aSpreadPartyIsPlacedByItsMiddle() {
-        // Spots at both ends of the bottom row average to the middle of the bottom: the right
-        // half by a hair, so the capsule goes top-left.
-        assertEquals(PartyCorner.TopLeft, SpotMapPartyLayout.capsuleCorner(listOf(1f to 3f, 9.5f to 3f), view))
-    }
-
-    @Test fun noPartyKeepsTheWebsDefaultCorner() {
-        assertEquals(PartyCorner.BottomRight, SpotMapPartyLayout.capsuleCorner(emptyList(), view))
-    }
-
-    @Test fun anOffsetFrameIsHalvedFromItsOwnOrigin() {
-        // A turned frame starts at a negative y: the halves are measured from it.
-        val turned = MapFrame(0f, -10f, 4f, 10f)
-        assertEquals(PartyCorner.BottomLeft, SpotMapPartyLayout.capsuleCorner(listOf(3.5f to -9f), turned))
+    @Test fun aSmallCapsuleOnAWideCardKeepsItsCorner() {
+        // At half the picture the capsule would reach a seat at 80% across; at its real share it doesn't.
+        assertEquals(PartyCorner.TopLeft, SpotMapPartyLayout.capsuleCorner(listOf(8f to 0.5f), view))
+        assertEquals(PartyCorner.TopRight, SpotMapPartyLayout.capsuleCorner(listOf(8f to 0.5f), view, across = 0.15f, down = 0.2f))
     }
 
     @Test fun framesTightlyRoundTheRoomWithAir() {
@@ -82,6 +74,34 @@ class SpotMapPartyPreviewTest {
         assertEquals("3 seats", PartyPlaces.label(listOf("A1", "A2", "A3"), seat = true, words))
     }
 
+    @Test fun theCapsuleNamesUpToThreePlacesInMapOrder() {
+        assertEquals("F15", PartyPlaces.compact(listOf("F15"), "Seat F15"))
+        assertEquals("F15 + F14", PartyPlaces.compact(listOf("F15", "F14"), "Seats F14 and F15"))
+        assertEquals("F16 + F15 + F14", PartyPlaces.compact(listOf("F16", "F15", "F14"), "3 seats"))
+        assertEquals("4 seats", PartyPlaces.compact(listOf("F1", "F2", "F3", "F4"), "4 seats"))
+        assertEquals("Seat 5", PartyPlaces.compact(emptyList(), "Seat 5"))
+        assertNull(PartyPlaces.compact(emptyList(), null))
+        // A place with no label known: the caller's words.
+        assertEquals("Spots 3 and 4", PartyPlaces.compact(listOf("3", ""), "Spots 3 and 4"))
+    }
+
+    @Test fun facesFollowTheirSeatsLeftToRight() {
+        // Seat numbers running right to left: the attendee's seat 15 is drawn right of 14.
+        val spots = listOf(spot("f15", 5f, 2f), spot("f14", 4f, 2f), spot("g1", 4f, 1f), spot("x", 1f, 1f))
+        val maya = SpotOccupant("viewer", "Maya")
+        val sam = SpotOccupant("sam", "Sam Rivera")
+        val top = SpotOccupant("top", "Ana")
+        val unseated = SpotOccupant("place-0", "")
+        val ordered = facesInMapOrder(
+            listOf(maya, unseated, sam, top),
+            mapOf("f15" to maya, "f14" to sam, "g1" to top),
+            spots,
+        )
+        // Sam (x 4, lower) after Ana (x 4, top); Maya (x 5) next; the unseated last.
+        assertEquals(listOf("top", "sam", "viewer", "place-0"), ordered.map { it.key })
+        assertEquals(listOf("x", "g1", "f14", "f15"), partySpotsInMapOrder(spots, setOf("x", "g1", "f14", "f15")).map { it.id })
+    }
+
     @Test fun placesCompareNumbersAsNumbers() {
         assertEquals(listOf("A2", "A9", "A10", "B1"), PartyPlaces.sorted(listOf("A10", "B1", "A9", "A2")))
         assertEquals("Spots 9 and 10", PartyPlaces.label(listOf("10", "9"), seat = false, words))
@@ -111,6 +131,24 @@ class SpotMapPartyPreviewTest {
         assertEquals(-0.5f, view.y, 0.001f)
     }
 
+    @Test fun aWideCardTakesInMoreOfTheRoom() {
+        val wide = MapFrame(0f, 0f, 60f, 20f)
+        // 1000px at 2x is 500dp: no pitch draws over 72dp.
+        val view = SpotMapPartyLayout.closeUp(wide, MapFrame(29.5f, 9.5f, 1f, 1f), 1f, 1000f, 400f, density = 2f)
+        assertTrue(1000f / view.width <= 144.001f)
+        assertEquals(2.5f, view.width / view.height, 0.001f)
+    }
+
+    @Test fun theCapsuleSkipsACornerOverASplitPartysSeat() {
+        val view = MapFrame(0f, 0f, 100f, 50f)
+        // One seat upper middle-right, one lower middle-left. The first seat's centre sits below
+        // the top-right capsule, but its top half reaches up under it: top left instead.
+        val party = listOf(56f to 18f, 40f to 38f)
+        assertEquals(PartyCorner.TopLeft, SpotMapPartyLayout.capsuleCorner(party, view, pitch = 10f))
+        // Its centre alone would have let the capsule sit on it.
+        assertEquals(PartyCorner.TopRight, SpotMapPartyLayout.capsuleCorner(party, view))
+    }
+
     @Test fun aSmallRoomIsDrawnWhole() {
         val small = MapFrame(0f, 0f, 5f, 2f)
         assertEquals(small, SpotMapPartyLayout.closeUp(small, MapFrame(2f, 0.5f, 1f, 1f), 1f, 300f, 100f))
@@ -120,5 +158,161 @@ class SpotMapPartyPreviewTest {
     @Test fun pitchIsTheNearestNeighbour() {
         val spots = listOf(spot("a", 0f, 0f), spot("b", 1f, 0f), spot("c", 5f, 0f))
         assertEquals(1f, SpotMapPartyLayout.pitch(spots, setOf("c", "a")), 0.001f)
+    }
+
+    // The close-up's fade and row letters, as the web's `closeUpFade` and `closeUpRowLabels` test them.
+
+    @Test fun fadesOnlyTheEdgesTheCloseUpCutsThroughTheRoom() {
+        // Cut from the middle across, against the room's back wall.
+        val fade = SpotMapPartyLayout.closeUpFade(MapFrame(4f, 0f, 6f, 3f), room, 1f)!!
+        assertTrue(fade.left > 0f)
+        assertTrue(fade.right > 0f)
+        assertEquals(0f, fade.top, 0f)
+        assertTrue(fade.bottom > 0f)
+    }
+
+    @Test fun keepsANarrowPicturesMiddleCrisp() {
+        val fade = SpotMapPartyLayout.closeUpFade(MapFrame(4f, 1f, 2f, 2f), room, 1f)!!
+        assertTrue(fade.left <= 2 * 0.32f + 0.0001f)
+        assertTrue(fade.top <= 2 * 0.32f + 0.0001f)
+    }
+
+    @Test fun neverFadesThePartysOwnSeatsOnAnySide() {
+        val view = MapFrame(4f, 1f, 6f, 3f)
+        // A party right against the picture's left edge and its bottom.
+        val party = MapFrame(4.2f, 3.4f, 2f, 0.5f)
+        val fade = SpotMapPartyLayout.closeUpFade(view, room, 1f, party)!!
+        assertTrue(view.x + fade.left <= party.x)
+        assertTrue(view.y + view.height - fade.bottom >= party.y + party.height)
+        assertTrue(view.x + view.width - fade.right >= party.x + party.width)
+        assertTrue(view.y + fade.top <= party.y)
+        // Room to spare on the right: that edge still fades its full depth.
+        assertTrue(fade.right > 1f)
+    }
+
+    @Test fun theTopAndBottomFadeShallowerThanTheSides() {
+        // A big picture, so the pitch caps: 1.3 across, 0.65 down.
+        val fade = SpotMapPartyLayout.closeUpFade(MapFrame(4f, 1f, 6f, 5f), MapFrame(0f, -10f, 20f, 30f), 1f)!!
+        assertEquals(1.3f, fade.left, 0.0001f)
+        assertEquals(1.3f, fade.right, 0.0001f)
+        assertEquals(0.65f, fade.top, 0.0001f)
+        assertEquals(0.65f, fade.bottom, 0.0001f)
+        // A short picture: never more than a fifth of its height.
+        val short = SpotMapPartyLayout.closeUpFade(MapFrame(4f, 1f, 6f, 2f), MapFrame(0f, -10f, 20f, 30f), 1f)!!
+        assertEquals(0.4f, short.top, 0.0001f)
+        assertEquals(1.3f, short.left, 0.0001f)
+    }
+
+    @Test fun theTopAndBottomFadeStopAtHalfStrength() {
+        val stops = SpotMapPartyLayout.fadeStops(1f, 1f, 10f, SpotMapPartyLayout.FADE_DOWN_EDGE_OPACITY)
+        assertEquals(0f to 0.5f, stops.first())
+        assertEquals(1f to 0.5f, stops.last())
+        // No clear band: already easing up a quarter of the way in, full at the fade's inner end.
+        assertTrue(stops[1].second > 0.5f && stops[1].second < 1f)
+        assertTrue(stops.all { it.second >= 0.5f })
+        assertTrue(stops.any { it.first == 0.1f && it.second == 1f })
+        assertTrue(stops.zipWithNext().all { (a, b) -> a.first <= b.first })
+    }
+
+    @Test fun drawsNoFadeForTheWholeRoom() {
+        assertNull(SpotMapPartyLayout.closeUpFade(room, room, 1f))
+        assertNull(SpotMapPartyLayout.closeUpFade(MapFrame(4f, 1f, 6f, 3f), room, 0f))
+    }
+
+    @Test fun theFadeIsClearAtTheEdgeAndFullInTheMiddle() {
+        val stops = SpotMapPartyLayout.fadeStops(1f, 0f, 10f)
+        assertEquals(0f to 0f, stops.first())
+        // Clear for the outer 30% of the fade's depth.
+        assertEquals(0.03f, stops[1].first, 0.0001f)
+        assertEquals(0f, stops[1].second, 0f)
+        assertEquals(0.1f to 1f, stops[stops.size - 2])
+        assertEquals(1f to 1f, stops.last())
+        assertTrue(stops.zipWithNext().all { (a, b) -> a.first <= b.first })
+        // Both edges: opaque in the middle, clear at each end.
+        val both = SpotMapPartyLayout.fadeStops(1f, 1f, 10f)
+        assertEquals(0f, both.first().second, 0f)
+        assertEquals(1f to 0f, both.last())
+        assertTrue(both.zipWithNext().all { (a, b) -> a.first <= b.first })
+    }
+
+    private fun rowSpot(id: String, x: Float, y: Float, row: String, section: String = "orch") =
+        spot(id, x, y).copy(rowLabel = row, sectionId = section)
+
+    @Test fun namesOnlyLetteredRowsAPitchPastEachEnd() {
+        val spots = listOf(
+            rowSpot("e1", 2f, 2.5f, "E"), rowSpot("e2", 3f, 2.5f, "E"), rowSpot("e3", 4f, 2.5f, "E"),
+            rowSpot("n1", 2f, 3.5f, "5"), rowSpot("n2", 3f, 3.5f, "5"),
+            rowSpot("lone", 2f, 4.5f, "F"),
+        )
+        val labels = SpotMapPartyLayout.rowEndLabels(spots, 1f)
+        assertEquals(2, labels.size)
+        assertTrue(labels.all { it.key == "orch|E" && it.label == "E" && it.y == 2.5f })
+        assertEquals(listOf(1.05f, 4.95f), labels.map { it.x }.sorted().map { Math.round(it * 100) / 100f })
+    }
+
+    private val closeUpView = MapFrame(4f, 1f, 6f, 3f)
+    private val allFaded = CloseUpFade(1f, 1f, 1f, 1f)
+    private val partySeats = listOf(6.5f to 2.5f, 7.5f to 2.5f)
+
+    @Test fun bringsARowsLettersInFromPastThePictureToJustInsideItsFadedEdges() {
+        val placed = SpotMapPartyLayout.closeUpRowLabels(
+            listOf(CloseUpRowLabel("orch|E", "E", -1f, 2.5f), CloseUpRowLabel("orch|E", "E", 17f, 2.5f)),
+            closeUpView, allFaded, partySeats, 1f,
+        )
+        // One letter a row: the left end's, brought in over the left fade.
+        assertEquals(1, placed.size)
+        assertTrue(placed[0].x > closeUpView.x && placed[0].x < closeUpView.x + 1f)
+        assertTrue(placed.all { it.y == 2.5f })
+    }
+
+    @Test fun showsARowsLeftLetterOnlyWhicheverWayTheyAreListed() {
+        val ends = listOf(CloseUpRowLabel("orch|E", "E", 17f, 2.5f), CloseUpRowLabel("orch|E", "E", -1f, 2.5f))
+        val placed = SpotMapPartyLayout.closeUpRowLabels(ends, closeUpView, allFaded, partySeats, 1f)
+        assertEquals(1, placed.size)
+        assertTrue(placed[0].x < closeUpView.x + 1f)
+    }
+
+    @Test fun fallsBackToARowsRightLetterWhenTheLeftIsLeftOut() {
+        val ends = listOf(CloseUpRowLabel("orch|E", "E", -1f, 2.5f), CloseUpRowLabel("orch|E", "E", 17f, 2.5f))
+        // The left edge is drawn at full strength: the left letter is dropped, the right one shows.
+        val placed = SpotMapPartyLayout.closeUpRowLabels(ends, closeUpView, allFaded.copy(left = 0f), partySeats, 1f)
+        assertEquals(1, placed.size)
+        assertTrue(placed[0].x > closeUpView.x + closeUpView.width - 1f)
+        // Each row keeps its own letter.
+        val two = SpotMapPartyLayout.closeUpRowLabels(
+            ends + CloseUpRowLabel("orch|F", "F", -1f, 3.5f),
+            closeUpView, allFaded, partySeats, 1f,
+        )
+        assertEquals(listOf("E", "F"), two.map { it.label })
+    }
+
+    @Test fun leavesALetterOutOverAnEdgeDrawnAtFullStrengthOrOnTheParty() {
+        val past = listOf(CloseUpRowLabel("orch|E", "E", -1f, 2.5f))
+        assertEquals(emptyList<CloseUpRowLabel>(), SpotMapPartyLayout.closeUpRowLabels(past, closeUpView, allFaded.copy(left = 0f), partySeats, 1f))
+        assertEquals(emptyList<CloseUpRowLabel>(), SpotMapPartyLayout.closeUpRowLabels(past, closeUpView, allFaded, listOf(4.6f to 2.5f), 1f))
+    }
+
+    @Test fun keepsALetterAlreadyInThePictureWhereItIs() {
+        val inside = CloseUpRowLabel("orch|E", "E", 5f, 2.5f)
+        assertEquals(listOf(inside), SpotMapPartyLayout.closeUpRowLabels(listOf(inside), closeUpView, allFaded, partySeats, 1f))
+    }
+
+    @Test fun aRowsTwoLettersBroughtToOnePlaceAreOne() {
+        val placed = SpotMapPartyLayout.closeUpRowLabels(
+            listOf(CloseUpRowLabel("orch|E", "E", -1f, 2.5f), CloseUpRowLabel("orch|E", "E", -3f, 2.5f)),
+            closeUpView, allFaded, partySeats, 1f,
+        )
+        assertEquals(1, placed.size)
+    }
+
+    @Test
+    fun aQuietSeatInAFadedEdgeIsKnownSoItsNumberCanBeLeftOut() {
+        val view = MapFrame(4f, 1f, 6f, 3f)
+        val fade = CloseUpFade(left = 1f, right = 0f, top = 0f, bottom = 0f)
+        assertTrue(SpotMapPartyLayout.inFade(4.5f, 2.5f, view, fade))
+        assertFalse(SpotMapPartyLayout.inFade(5.5f, 2.5f, view, fade))
+        // The room's own edge doesn't fade, so a seat there keeps its number.
+        assertFalse(SpotMapPartyLayout.inFade(9.5f, 2.5f, view, fade))
+        assertFalse(SpotMapPartyLayout.inFade(4.5f, 2.5f, view, null))
     }
 }

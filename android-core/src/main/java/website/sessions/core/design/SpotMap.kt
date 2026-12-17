@@ -441,6 +441,11 @@ fun SpotMapCanvas(
      * for a card of a fixed size. Null fits the width and scrolls sideways past [minimumSpot].
      */
     fitHeight: Dp? = null,
+    /**
+     * The padding of the card or row the map sits in, which a zoomed map runs out over to its
+     * edges ([SpotMapZoomScroll]).
+     */
+    bleed: Dp = 0.dp,
 ) {
     val drawnMarkings = markings.filter { it.isDrawn }
     val brand = LocalBrandTheme.current
@@ -463,6 +468,7 @@ fun SpotMapCanvas(
                         fittedHeight = with(density) { spotMapGeometry(spots, stage, drawnMarkings, available, minimum).height.toDp() },
                         zoom = zoom,
                         onZoomChange = { zoom = it },
+                        bleed = bleed,
                     ) { map() }
                 }
             }

@@ -3886,6 +3886,11 @@ internal fun SeatPicker(
     legend: Boolean = true,
     /** False keeps the map still: nothing picked or let go on it. Pair it with `readout = false`. */
     enabled: Boolean = true,
+    /**
+     * The map's padding inside its card, which a zoomed map runs out over to the card's edges and
+     * keeps as room at either end of its scroll, as on iPhone.
+     */
+    bleed: Dp = Spacing.md,
 ) {
     val brand = LocalBrandTheme.current
     val detail = s.detail
@@ -3905,7 +3910,7 @@ internal fun SeatPicker(
         }
         val section = s.selectedSection
         if (!detail.opensSectionFirst) {
-            SeatsCard(s, vm, null, readout, legend, enabled)
+            SeatsCard(s, vm, null, readout, legend, enabled, bleed)
             if (detail.sections.size > 1) {
                 // Under the whole house, each section's availability and price.
                 SectionList(detail.sections, interactive = false, onSelect = {})
@@ -3919,7 +3924,7 @@ internal fun SeatPicker(
                     Text(stringResource(R.string.session_booking_all_sections), style = SessionsType.rowSubtitle, color = brand.accentText)
                 }
             }
-            SeatsCard(s, vm, section, readout, legend, enabled)
+            SeatsCard(s, vm, section, readout, legend, enabled, bleed)
         }
     }
 }
@@ -3976,6 +3981,7 @@ private fun SeatsCard(
     readout: Boolean = true,
     legend: Boolean = true,
     enabled: Boolean = true,
+    bleed: Dp = 0.dp,
 ) {
     val brand = LocalBrandTheme.current
     // The map is its own surface: no card around it (a card inside the sheet framed it twice and
@@ -4010,7 +4016,7 @@ private fun SeatsCard(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 240.dp).semantics { liveRegion = LiveRegionMode.Polite },
                 )
             } else {
-                SeatMap(s, onTap = { if (enabled) vm.toggleSeat(it) })
+                SeatMap(s, bleed, onTap = { if (enabled) vm.toggleSeat(it) })
                 if (legend) SeatLegend(s.seats, stage = s.detail.stage)
             }
             // More tickets than seats: checkout seats every ticket, so say what holds the button back.
@@ -4096,7 +4102,7 @@ private class SeatColors(brand: website.sessions.core.design.BrandTheme) {
  * Dense sections scroll sideways rather than shrinking seats past a tap target.
  */
 @Composable
-private fun SeatMap(s: SessionBookingViewModel.State, onTap: (Seat) -> Unit) {
+private fun SeatMap(s: SessionBookingViewModel.State, bleed: Dp, onTap: (Seat) -> Unit) {
     val brand = LocalBrandTheme.current
     val density = LocalDensity.current
     val colors = remember(brand) { SeatColors(brand) }
@@ -4150,9 +4156,9 @@ private fun SeatMap(s: SessionBookingViewModel.State, onTap: (Seat) -> Unit) {
     // How far the map is drawn in: 1 is fitted. Another section opens fitted.
     var zoom by remember(s.selectedSectionId) { mutableFloatStateOf(1f) }
 
-    // Inset inside the hairline, so the row letters at each end clear it.
-    BoxWithConstraints(Modifier.fillMaxWidth().spotMapGround(brand, brand.radii.nested.mdShape).padding(horizontal = Spacing.sm)) {
-        val available = with(density) { maxWidth.toPx() }.toDouble()
+    // Fitted inside the ground's inset, which the zoomed map runs out over to the hairline.
+    BoxWithConstraints(Modifier.fillMaxWidth().spotMapGround(brand, brand.radii.nested.mdShape)) {
+        val available = with(density) { (maxWidth - bleed * 2).toPx() }.toDouble()
         // Big enough for the seat's number to read.
         val minimumSeat = with(density) { 16.dp.toPx() }.toDouble()
         val letterStyle = SessionsType.caption.copy(fontWeight = FontWeight.Medium, color = colors.rowLetter)
@@ -4220,6 +4226,8 @@ private fun SeatMap(s: SessionBookingViewModel.State, onTap: (Seat) -> Unit) {
             fittedHeight = with(density) { (extentY * fitted).toFloat().toDp() },
             zoom = zoom,
             onZoomChange = { zoom = it },
+            modifier = Modifier.padding(horizontal = bleed),
+            bleed = bleed,
         ) {
             Canvas(
                 Modifier

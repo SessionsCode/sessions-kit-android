@@ -10,39 +10,45 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
 
 /**
- * The ground every spot map sits on, in three layers: the surface under it, 4% of the surface's
- * text, then 5% of the accent; and a hairline round it of the text mixed 40% toward the accent, at
- * 10%. So a small map reads as the room the buyer picked from, in the brand's colours, not a grey
- * copy of it.
+ * The ground every spot map sits on, in three layers: the surface under it, a share of the
+ * surface's text, then a share of the accent; and a hairline round it. So a small map reads as the
+ * room the buyer picked from, in the brand's colours, not a grey copy of it.
  *
- * The same numbers as the web's `.Hero[data-background='map']` and the picker's `.Viewport`, and
- * iPhone's `SpotMapGround`. The layers are see-through, as the web's are, so the ground takes
- * whatever surface it sits on and a dark brand's map stays dark.
+ * Per scheme. On a light surface, a whisper of the text and the accent: paper, barely tinted, so
+ * the seats carry the colour. On a dark one, the surface lifted by more of the text, so the map
+ * reads as a panel of its own rather than a hole in the card, and only a trace of the accent, which
+ * on near-black turns every grey a muddy brown; its hairline is the text alone.
+ *
+ * The same numbers as the web's `.Hero[data-background='map']` and the picker's `.Viewport`,
+ * iPhone's `SpotMapGround` and the booking email's picture (`mapBackground`). The layers are
+ * see-through, as the web's are, so the ground takes whatever surface it sits on and a dark brand's
+ * map stays dark.
  */
 object SpotMapGround {
-    /** How much of the surface's text the ground carries. */
-    const val TEXT = 0.04f
+    /** The shares one scheme mixes: the surface's text, the accent over it, and how far the hairline's text leans toward the accent. */
+    data class Wash(val text: Float, val accent: Float, val hairlineAccent: Float)
 
-    /** How much of the accent lies over that. */
-    const val ACCENT = 0.05f
+    val Light = Wash(text = 0.03f, accent = 0.04f, hairlineAccent = 0.4f)
+    val Dark = Wash(text = 0.07f, accent = 0.025f, hairlineAccent = 0f)
 
-    /** How far the hairline's text leans toward the accent. */
-    const val HAIRLINE_ACCENT = 0.4f
-
-    /** How strong the hairline is drawn. */
+    /** How strong the hairline is drawn, in either scheme. */
     const val HAIRLINE_ALPHA = 0.1f
+
+    fun wash(brand: BrandTheme): Wash = if (brand.colorScheme == BrandColorScheme.Dark) Dark else Light
 
     /** The hairline round a framed map. */
     fun hairline(brand: BrandTheme): Color =
-        lerp(brand.surfacePrimaryText, brand.accent, HAIRLINE_ACCENT).copy(alpha = HAIRLINE_ALPHA)
+        lerp(brand.surfacePrimaryText, brand.accent, wash(brand).hairlineAccent).copy(alpha = HAIRLINE_ALPHA)
 }
 
 /**
  * Clips to [shape] and lays the spot map's ground ([SpotMapGround]) in it, traced by its hairline
  * unless [hairline] is false (a peek, whose host's surface is the card).
  */
-fun Modifier.spotMapGround(brand: BrandTheme, shape: Shape, hairline: Boolean = true): Modifier =
-    clip(shape)
-        .background(brand.surfacePrimaryText.copy(alpha = SpotMapGround.TEXT))
-        .background(brand.accent.copy(alpha = SpotMapGround.ACCENT))
+fun Modifier.spotMapGround(brand: BrandTheme, shape: Shape, hairline: Boolean = true): Modifier {
+    val wash = SpotMapGround.wash(brand)
+    return clip(shape)
+        .background(brand.surfacePrimaryText.copy(alpha = wash.text))
+        .background(brand.accent.copy(alpha = wash.accent))
         .then(if (hairline) Modifier.border(1.dp, SpotMapGround.hairline(brand), shape) else Modifier)
+}

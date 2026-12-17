@@ -135,4 +135,15 @@ class BookedPartyTest {
         assertEquals(false, party.occupants.containsKey("5"))
         assertEquals(1, party.people.count { it.key == "viewer" })
     }
+
+    @Test fun theCardHoldsItsPlaceOnlyWhileTheBookingIsRead() {
+        // In flight, with a spot named: the skeleton holds the card's height.
+        assertEquals(true, awaitsBookingForMap(bookingRead = false, bookingSettled = false, spotLabel = "E3"))
+        // The read failed (offline, nothing cached): nothing is coming, so the card leaves.
+        assertEquals(false, awaitsBookingForMap(bookingRead = false, bookingSettled = true, spotLabel = "E3"))
+        // Read: the booking itself decides from here.
+        assertEquals(false, awaitsBookingForMap(bookingRead = true, bookingSettled = true, spotLabel = "E3"))
+        // No spot named: no map to wait for.
+        assertEquals(false, awaitsBookingForMap(bookingRead = false, bookingSettled = false, spotLabel = null))
+    }
 }

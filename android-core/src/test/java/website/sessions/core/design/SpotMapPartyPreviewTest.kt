@@ -75,6 +75,28 @@ class SpotMapPartyPreviewTest {
         assertEquals(-0.5f, moved.x, 0.001f)
     }
 
+    @Test fun aFrontRowPartysGrownCloseUpStaysInsideTheRing() {
+        // As the web's `clearCapsule`: widened, the close-up is held at the ring above the front row.
+        val narrow = MapFrame(0f, 0f, 4f, 12f)
+        val front = SpotMapPartyLayout.closeUp(narrow, MapFrame(2f, 0f, 1f, 1f), 1f, 360f, 168f)
+        val cleared = SpotMapPartyLayout.clearCapsule(front, narrow, 1f, PartyCorner.TopRight, 140f / 360f, 44f / 168f)
+        assertTrue(cleared.width > front.width)
+        assertEquals(-0.5f, cleared.y, 0.001f)
+    }
+
+    @Test fun aShallowRoomMovesDownTheCardOffTheCapsule() {
+        // A close-up taller than its two-row room and no wider than it: the room moves off a capsule
+        // a third of the card tall, above or below, as the web's `clearCapsule`.
+        val shallow = MapFrame(0f, 0f, 3f, 2f)
+        val tall = MapFrame(-0.5f, -0.8f, 4f, 3.6f)
+        val top = SpotMapPartyLayout.clearCapsule(tall, shallow, 1f, PartyCorner.TopRight, 0.5f, 0.3f)
+        assertEquals(0f, top.y + top.height * 0.3f, 0.001f)
+        assertEquals(tall.x, top.x, 0.0001f)
+        assertEquals(tall.height, top.height, 0.0001f)
+        val bottom = SpotMapPartyLayout.clearCapsule(tall, shallow, 1f, PartyCorner.BottomLeft, 0.5f, 0.3f)
+        assertEquals(2f, bottom.y + bottom.height * 0.7f, 0.001f)
+    }
+
     @Test fun aCloseUpCutFromABiggerRoomStaysWhereItIs() {
         val studio = MapFrame(0f, 0f, 16f, 6f)
         val view = SpotMapPartyLayout.closeUp(studio, MapFrame(7.5f, 3.5f, 1f, 1f), 1f, 300f, 100f)

@@ -177,8 +177,9 @@ internal fun BookedPartyMapArea(
     // While the booking is still read, the room this session last drew stands in, as on iPhone;
     // with none, a booked place that names a spot holds the card's height (its skeleton) from the
     // first frame, so the room doesn't push the page down when it lands. Once the booking says its
-    // spot isn't on the map, there is no room to show.
-    val awaitingBooking = managed == null && booking.spotLabel != null
+    // spot isn't on the map, or its read fails, there is no room to show.
+    val bookingSettled = management?.vm?.settled?.collectAsState()?.value ?: true
+    val awaitingBooking = awaitsBookingForMap(managed != null, bookingSettled, booking.spotLabel)
     if (!holdsSpots && !awaitingBooking && (managed != null || map == null)) return
     LaunchedEffect(sessionId, holdsSpots) {
         if (!holdsSpots || map != null) return@LaunchedEffect
@@ -294,6 +295,15 @@ internal fun BookedPartyMapArea(
         }
     }
 }
+
+/**
+ * Whether the booked card holds its skeleton for a booking still being read: only while that read
+ * is in flight ([bookingSettled] false) and the booked place names a spot. A read that failed
+ * (offline, with nothing cached) settles without a booking, and the card leaves rather than
+ * shimmering with nothing coming to replace it.
+ */
+internal fun awaitsBookingForMap(bookingRead: Boolean, bookingSettled: Boolean, spotLabel: String?): Boolean =
+    !bookingRead && !bookingSettled && spotLabel != null
 
 /** The whole map's height in its sheet: the room drawn large, as the picker drew it. */
 internal val WHOLE_MAP_HEIGHT = 420.dp

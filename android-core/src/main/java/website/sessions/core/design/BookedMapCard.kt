@@ -20,7 +20,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
@@ -29,7 +28,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -585,18 +583,14 @@ fun BookedMapCard(
     val lit = highlight.map(::bareSpotId).toSet()
     val drawnMarkings = markings.filter { it.isDrawn }
     val frame = SpotMapPartyLayout.frame(spots, stage, drawnMarkings) ?: return
-    // The picker's own frame: an accent-traced wash and hairline, so the small map is the room
-    // the buyer picked from, not a grey copy of it.
-    val wash = lerp(lerp(brand.surfacePrimaryBackground, brand.surfacePrimaryText, 0.04f), brand.accent, 0.05f)
-    val hairline = lerp(brand.surfacePrimaryText, brand.accent, 0.4f).copy(alpha = 0.1f)
+    // The picker's own frame (SpotMapGround): an accent-traced wash and hairline, so the small map
+    // is the room the buyer picked from, not a grey copy of it.
     val shape = if (flush) androidx.compose.ui.graphics.RectangleShape else brand.radii.mdShape
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
             .height(height)
-            .clip(shape)
-            .background(wash)
-            .then(if (flush) Modifier else Modifier.border(1.dp, hairline, shape))
+            .spotMapGround(brand, shape, hairline = !flush)
             .then(
                 if (onOpen != null) {
                     Modifier.clickable(onClickLabel = openLabel, role = Role.Button, onClick = onOpen)

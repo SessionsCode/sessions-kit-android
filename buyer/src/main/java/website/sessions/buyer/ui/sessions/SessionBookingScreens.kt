@@ -9,6 +9,7 @@ import website.sessions.core.design.SpotMapStageShape
 import website.sessions.core.design.SpotMapAccessKind
 import website.sessions.core.design.SpotMapAccessSwatch
 import website.sessions.core.design.SpotMapCanvas
+import website.sessions.core.design.spotMapGround
 import website.sessions.core.design.SpotMapFit
 import kotlin.math.abs
 import website.sessions.core.design.SpotMapTurn
@@ -4020,10 +4021,8 @@ private fun PickedSeats(s: SessionBookingViewModel.State, vm: SessionBookingView
 
 /** The seat map's colours, mixed from the brand as the web's `SpotMap` mixes them. */
 private class SeatColors(brand: website.sessions.core.design.BrandTheme) {
-    private val surface = brand.surfacePrimaryBackground
     /** The map's own ink: the text, a quarter of the way to the accent. */
     val ink = lerp(brand.surfacePrimaryText, brand.accent, 0.25f)
-    val backdrop = lerp(surface, brand.accent, 0.05f)
     /** The faint ring a not-for-sale disc keeps, so it reads apart from a taken one. */
     val withheldRing = ink.copy(alpha = 0.3f)
     val rowLetter = ink.copy(alpha = 0.42f)
@@ -4034,7 +4033,8 @@ private class SeatColors(brand: website.sessions.core.design.BrandTheme) {
 
 /**
  * The section's seats drawn at their coordinates, with the stage or screen: each seat a filled
- * circle with its number, and the row's letter at both ends, on a faint wash of the accent.
+ * circle with its number, and the row's letter at both ends, on the map's own ground and hairline
+ * (`SpotMapGround`), as the web's picker frames it.
  * Dense sections scroll sideways rather than shrinking seats past a tap target.
  */
 @Composable
@@ -4092,7 +4092,8 @@ private fun SeatMap(s: SessionBookingViewModel.State, onTap: (Seat) -> Unit) {
     // How far the map is drawn in: 1 is fitted. Another section opens fitted.
     var zoom by remember(s.selectedSectionId) { mutableFloatStateOf(1f) }
 
-    BoxWithConstraints(Modifier.fillMaxWidth().clip(brand.radii.nested.mdShape).background(colors.backdrop)) {
+    // Inset inside the hairline, so the row letters at each end clear it.
+    BoxWithConstraints(Modifier.fillMaxWidth().spotMapGround(brand, brand.radii.nested.mdShape).padding(horizontal = Spacing.sm)) {
         val available = with(density) { maxWidth.toPx() }.toDouble()
         // Big enough for the seat's number to read.
         val minimumSeat = with(density) { 16.dp.toPx() }.toDouble()

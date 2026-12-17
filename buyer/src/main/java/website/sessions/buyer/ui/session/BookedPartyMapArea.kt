@@ -40,6 +40,7 @@ import website.sessions.core.design.BookedMapCard
 import website.sessions.core.design.LocalBrandTheme
 import website.sessions.core.design.PartyPlaces
 import website.sessions.core.design.SkeletonView
+import website.sessions.core.design.spotMapGround
 import website.sessions.core.design.SpotOccupant
 import website.sessions.core.design.rememberPartyPlacesWords
 import website.sessions.core.model.Id
@@ -278,7 +279,15 @@ internal fun BookedPartyMapArea(
             // Not read this run nor kept from the last day's reads (the response cache's max age), and
             // no outline yet: the card's own box, shimmering, with no room drawn in it — what the room
             // holds isn't known yet, so it draws no spots rather than a room that isn't the one coming.
-            !settled -> SkeletonView(Modifier.fillMaxWidth().height(BOOKED_MAP_CARD_HEIGHT), shape = LocalBrandTheme.current.radii.mdShape)
+            // It shimmers over the map's own ground and hairline (SpotMapGround), so the card the
+            // map fades into is already the map's colour.
+            !settled -> {
+                val brand = LocalBrandTheme.current
+                SkeletonView(
+                    Modifier.fillMaxWidth().height(BOOKED_MAP_CARD_HEIGHT).spotMapGround(brand, brand.radii.mdShape),
+                    shape = brand.radii.mdShape,
+                )
+            }
         }
     }
 }

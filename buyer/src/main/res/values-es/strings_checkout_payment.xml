@@ -3,7 +3,7 @@
     <string name="checkout_payment_heading">Pago</string>
     <string name="checkout_payment_card">Pagar con tarjeta</string>
     <string name="checkout_payment_card_next">Ingresarás tu tarjeta a continuación. No se cobra nada hasta que confirmes el pago.</string>
-    <string name="checkout_payment_test_mode_tag">Modo de prueba</string>
+    <string name="checkout_payment_test_mode_tag">Prueba</string>
     <string name="checkout_test_card_label">Tarjeta de prueba</string>
     <string name="checkout_test_card_success">Pago exitoso</string>
     <string name="checkout_test_card_declined">Tarjeta rechazada</string>
@@ -14,7 +14,7 @@
     <!-- The sheet the Test mode tag opens: what test mode means. -->
     <string name="checkout_test_mode_help_a11y">Modo de prueba: qué significa</string>
     <string name="checkout_test_mode_help_title">El pago está en modo de prueba</string>
-    <string name="checkout_test_mode_help_no_charge">No se hace ningún cargo real. El negocio no ha terminado de conectar sus pagos, o está previsualizando su proceso de pago.</string>
+    <string name="checkout_test_mode_help_no_charge">No se hace ningún pago real, con tarjeta ni con ningún otro método. El negocio no ha terminado de conectar sus pagos, o está previsualizando su proceso de pago.</string>
     <string name="checkout_test_mode_help_test_cards">Elige una tarjeta de prueba para previsualizar un resultado: un pago exitoso, una tarjeta rechazada y más.</string>
-    <string name="checkout_test_mode_help_nothing_saved">No se guardan datos de tarjeta.</string>
+    <string name="checkout_test_mode_help_nothing_saved">No se guardan datos de pago.</string>
 </resources>

@@ -184,8 +184,8 @@
     <!-- The profile header's Demo / Test mode tag beside the mark, and the sheet it opens (web businessPublic.demo / testMode) -->
     <string name="homeblocks_status_demo_label">Example</string>
     <string name="homeblocks_status_demo_title">This is an example business</string>
-    <string name="homeblocks_status_demo_body">Explore and book just like a real customer would.</string>
-    <string name="homeblocks_status_demo_free">Bookings and purchases here are free. Nothing is charged to your card.</string>
+    <string name="homeblocks_status_demo_body">It isn’t a real business. Anyone can look around and book like a real customer would.</string>
+    <string name="homeblocks_status_demo_free">Bookings and purchases here are free. Nothing is charged, whatever you pay with.</string>
     <string name="homeblocks_status_demo_cleared">Everything you book or buy here is cleared after a week.</string>
     <string name="homeblocks_status_demo_account">Your bookings show in your Sessions account until their session ends, then drop off.</string>
     <string name="homeblocks_status_sample_label">Sample</string>
@@ -194,13 +194,19 @@
     <string name="homeblocks_status_sample_team">Only this business’s team sees this tag. Customers see the business as it is.</string>
     <string name="homeblocks_status_sample_change">Change anything and invite your team. It’s yours to shape.</string>
     <string name="homeblocks_status_sample_keys">Once it’s taken over, it’s an ordinary business and the tag goes away.</string>
-    <string name="homeblocks_status_testmode_label">Test mode</string>
+    <string name="homeblocks_status_testmode_label">Test</string>
     <string name="homeblocks_status_testmode_title">This business is in test mode</string>
-    <string name="homeblocks_status_testmode_body">Booking, signing up and buying all work here, but none of it is real yet.</string>
-    <string name="homeblocks_status_testmode_no_charge">Checkout takes test cards only, so nothing is charged.</string>
+    <string name="homeblocks_status_testmode_body">This business isn’t taking real payments yet. Booking, signing up and buying all work here.</string>
+    <string name="homeblocks_status_testmode_no_charge">Every payment is a test, whatever you pay with: a card, a wallet or any other method.</string>
     <string name="homeblocks_status_testmode_kept">Bookings, sign-ups and purchases here stay until they’re cancelled.</string>
     <string name="homeblocks_status_testmode_cleared">Bookings, sign-ups and purchases here are cleared a week after they’re made.</string>
     <string name="homeblocks_status_testmode_throwaway">This is a throwaway test business. It’s deleted, with everything booked here, a day or two after it was made.</string>
     <string name="homeblocks_status_testmode_go_live">To take real payments, an admin turns on payments in Settings › Payments.</string>
+    <string name="homeblocks_status_private_label">Private</string>
+    <string name="homeblocks_status_private_title">This business is private</string>
+    <string name="homeblocks_status_private_body">Only its team, and the people it lets in, can find or open it.</string>
+    <string name="homeblocks_status_private_hidden">It doesn’t show up in Sessions Go or in search.</string>
+    <string name="homeblocks_status_private_test_mode">Its payments are in test mode too, so nothing is charged, whatever you pay with.</string>
+    <string name="homeblocks_status_private_go_public">To open it to everyone, an admin turns off Private in Channels › Sessions.</string>
     <string name="homeblocks_status_help_a11y">%1$s: what this means</string>
 </resources>

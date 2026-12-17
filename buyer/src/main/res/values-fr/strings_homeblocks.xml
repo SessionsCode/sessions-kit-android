@@ -175,8 +175,8 @@
     <!-- The profile header's Demo / Test mode tag beside the mark, and the sheet it opens (web businessPublic.demo / testMode) -->
     <string name="homeblocks_status_demo_label">Exemple</string>
     <string name="homeblocks_status_demo_title">Ceci est une entreprise d’exemple</string>
-    <string name="homeblocks_status_demo_body">Explorez et réservez comme le ferait un vrai client.</string>
-    <string name="homeblocks_status_demo_free">Les réservations et les achats ici sont gratuits. Rien n’est facturé à votre carte.</string>
+    <string name="homeblocks_status_demo_body">Ce n’est pas une vraie entreprise. Tout le monde peut l’explorer et réserver comme un vrai client.</string>
+    <string name="homeblocks_status_demo_free">Les réservations et les achats ici sont gratuits. Rien n’est facturé, quel que soit votre moyen de paiement.</string>
     <string name="homeblocks_status_demo_cleared">Tout ce que vous réservez ou achetez ici est effacé après une semaine.</string>
     <string name="homeblocks_status_demo_account">Vos réservations apparaissent dans votre compte Sessions jusqu’à la fin de leur séance, puis disparaissent.</string>
     <string name="homeblocks_status_sample_label">Modèle</string>
@@ -185,13 +185,19 @@
     <string name="homeblocks_status_sample_team">Seule l’équipe de cette entreprise voit cette étiquette. Les clients voient l’entreprise telle qu’elle est.</string>
     <string name="homeblocks_status_sample_change">Modifiez ce que vous voulez et invitez votre équipe. C’est à vous de la façonner.</string>
     <string name="homeblocks_status_sample_keys">Une fois reprise, c’est une entreprise comme les autres et l’étiquette disparaît.</string>
-    <string name="homeblocks_status_testmode_label">Mode test</string>
+    <string name="homeblocks_status_testmode_label">Test</string>
     <string name="homeblocks_status_testmode_title">Cette entreprise est en mode test</string>
-    <string name="homeblocks_status_testmode_body">Réserver, s’inscrire et acheter fonctionnent ici, mais rien n’est encore réel.</string>
-    <string name="homeblocks_status_testmode_no_charge">Le paiement n’accepte que des cartes de test : rien n’est facturé.</string>
+    <string name="homeblocks_status_testmode_body">Cette entreprise n’accepte pas encore de vrais paiements. Réserver, s’inscrire et acheter fonctionnent ici.</string>
+    <string name="homeblocks_status_testmode_no_charge">Chaque paiement est un test, quel que soit le moyen : une carte, un portefeuille numérique ou tout autre moyen.</string>
     <string name="homeblocks_status_testmode_kept">Les réservations, inscriptions et achats faits ici restent jusqu’à leur annulation.</string>
     <string name="homeblocks_status_testmode_cleared">Les réservations, inscriptions et achats faits ici sont effacés une semaine après leur création.</string>
     <string name="homeblocks_status_testmode_throwaway">Ceci est une entreprise de test jetable. Elle est supprimée, avec tout ce qui y a été réservé, un jour ou deux après sa création.</string>
     <string name="homeblocks_status_testmode_go_live">Pour accepter de vrais paiements, un administrateur active les paiements dans Paramètres › Paiements.</string>
+    <string name="homeblocks_status_private_label">Privé</string>
+    <string name="homeblocks_status_private_title">Cette entreprise est privée</string>
+    <string name="homeblocks_status_private_body">Seuls son équipe et les personnes qu’elle accepte peuvent la trouver ou l’ouvrir.</string>
+    <string name="homeblocks_status_private_hidden">Elle n’apparaît ni dans Sessions Go ni dans les recherches.</string>
+    <string name="homeblocks_status_private_test_mode">Ses paiements sont aussi en mode test : rien n’est facturé, quel que soit votre moyen de paiement.</string>
+    <string name="homeblocks_status_private_go_public">Pour l’ouvrir à tous, un administrateur désactive Privé dans Canaux › Sessions.</string>
     <string name="homeblocks_status_help_a11y">%1$s : ce que ça veut dire</string>
 </resources>

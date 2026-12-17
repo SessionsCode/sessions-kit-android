@@ -65,19 +65,23 @@ enum class TestModeClearing {
 
 /**
  * The profile header's self-explaining tag: an example business, a sample (shown to its own team),
- * or a business whose payments are in test mode. An example wins (it is always in test mode, and
- * "Example" says more), then a sample; none, no tag. iOS's `HomeStatusTag`.
+ * a private business (only its team and the people it lets in reach it), or a business whose
+ * payments are in test mode. An example wins (it is always in test mode, and "Example" says more),
+ * then a sample, then private (whose sheet says when its payments are in test mode too); none, no
+ * tag. iOS's `HomeStatusTag`.
  */
 enum class HomeStatusTag {
     Demo,
     Sample,
+    Private,
     TestMode,
     ;
 
     companion object {
-        fun of(isDemo: Boolean, isSample: Boolean = false, isTestMode: Boolean): HomeStatusTag? = when {
+        fun of(isDemo: Boolean, isSample: Boolean = false, isPrivate: Boolean = false, isTestMode: Boolean): HomeStatusTag? = when {
             isDemo -> Demo
             isSample -> Sample
+            isPrivate -> Private
             isTestMode -> TestMode
             else -> null
         }
@@ -87,6 +91,9 @@ enum class HomeStatusTag {
 
         /** `Business.kind` as the wire sends it: a sample is a `sample` (read as `standard` outside its team). */
         fun isSample(kind: String?): Boolean = kind == "sample"
+
+        /** `BusinessPublicChannel.privacy` as the wire sends it: `private` or `public`. */
+        fun isPrivate(privacy: String?): Boolean = privacy == "private"
 
         /** `BusinessStripe.paymentsMode` as the wire sends it. */
         fun isTestMode(paymentsMode: String?): Boolean = paymentsMode == "test"
@@ -151,14 +158,19 @@ data class HomePage(
      * customer sent a test-mode link has to know that what they book isn't real.
      */
     val isTestMode: Boolean = false,
-    /** The viewer is on the business's team: the Test mode sheet adds how to go live. */
+    /**
+     * `Business.channels.public.privacy` is `private`: only its team, and the people it lets in,
+     * can open it, so whoever is looking has been let in and the tag says why nobody else can.
+     */
+    val isPrivate: Boolean = false,
+    /** The viewer is on the business's team: the Test mode sheet adds how to go live, Private's how to go public. */
     val viewerIsOnTeam: Boolean = false,
     /** What happens to the business's test bookings, which its Test mode sheet says. */
     val testModeClearing: TestModeClearing = TestModeClearing.Kept,
 ) {
     /** The profile header's tag beside the mark, which explains itself in a sheet (the web's `HeroHelpTag`). */
     val statusTag: HomeStatusTag?
-        get() = HomeStatusTag.of(isDemo = isDemo, isSample = isSample, isTestMode = isTestMode)
+        get() = HomeStatusTag.of(isDemo = isDemo, isSample = isSample, isPrivate = isPrivate, isTestMode = isTestMode)
 
     /**
      * The locations the `locations` block lists: on a location's page only
@@ -298,6 +310,8 @@ sealed interface LeadSubscribeResult {
 @Serializable internal data class HomePublicChannelDto(
     val homePageBlocks: List<HomePageBlock> = emptyList(),
     val locationPages: Boolean = false,
+    /** `private` or `public`; optional so a kept answer from before it still decodes. */
+    val privacy: String? = null,
 )
 
 @Serializable internal data class HomeChannelsDto(val public: HomePublicChannelDto? = null)
@@ -443,6 +457,7 @@ internal fun HomeBusinessDto.toDomain(): HomePage = HomePage(
     isDemo = HomeStatusTag.isDemo(kind),
     isSample = HomeStatusTag.isSample(kind),
     isTestMode = HomeStatusTag.isTestMode(stripe?.paymentsMode),
+    isPrivate = HomeStatusTag.isPrivate(channels?.public?.privacy),
     testModeClearing = TestModeClearing.of(stripe?.testRecordClearing),
     locationPages = channels?.public?.locationPages ?: false,
     highlights = AboutMapping.tags(highlights, AboutTags.highlights),

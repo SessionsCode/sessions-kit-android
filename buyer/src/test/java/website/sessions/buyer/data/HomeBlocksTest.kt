@@ -766,7 +766,7 @@ class HomeBlocksTest {
 
     // endregion
 
-    // region The profile header's Demo / Test mode tag
+    // region The profile header's Example / Sample / Private / Test mode tag
 
     @Test fun aDemoWinsOverTestMode() {
         assertEquals(HomeStatusTag.Demo, HomeStatusTag.of(isDemo = true, isTestMode = true))
@@ -778,6 +778,17 @@ class HomeBlocksTest {
         assertEquals(HomeStatusTag.Demo, HomeStatusTag.of(isDemo = true, isSample = true, isTestMode = true))
         assertEquals(true, HomeStatusTag.isSample("sample"))
         assertEquals(false, HomeStatusTag.isSample("standard"))
+    }
+
+    @Test fun privateWinsOverTestModeButNotOverAnExampleOrASample() {
+        assertEquals(HomeStatusTag.Private, HomeStatusTag.of(isDemo = false, isPrivate = true, isTestMode = false))
+        // Its sheet says when its payments are in test mode too.
+        assertEquals(HomeStatusTag.Private, HomeStatusTag.of(isDemo = false, isPrivate = true, isTestMode = true))
+        assertEquals(HomeStatusTag.Sample, HomeStatusTag.of(isDemo = false, isSample = true, isPrivate = true, isTestMode = true))
+        assertEquals(HomeStatusTag.Demo, HomeStatusTag.of(isDemo = true, isSample = true, isPrivate = true, isTestMode = true))
+        assertTrue(HomeStatusTag.isPrivate("private"))
+        assertFalse(HomeStatusTag.isPrivate("public"))
+        assertFalse(HomeStatusTag.isPrivate(null))
     }
 
     @Test fun testModeIsForTheTeamOnly() {
@@ -792,6 +803,17 @@ class HomeBlocksTest {
         assertEquals(HomeStatusTag.Demo, HomeBusinessDto(kind = "showcase", stripe = HomeStripeDto("test")).toDomain().statusTag)
         assertEquals(HomeStatusTag.TestMode, HomeBusinessDto(kind = "standard", stripe = HomeStripeDto("test")).toDomain().statusTag)
         assertNull(HomeBusinessDto(kind = "standard", stripe = HomeStripeDto("live")).toDomain().statusTag)
+        val private = HomeBusinessDto(
+            kind = "standard",
+            stripe = HomeStripeDto("test"),
+            channels = HomeChannelsDto(HomePublicChannelDto(privacy = "private")),
+        ).toDomain()
+        assertEquals(HomeStatusTag.Private, private.statusTag)
+        assertTrue(private.isTestMode)
+        assertNull(
+            HomeBusinessDto(kind = "standard", stripe = HomeStripeDto("live"), channels = HomeChannelsDto(HomePublicChannelDto(privacy = "public")))
+                .toDomain().statusTag,
+        )
         // A kept answer from before the fields: no tag.
         assertNull(HomeBusinessDto().toDomain().statusTag)
     }

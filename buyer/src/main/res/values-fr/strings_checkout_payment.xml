@@ -3,7 +3,7 @@
     <string name="checkout_payment_heading">Paiement</string>
     <string name="checkout_payment_card">Payer par carte</string>
     <string name="checkout_payment_card_next">Vous saisirez votre carte à l’étape suivante. Rien n’est débité avant votre confirmation.</string>
-    <string name="checkout_payment_test_mode_tag">Mode test</string>
+    <string name="checkout_payment_test_mode_tag">Test</string>
     <string name="checkout_test_card_label">Carte de test</string>
     <string name="checkout_test_card_success">Paiement réussi</string>
     <string name="checkout_test_card_declined">Carte refusée</string>
@@ -14,7 +14,7 @@
     <!-- The sheet the Test mode tag opens: what test mode means. -->
     <string name="checkout_test_mode_help_a11y">Mode test : ce que cela signifie</string>
     <string name="checkout_test_mode_help_title">Le paiement est en mode test</string>
-    <string name="checkout_test_mode_help_no_charge">Aucun montant réel n’est débité. L’entreprise n’a pas fini de connecter ses paiements, ou prévisualise son paiement en ligne.</string>
+    <string name="checkout_test_mode_help_no_charge">Aucun paiement réel n’est effectué, par carte ou par tout autre moyen. L’entreprise n’a pas fini de connecter ses paiements, ou prévisualise son paiement en ligne.</string>
     <string name="checkout_test_mode_help_test_cards">Choisissez une carte de test pour prévisualiser un résultat : un paiement réussi, une carte refusée, et plus encore.</string>
-    <string name="checkout_test_mode_help_nothing_saved">Aucune donnée de carte n’est conservée.</string>
+    <string name="checkout_test_mode_help_nothing_saved">Aucune donnée de paiement n’est conservée.</string>
 </resources>

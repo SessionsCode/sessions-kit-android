@@ -11,17 +11,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Science
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.filled.UnfoldMore
-import androidx.compose.material.icons.outlined.CreditCard
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material3.DropdownMenu
@@ -39,8 +36,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -57,7 +52,9 @@ import website.sessions.buyer.R
 import website.sessions.buyer.data.TestCard
 import website.sessions.buyer.ui.sessions.PayOption
 import website.sessions.buyer.ui.sessions.PayWithList
-import website.sessions.core.design.CardBrandTile
+import website.sessions.core.design.BrandColorScheme
+import website.sessions.core.design.ConfirmIllustration
+import website.sessions.core.design.ConfirmIllustrationKind
 import website.sessions.core.design.LocalBrandTheme
 import website.sessions.core.design.PaymentCardLabel
 import website.sessions.core.design.SessionsCard
@@ -210,8 +207,8 @@ internal fun TestModeTag() {
 
 /**
  * What test mode means, opened from its tag: nothing real is charged (the business hasn't finished
- * connecting payments, or is previewing), how the test cards work, and that nothing is kept on a
- * real card. The web's and iPhone's sheet, in the same words.
+ * connecting payments, or is previewing — by card or any other way to pay), how the test cards
+ * work, and that no payment details are kept. The web's and iPhone's sheet, in the same words.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -230,7 +227,7 @@ internal fun TestModeExplainer(onDismiss: () -> Unit) {
             )
             TestModeIllustration()
             listOf(
-                Icons.Outlined.CreditCard to R.string.checkout_test_mode_help_no_charge,
+                Icons.Outlined.AccountBalanceWallet to R.string.checkout_test_mode_help_no_charge,
                 Icons.Outlined.Science to R.string.checkout_test_mode_help_test_cards,
                 Icons.Outlined.Lock to R.string.checkout_test_mode_help_nothing_saved,
             ).forEach { (icon, text) ->
@@ -253,38 +250,24 @@ internal fun TestModeExplainer(onDismiss: () -> Unit) {
 }
 
 /**
- * The explainer's picture: the test cards fanned out in their brands' own colours, with the Test
- * mode tag's flask on them, on the tag's caution wash. The web's and iPhone's sheets draw the same
- * picture. Decorative.
+ * The explainer's picture: the shared Test mode spot illustration (generic cards, a phone wallet and
+ * a flask, as test mode covers every way to pay) on a soft band in the brand's accent, as the home
+ * profile header's status sheet sets it. Decorative.
  */
 @Composable
 private fun TestModeIllustration() {
     val brand = LocalBrandTheme.current
+    val bandTint = if (brand.colorScheme == BrandColorScheme.Dark) 0.18f else 0.12f
     Box(
         Modifier
             .fillMaxWidth()
-            .height(128.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(brand.warning.copy(alpha = 0.12f))
+            .clip(RoundedCornerShape(brand.radii.card))
+            .background(brand.accent.copy(alpha = bandTint))
+            .padding(vertical = Spacing.md)
             .clearAndSetSemantics {},
         contentAlignment = Alignment.Center,
     ) {
-        listOf(Triple("amex", -12f, -72), Triple("mastercard", 12f, 72), Triple("visa", 0f, 0)).forEach { (card, angle, x) ->
-            Box(Modifier.offset(x = x.dp).rotate(angle).shadow(2.dp, brand.radii.nested.xsShape)) {
-                CardBrandTile(card, width = 84.dp, height = 54.dp)
-            }
-        }
-        Box(
-            Modifier
-                .offset(y = 40.dp)
-                .size(40.dp)
-                .shadow(3.dp, CircleShape)
-                .clip(CircleShape)
-                .background(brand.surfacePrimaryBackground),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.Filled.Science, contentDescription = null, tint = brand.warning, modifier = Modifier.size(22.dp))
-        }
+        ConfirmIllustration(ConfirmIllustrationKind.TestMode, width = 136.dp)
     }
 }
 

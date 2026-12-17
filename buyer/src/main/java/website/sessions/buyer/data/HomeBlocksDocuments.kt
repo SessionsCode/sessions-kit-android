@@ -25,11 +25,13 @@ internal object HomeBlocksDocuments {
             localization { currency }
             contact { phone }
             emailMarketing { collecting descriptor }
-            # The profile header's Demo / Test mode tag.
+            # The profile header's Example / Sample / Private / Test mode tag.
             kind
             stripe { paymentsMode testRecordClearing }
             channels {
               public {
+                # `private`: the profile header's Private tag.
+                privacy
                 # Per-location pages: the switcher and block scopes.
                 locationPages
                 homePageBlocks {

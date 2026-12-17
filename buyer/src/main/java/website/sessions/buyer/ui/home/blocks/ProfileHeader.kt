@@ -23,17 +23,19 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.ConfirmationNumber
-import androidx.compose.material.icons.outlined.CreditCard
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Science
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -262,7 +264,14 @@ internal fun ProfileHeader(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            tag?.let { ProfileStatusTag(it, clearing = context.page.testModeClearing, viewerIsOnTeam = context.page.viewerIsOnTeam) }
+                            tag?.let {
+                                ProfileStatusTag(
+                                    it,
+                                    clearing = context.page.testModeClearing,
+                                    isTestMode = context.page.isTestMode,
+                                    viewerIsOnTeam = context.page.viewerIsOnTeam,
+                                )
+                            }
                             identity.corner?.invoke()
                         }
                     }
@@ -290,26 +299,35 @@ internal fun ProfileHeader(
 }
 
 /**
- * The profile header's "Example" or "Test mode" tag: a soft pill in the brand's accent with a quiet
- * "?", opening a sheet that says what it means. The web's `HeroHelpTag`, iOS's `HeroStatusTagButton`.
+ * The profile header's "Example", "Sample", "Private" or "Test mode" tag: a soft pill in the brand's
+ * accent led by its mark, opening a sheet that says what it means. The web's `HeroHelpTag`, iOS's
+ * `HeroStatusTagButton`.
  */
 @Composable
-private fun ProfileStatusTag(tag: HomeStatusTag, clearing: TestModeClearing, viewerIsOnTeam: Boolean, modifier: Modifier = Modifier) {
+private fun ProfileStatusTag(
+    tag: HomeStatusTag,
+    clearing: TestModeClearing,
+    isTestMode: Boolean,
+    viewerIsOnTeam: Boolean,
+    modifier: Modifier = Modifier,
+) {
     val brand = LocalBrandTheme.current
     var explaining by remember { mutableStateOf(false) }
     val label = stringResource(
         when (tag) {
             HomeStatusTag.Demo -> R.string.homeblocks_status_demo_label
             HomeStatusTag.Sample -> R.string.homeblocks_status_sample_label
+            HomeStatusTag.Private -> R.string.homeblocks_status_private_label
             HomeStatusTag.TestMode -> R.string.homeblocks_status_testmode_label
         },
     )
-    // An example's eye ("look around") or a sample's key (handed to its owner) leads the word; Test
-    // mode has no mark and ends in a "?" instead.
+    // Every tag leads with its mark: an example's eye ("look around"), a sample's key (handed to its
+    // owner), a private business's closed eye (out of sight), test mode's flask (checkout's too).
     val mark = when (tag) {
         HomeStatusTag.Demo -> Icons.Outlined.Visibility
         HomeStatusTag.Sample -> Icons.Outlined.Key
-        HomeStatusTag.TestMode -> null
+        HomeStatusTag.Private -> Icons.Outlined.VisibilityOff
+        HomeStatusTag.TestMode -> Icons.Outlined.Science
     }
     val description = stringResource(R.string.homeblocks_status_help_a11y, label)
     // A 12% tint all but vanishes on a near-black page; a touch more keeps it reading as a pill.
@@ -322,23 +340,14 @@ private fun ProfileStatusTag(tag: HomeStatusTag, clearing: TestModeClearing, vie
             .semantics(mergeDescendants = true) { contentDescription = description }
             .background(brand.accent.copy(alpha = tint))
             .heightIn(min = 30.dp)
-            .padding(start = if (mark != null) 10.dp else 12.dp, end = if (mark != null) 12.dp else 6.dp),
+            .padding(start = 10.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        if (mark != null) Icon(mark, contentDescription = null, tint = brand.accentText, modifier = Modifier.size(14.dp))
+        Icon(mark, contentDescription = null, tint = brand.accentText, modifier = Modifier.size(14.dp))
         Text(label, style = SessionsType.captionStrong, color = brand.accentText, maxLines = 1)
-        // A mark already says what kind of tag this is; only Test mode keeps the "?".
-        if (mark == null) {
-            Icon(
-                Icons.AutoMirrored.Outlined.HelpOutline,
-                contentDescription = null,
-                tint = brand.accentText.copy(alpha = 0.85f),
-                modifier = Modifier.size(17.dp),
-            )
-        }
     }
-    if (explaining) ProfileStatusSheet(tag, clearing, viewerIsOnTeam, onDismiss = { explaining = false })
+    if (explaining) ProfileStatusSheet(tag, clearing, isTestMode, viewerIsOnTeam, onDismiss = { explaining = false })
 }
 
 /**
@@ -347,29 +356,42 @@ private fun ProfileStatusTag(tag: HomeStatusTag, clearing: TestModeClearing, vie
  * checkout's Test mode explainer, iOS's `HeroStatusTagSheet` and the web's `HeroHelpTag` sheet. A
  * throwaway test business says it is deleted after a day, a business that set up payments that
  * its test bookings are cleared after a week, and any other that they stay (`testRecordClearing`).
+ * A private business that is also in test mode says so, as its tag outranks Test mode's.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ProfileStatusSheet(tag: HomeStatusTag, clearing: TestModeClearing, viewerIsOnTeam: Boolean, onDismiss: () -> Unit) {
+private fun ProfileStatusSheet(
+    tag: HomeStatusTag,
+    clearing: TestModeClearing,
+    isTestMode: Boolean,
+    viewerIsOnTeam: Boolean,
+    onDismiss: () -> Unit,
+) {
     val brand = LocalBrandTheme.current
-    val demo = tag == HomeStatusTag.Demo
-    val sample = tag == HomeStatusTag.Sample
     val bandTint = if (brand.colorScheme == website.sessions.core.design.BrandColorScheme.Dark) 0.18f else 0.12f
-    val points: List<Pair<ImageVector, Int>> = if (demo) {
-        listOf(
+    val points: List<Pair<ImageVector, Int>> = when (tag) {
+        HomeStatusTag.Demo -> listOf(
             Icons.Outlined.ConfirmationNumber to R.string.homeblocks_status_demo_free,
             Icons.Outlined.Schedule to R.string.homeblocks_status_demo_cleared,
             Icons.Outlined.Person to R.string.homeblocks_status_demo_account,
         )
-    } else if (sample) {
-        listOf(
+        HomeStatusTag.Sample -> listOf(
             Icons.Outlined.Group to R.string.homeblocks_status_sample_team,
             Icons.Outlined.Settings to R.string.homeblocks_status_sample_change,
             Icons.Outlined.Key to R.string.homeblocks_status_sample_keys,
         )
-    } else {
-        listOfNotNull(
-            Icons.Outlined.CreditCard to R.string.homeblocks_status_testmode_no_charge,
+        HomeStatusTag.Private -> listOfNotNull(
+            Icons.Outlined.Search to R.string.homeblocks_status_private_hidden,
+            (Icons.Outlined.Science to R.string.homeblocks_status_private_test_mode).takeIf { isTestMode },
+            // How to go public is for the team, who can act on it.
+            (Icons.Outlined.Settings to R.string.homeblocks_status_private_go_public).takeIf { viewerIsOnTeam },
+            // Its one tag hides Test mode's, so it carries how to go live too.
+            (Icons.Outlined.AccountBalanceWallet to R.string.homeblocks_status_testmode_go_live)
+                .takeIf { viewerIsOnTeam && isTestMode },
+        )
+        // Test mode covers every way to pay, not just cards: a wallet leads.
+        HomeStatusTag.TestMode -> listOfNotNull(
+            Icons.Outlined.AccountBalanceWallet to R.string.homeblocks_status_testmode_no_charge,
             when (clearing) {
                 TestModeClearing.Deleted -> Icons.Outlined.Delete to R.string.homeblocks_status_testmode_throwaway
                 TestModeClearing.Kept -> Icons.Outlined.Schedule to R.string.homeblocks_status_testmode_kept
@@ -407,6 +429,7 @@ private fun ProfileStatusSheet(tag: HomeStatusTag, clearing: TestModeClearing, v
                     when (tag) {
                         HomeStatusTag.Demo -> ConfirmIllustrationKind.Demo
                         HomeStatusTag.Sample -> ConfirmIllustrationKind.Sample
+                        HomeStatusTag.Private -> ConfirmIllustrationKind.PrivateBusiness
                         HomeStatusTag.TestMode -> ConfirmIllustrationKind.TestMode
                     },
                     width = 136.dp,
@@ -418,6 +441,7 @@ private fun ProfileStatusSheet(tag: HomeStatusTag, clearing: TestModeClearing, v
                         when (tag) {
                             HomeStatusTag.Demo -> R.string.homeblocks_status_demo_title
                             HomeStatusTag.Sample -> R.string.homeblocks_status_sample_title
+                            HomeStatusTag.Private -> R.string.homeblocks_status_private_title
                             HomeStatusTag.TestMode -> R.string.homeblocks_status_testmode_title
                         },
                     ),
@@ -430,6 +454,7 @@ private fun ProfileStatusSheet(tag: HomeStatusTag, clearing: TestModeClearing, v
                         when (tag) {
                             HomeStatusTag.Demo -> R.string.homeblocks_status_demo_body
                             HomeStatusTag.Sample -> R.string.homeblocks_status_sample_body
+                            HomeStatusTag.Private -> R.string.homeblocks_status_private_body
                             HomeStatusTag.TestMode -> R.string.homeblocks_status_testmode_body
                         },
                     ),

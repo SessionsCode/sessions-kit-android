@@ -10,10 +10,6 @@
     <string name="commerce_balance_outstanding">Saldo pendiente de pago</string>
     <string name="commerce_balance_giftCard">Tarjeta de regalo</string>
     <string name="commerce_balance_total">Total</string>
-    <string name="commerce_balance_addGiftCard">Agregar tarjeta de regalo</string>
-    <string name="commerce_balance_giftCardCode">Código de tarjeta de regalo</string>
-    <string name="commerce_balance_apply">Aplicar</string>
-    <string name="commerce_balance_remove">Quitar</string>
     <string name="commerce_balance_coversAll">Tu tarjeta de regalo cubre este saldo por completo: no queda nada por pagar.</string>
     <string name="commerce_balance_settleWithGiftCard">Liquidar con tarjeta de regalo</string>
     <string name="commerce_balance_payAmount">Pagar %1$s</string>

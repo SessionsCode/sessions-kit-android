@@ -186,6 +186,88 @@ private fun CardMark(issuer: ProductCardIssuer?, size: Dp, ink: Color, kind: Pro
     }
 }
 
+/**
+ * A gift card as the code sheets draw it while a code is typed, the way the web's
+ * `ProductCardFace` draws it: lit from the upper-left in the business's surface-dominant blend
+ * (74% its surface, 26% its accent, never the raw accent), with gloss and a shade at the far
+ * corner; the mark bare at the top-left and "GIFT CARD" in small caps at the top-right; the
+ * business's name along the foot over [slot], the code filling in group by group (handed the
+ * slot's font size, which scales with the card). iPhone's `GiftCardCodeCard` draws the same card.
+ * Decorative: the field beside it is what TalkBack reads.
+ */
+@Composable
+fun GiftCardCodeCard(
+    kindLabel: String,
+    issuer: ProductCardIssuer?,
+    modifier: Modifier = Modifier,
+    slot: @Composable (fontSize: TextUnit) -> Unit,
+) {
+    val brand = LocalBrandTheme.current
+    val face = lerp(brand.surfacePrimaryBackground, brand.accent, 0.26f)
+    val ink = brand.surfacePrimaryText
+    BoxWithConstraints(modifier.fillMaxWidth().aspectRatio(CardRatio)) {
+        val unit = maxWidth / 100f
+        val shape = RoundedCornerShape(minOf(brand.radii.lg, unit * 6.5f))
+        fun clampSp(value: Dp, low: Float, high: Float): TextUnit = value.value.coerceIn(low, high).sp
+        Box(
+            Modifier
+                .fillMaxSize()
+                // The web card's resting depth: a soft drop that seats it on the sheet.
+                .shadow(unit * 3f, shape, ambientColor = Color.Black.copy(alpha = 0.3f), spotColor = Color.Black.copy(alpha = 0.34f))
+                .clip(shape)
+                .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.3f), Color.Transparent, Color.Black.copy(alpha = 0.2f))), shape),
+        ) {
+            Canvas(Modifier.fillMaxSize()) {
+                drawRect(faceBrush(face, size.width, size.height))
+                drawRect(glossBrush(size.width, size.height))
+                drawRect(
+                    Brush.radialGradient(
+                        listOf(Color.Black.copy(alpha = 0.14f), Color.Transparent),
+                        center = Offset(size.width, size.height),
+                        radius = size.width * 0.6f,
+                    ),
+                )
+            }
+            Column(
+                Modifier.fillMaxSize().padding(horizontal = unit * 7f, vertical = unit * 6.5f),
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(verticalAlignment = Alignment.Top) {
+                    CardMark(issuer, size = unit * 11f, ink = ink, kind = ProductCardKind.GiftCard)
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        kindLabel.uppercase(),
+                        style = TextStyle(
+                            fontSize = clampSp(unit * 2.9f, 9f, 11.5f),
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.12.em,
+                            color = ink.copy(alpha = 0.78f),
+                        ),
+                        maxLines = 1,
+                    )
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(unit * 3.5f)) {
+                    val name = issuer?.name
+                    if (!name.isNullOrBlank()) {
+                        Text(
+                            name,
+                            style = TextStyle(
+                                fontSize = clampSp(unit * 5f, 13f, 18f),
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = (-0.012).em,
+                                color = ink,
+                            ),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    slot(clampSp(unit * 5f, 12f, 15f))
+                }
+            }
+        }
+    }
+}
+
 /** [model] blurred by [radius] (API 31+; plainer devices skip the frost), masked by [mask] first. */
 private fun Modifier.frost(radius: Dp, mask: Brush?): Modifier =
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {

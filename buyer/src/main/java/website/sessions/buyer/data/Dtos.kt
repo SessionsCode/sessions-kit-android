@@ -80,6 +80,8 @@ internal fun BrandDto?.toBrandTheme(): BrandTheme {
     val guestCheckoutEnabled: Boolean = false,
     val taxAddedAtCheckout: Boolean = false,
     val hasGiftCards: Boolean = false,
+    /** Null on an answer kept from before it was asked: checkout then offers a discount code. */
+    val hasDiscounts: Boolean? = null,
     val structures: List<String> = emptyList(),
     val activityTypes: List<String> = emptyList(),
     val localization: LocalizationDto? = null,

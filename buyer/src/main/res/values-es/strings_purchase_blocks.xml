@@ -22,7 +22,7 @@
     <string name="purchase_block_signature_empty">Sin firmar</string>
     <string name="purchase_blocks_incomplete_hint">Completa los elementos obligatorios de arriba</string>
     <string name="checkout_discount_code">Código de descuento</string>
-    <string name="checkout_gift_card_code">Código de tarjeta de regalo</string>
+    <string name="checkout_gift_card_code">Código de la tarjeta de regalo</string>
     <string name="product_subscribe">Suscribirse</string>
     <string name="product_buy_now">Comprar</string>
 </resources>

@@ -4,6 +4,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import website.sessions.buyer.data.TestCard
 import website.sessions.buyer.ui.checkout.CheckoutPaymentSection
 import website.sessions.buyer.ui.checkout.CheckoutTrayBar
+import website.sessions.buyer.ui.checkout.AppliedCheckoutCode
+import website.sessions.buyer.ui.checkout.CheckoutCodeKind
+import website.sessions.buyer.ui.checkout.CheckoutCodeSheet
+import website.sessions.buyer.ui.checkout.CheckoutCodes
+import website.sessions.core.util.UiText
 import website.sessions.core.design.SummaryToggleRow
 import website.sessions.core.design.SummaryTrayScaffold
 import androidx.compose.foundation.rememberScrollState
@@ -62,11 +67,11 @@ import website.sessions.core.model.Id
 import website.sessions.core.util.rethrowIfCancellation
 import website.sessions.buyer.R
 import website.sessions.buyer.app.Deps
+import website.sessions.buyer.ui.LocalBusiness
 import website.sessions.buyer.data.BalanceCollectionDto
 import website.sessions.buyer.data.BalancePayment
 import website.sessions.buyer.data.SettlementPreviewDto
 import website.sessions.buyer.data.HeldGiftCard
-import website.sessions.buyer.data.appliedGiftCardLabel
 import website.sessions.buyer.data.heldGiftCardsToTry
 import website.sessions.buyer.ui.LocalBusiness
 
@@ -206,11 +211,12 @@ private fun BalancePaySheet(
     val scope = rememberCoroutineScope()
     var collection by remember { mutableStateOf(initial) }
     var applied by remember { mutableStateOf<SettlementPreviewDto?>(null) }
-    var codeOpen by remember { mutableStateOf(false) }
-    var code by remember { mutableStateOf("") }
+    // The gift card's sheet, from its pill; and why an applied card stopped applying at Pay.
+    var codeSheet by remember { mutableStateOf(false) }
+    /** The held gift card is being tried for the buyer: the pill waits for it. */
+    var applying by remember { mutableStateOf(false) }
     var codeError by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    var applying by remember { mutableStateOf(false) }
     var paying by remember { mutableStateOf(false) }
     var testCard by rememberSaveable { mutableStateOf(TestCard.Success) }
     /** The balance's lines, risen from the bar's total. */
@@ -228,35 +234,25 @@ private fun BalancePaySheet(
     val coversAll = applied?.coversFullBalance == true
     val failed = stringResource(R.string.acct_balance_failed)
 
-    /** Prices [candidate] against the balance; null when the server refused it (and says why). */
-    suspend fun price(candidate: String): SettlementPreviewDto? {
-        val preview = container.account.balanceSettlementPreview(purchaseId, candidate) ?: run {
-            codeError = failed
-            return null
-        }
-        preview.errors.firstOrNull()?.let {
-            codeError = it.message
-            return null
-        }
-        return preview.takeIf { it.giftCardCode != null }
-    }
-
-    fun applyCode() {
-        val candidate = code.trim().ifEmpty { return }
-        scope.launch {
-            applying = true
-            codeError = null
-            try {
-                price(candidate)?.let {
-                    applied = it
-                    code = ""
-                }
-            } catch (e: Exception) {
-                e.rethrowIfCancellation()
-                codeError = e.accountMessage(failed)
+    /**
+     * Prices [candidate] against the balance: it sticks once the server credits it. Null when it
+     * took, else why not.
+     */
+    suspend fun tryCode(candidate: String): UiText? = try {
+        val preview = container.account.balanceSettlementPreview(purchaseId, candidate)
+        when {
+            preview == null -> UiText.Raw(failed)
+            preview.errors.isNotEmpty() -> UiText.Raw(preview.errors.first().message)
+            preview.giftCardCode == null -> UiText.Res(R.string.checkout_gift_card_invalid)
+            else -> {
+                applied = preview
+                codeError = null
+                null
             }
-            applying = false
         }
+    } catch (e: Exception) {
+        e.rethrowIfCancellation()
+        UiText.Raw(e.accountMessage(failed))
     }
 
     // A gift card the buyer holds here pays the balance first, applied for them through the same
@@ -317,9 +313,8 @@ private fun BalancePaySheet(
                 }
                 is BalancePayment.Outcome.Failed ->
                     if (outcome.field == "giftCardCode") {
-                        // The card no longer applies: back to the plain ladder, the field open again.
+                        // The card no longer applies: back to the plain ladder, the pill back, and why.
                         applied = null
-                        codeOpen = true
                         codeError = outcome.message ?: failed
                     } else {
                         error = outcome.message ?: failed
@@ -329,6 +324,17 @@ private fun BalancePaySheet(
             }
             paying = false
         }
+    }
+
+    if (codeSheet) {
+        CheckoutCodeSheet(
+            kind = CheckoutCodeKind.GiftCard,
+            onDismiss = { codeSheet = false },
+            onApply = { candidate -> tryCode(candidate) },
+            businessName = collection.businessName,
+            // The business's mark when the sheet is opened inside it; its initials otherwise.
+            businessIconUrl = LocalBusiness.current.chrome?.takeIf { it.name == collection.businessName }?.iconUrl,
+        )
     }
 
     SessionsModalBottomSheet(
@@ -380,7 +386,7 @@ private fun BalancePaySheet(
                         if (coversAll) stringResource(R.string.commerce_balance_settleWithGiftCard)
                         else stringResource(R.string.product_card_checkout_pay),
                         loading = paying,
-                        enabled = !paying && !applying,
+                        enabled = !paying,
                         onClick = { payNow() },
                     )
                 }
@@ -396,64 +402,22 @@ private fun BalancePaySheet(
         ) {
             Text(stringResource(R.string.commerce_balance_sheetTitle), style = SessionsType.sectionTitle, color = brand.surfacePrimaryText)
 
-            val appliedCode = applied?.giftCardCode
-            // A sheet opened for the test cards alone has no gift card to offer.
-            if (collection.businessSellsGiftCards && appliedCode != null) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Check, contentDescription = null, tint = brand.positive)
-                    Spacer(Modifier.width(Spacing.sm))
-                    Text(
-                        "${stringResource(R.string.commerce_balance_giftCard)} · ${appliedGiftCardLabel(appliedCode, heldGiftCards)}",
-                        style = SessionsType.rowSubtitle,
-                        color = brand.surfacePrimaryText,
-                        modifier = Modifier.weight(1f),
+            // A sheet opened for the test cards alone has no gift card to offer. Otherwise the Gift
+            // card pill opens its sheet, and an applied card shows what it takes off, removable.
+            if (collection.businessSellsGiftCards) {
+                Column {
+                    CheckoutCodes(
+                        discount = null,
+                        giftCard = applied?.giftCardCode?.let { AppliedCheckoutCode(CheckoutCodeKind.GiftCard, it, credit) },
+                        offersDiscount = false,
+                        offersGiftCard = true,
+                        currency = currency,
+                        enabled = !paying && !applying,
+                        onAdd = { codeSheet = true },
+                        // Removing the held card the sheet applied keeps it off.
+                        onRemove = { applied = null; codeError = null; heldGiftCardRemoved = true },
                     )
-                    TextButton(
-                        onClick = { applied = null; codeError = null; heldGiftCardRemoved = true },
-                        enabled = !paying,
-                        modifier = Modifier.heightIn(min = 48.dp),
-                    ) {
-                        Text(stringResource(R.string.commerce_balance_remove), color = brand.accentText)
-                    }
-                }
-                InlineError(codeError)
-            } else if (collection.businessSellsGiftCards) {
-                Row(
-                    Modifier.heightIn(min = 48.dp).clickable { codeOpen = !codeOpen }.padding(vertical = Spacing.xs),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-                ) {
-                    Icon(
-                        if (codeOpen) Icons.Filled.KeyboardArrowDown else Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = brand.accentText,
-                    )
-                    Text(
-                        stringResource(R.string.commerce_balance_addGiftCard),
-                        style = SessionsType.caption.copy(fontWeight = FontWeight.SemiBold),
-                        color = brand.accentText,
-                    )
-                }
-                AnimatedVisibility(codeOpen) {
-                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedTextField(
-                                value = code,
-                                onValueChange = { code = it; codeError = null },
-                                shape = brandFieldShape(),
-                                label = { Text(stringResource(R.string.commerce_balance_giftCardCode)) },
-                                singleLine = true,
-                                isError = codeError != null,
-                                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
-                                modifier = Modifier.weight(1f),
-                            )
-                            Spacer(Modifier.width(Spacing.sm))
-                            TextButton(onClick = { applyCode() }, enabled = code.isNotBlank() && !applying && !paying) {
-                                Text(stringResource(R.string.commerce_balance_apply))
-                            }
-                        }
-                        InlineError(codeError)
-                    }
+                    InlineError(codeError)
                 }
             }
 

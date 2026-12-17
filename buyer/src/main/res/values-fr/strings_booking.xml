@@ -89,10 +89,6 @@
     <string name="session_booking_joined_hint">Nous vous avertirons si une place se libère.</string>
     <string name="session_booking_joined_automatic">Votre place sera réservée automatiquement si une place se libère.</string>
     <string name="session_booking_no_charge">Aucun montant ne sera prélevé maintenant.</string>
-    <string name="session_booking_add_code">Ajouter un code promo ou de carte-cadeau</string>
-    <string name="session_booking_discount_code">Code promo</string>
-    <string name="session_booking_gift_card_code">Code de carte-cadeau</string>
-    <string name="session_booking_apply">Appliquer</string>
     <string name="session_booking_book">Réserver</string>
     <string name="session_booking_buy_tickets">Acheter les billets</string>
     <string name="session_booking_payments_unavailable">Les paiements ne sont pas disponibles pour cette entreprise pour le moment.</string>

@@ -87,6 +87,8 @@ class TestMain {
 
     fun <T> on(block: () -> T): T = runBlocking(main) { block() }
 
+    fun <T> onSuspending(block: suspend () -> T): T = runBlocking(main) { block() }
+
     fun eventually(what: String, condition: () -> Boolean) {
         val deadline = System.currentTimeMillis() + 5_000
         while (!on(condition)) {

@@ -8,13 +8,12 @@
     <!-- Product checkout preview and codes -->
     <string name="checkout_apply_code">Aplicar</string>
     <string name="checkout_remove_code">Quitar</string>
-    <string name="checkout_code_applied">%1$s · %2$s</string>
     <string name="checkout_discount_invalid">No reconocemos el código de descuento. Revísalo e inténtalo de nuevo.</string>
-    <string name="checkout_gift_card_invalid">No reconocemos la tarjeta regalo. Revísala e inténtalo de nuevo.</string>
+    <string name="checkout_gift_card_invalid">No reconocemos la tarjeta de regalo. Revísala e inténtalo de nuevo.</string>
     <string name="checkout_subtotal">Subtotal</string>
     <string name="checkout_discount">Descuento</string>
     <string name="checkout_tax">Impuestos</string>
-    <string name="checkout_gift_card">Tarjeta regalo</string>
+    <string name="checkout_gift_card">Tarjeta de regalo</string>
     <!-- A gift card the buyer holds, as a way to pay: its last four, then its balance, or what it pays and what the card takes. -->
     <string name="checkout_held_gift_card_balance">•••• %1$s · %2$s disponibles</string>
     <string name="checkout_held_gift_card_split">•••• %1$s · Paga %2$s, %3$s con tarjeta</string>
@@ -23,4 +22,15 @@
     <string name="product_checkout_renews_then">Luego %1$s</string>
     <string name="product_checkout_blocked_gift_recipient">Añade arriba los datos del destinatario</string>
     <string name="product_checkout_blocked_buyer_details">Añade tus datos arriba</string>
+    <!-- The code sheets: Discount and Gift card pills in the card's row, one sheet per kind. -->
+    <string name="checkout_code_add_discount">Agregar descuento</string>
+    <string name="checkout_code_add_gift_card">Agregar tarjeta de regalo</string>
+    <string name="checkout_code_another_gift_card">Otra tarjeta de regalo</string>
+    <string name="checkout_code_use_another_gift_card">Usar otra tarjeta de regalo</string>
+    <string name="checkout_code_discount_help">Letras y números de un correo o un cartel. Las mayúsculas no importan.</string>
+    <string name="checkout_code_gift_card_help">Está en el correo de la tarjeta de regalo, debajo de «Código de la tarjeta de regalo».</string>
+    <string name="checkout_code_paste">Pegar</string>
+    <string name="checkout_code_discount_spoken">Descuento %1$s</string>
+    <string name="checkout_code_gift_card_spoken">Tarjeta de regalo que termina en %1$s</string>
+    <string name="checkout_code_applied_spoken">%1$s, menos %2$s</string>
 </resources>

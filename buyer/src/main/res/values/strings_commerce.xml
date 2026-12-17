@@ -10,10 +10,6 @@
     <string name="commerce_balance_outstanding">Outstanding balance</string>
     <string name="commerce_balance_giftCard">Gift card</string>
     <string name="commerce_balance_total">Total</string>
-    <string name="commerce_balance_addGiftCard">Add gift card</string>
-    <string name="commerce_balance_giftCardCode">Gift card code</string>
-    <string name="commerce_balance_apply">Apply</string>
-    <string name="commerce_balance_remove">Remove</string>
     <string name="commerce_balance_coversAll">Your gift card covers this balance in full — there’s nothing left to pay.</string>
     <string name="commerce_balance_settleWithGiftCard">Settle with gift card</string>
     <string name="commerce_balance_payAmount">Pay %1$s</string>

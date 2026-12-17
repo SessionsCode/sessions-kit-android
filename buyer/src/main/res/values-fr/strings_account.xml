@@ -64,7 +64,6 @@
 
     <string name="account_redeem_title">Utiliser une carte-cadeau</string>
     <string name="account_redeem_message">Entrez le code de votre carte-cadeau. Son solde s’ajoute à votre compte ici et est déduit de votre prochain achat ou de votre prochaine réservation.</string>
-    <string name="account_redeem_code_label">Code de carte-cadeau</string>
     <string name="account_redeem_submit">Utiliser</string>
     <string name="account_redeem_success">Carte-cadeau utilisée</string>
     <string name="account_redeem_failed">Impossible d’utiliser cette carte-cadeau</string>

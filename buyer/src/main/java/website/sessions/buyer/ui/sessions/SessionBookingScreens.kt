@@ -363,6 +363,10 @@ import website.sessions.buyer.ui.checkout.rememberStripeCheckout
 import website.sessions.buyer.ui.checkout.CardPaymentDetails
 import website.sessions.buyer.ui.checkout.CheckoutPaymentSection
 import website.sessions.buyer.ui.checkout.TestModeTag
+import website.sessions.buyer.ui.checkout.AppliedCheckoutCode
+import website.sessions.buyer.ui.checkout.CheckoutCodeKind
+import website.sessions.buyer.ui.checkout.CheckoutCodeSheet
+import website.sessions.buyer.ui.checkout.CheckoutCodes
 import website.sessions.buyer.data.TestCard
 import website.sessions.buyer.ui.registration.RegistrationBlocksForm
 import website.sessions.buyer.ui.rememberViewModel
@@ -535,6 +539,7 @@ class SessionBookingViewModel(
         val tipPercent: Int = 0,
         /** The donation as typed, in dollars. */
         val donationText: String = "",
+        /** The codes the preview credited ([SessionBookingViewModel.tryCode]); blank for none. */
         val discountCode: String = "",
         val giftCardCode: String = "",
         val form: RegistrationFormState,
@@ -761,13 +766,13 @@ class SessionBookingViewModel(
         /**
          * The gift card the buyer holds here, while it can pay — the web's `GiftCardPaymentOption`
          * row. Never on a waitlist join or a booking whose payment is collected later (no money
-         * moves now), nor once a discount code is typed; beside a typed gift card code only when it
-         * is this card's. A party it doesn't cover still takes it: it pays what it can, the card the rest.
+         * moves now), nor beside an applied discount code. A gift card code applied from the code
+         * sheet stands in for it while applied: the row stays, unpicked, and picking it again puts
+         * that code aside. A party it doesn't cover still takes it: it pays what it can, the card the rest.
          */
         val heldGiftCard: HeldGiftCard?
-            get() = detail.giftCard?.takeIf { card ->
-                !joinsWaitlist && !asGuestBuyer && !detail.defersPayment && subtotal > 0 && discountCode.isBlank() &&
-                    (giftCardCode.isBlank() || giftCardCode.trim().equals(card.code, ignoreCase = true))
+            get() = detail.giftCard?.takeIf {
+                !joinsWaitlist && !asGuestBuyer && !detail.defersPayment && subtotal > 0 && discountCode.isBlank()
             }
 
         /** Paying with the held gift card: picked, while no credit or pass to buy is. */
@@ -1933,10 +1938,13 @@ class SessionBookingViewModel(
         requote()
     }
 
-    /** Pays with the gift card the buyer holds here: it spends no pass, and buys none. */
+    /**
+     * Pays with the gift card the buyer holds here: it spends no pass, and buys none, and a gift card
+     * code applied from the sheet is put aside (an order spends one gift card).
+     */
     fun selectGiftCard() {
         passQuoteJob?.cancel()
-        _state.update { it?.copy(creditId = null, buyPassId = null, giftCardChosen = true, creditFromKeptAnswer = false) }
+        _state.update { it?.copy(creditId = null, buyPassId = null, giftCardChosen = true, creditFromKeptAnswer = false, giftCardCode = "") }
         requote()
     }
 
@@ -2137,8 +2145,48 @@ class SessionBookingViewModel(
 
     // endregion
 
-    fun setDiscountCode(code: String) = _state.update { it?.copy(discountCode = code) }
-    fun setGiftCardCode(code: String) = _state.update { it?.copy(giftCardCode = code) }
+    /**
+     * Tries [candidate] as this order's [kind] of code, priced with everything else as it stands:
+     * it sticks only when the preview takes money off for it — whatever the preview says about any
+     * other input — and then the order is re-priced with it. Null when it took, else why not (the
+     * server's words for that code's own field, or ours).
+     */
+    suspend fun tryCode(kind: CheckoutCodeKind, candidate: String): UiText? {
+        val s = _state.value ?: return null
+        val giftCard = kind == CheckoutCodeKind.GiftCard
+        // A gift card code is tried in the held card's place, as it would be spent.
+        val trial = if (giftCard) s.copy(giftCardCode = candidate, giftCardChosen = false) else s.copy(discountCode = candidate)
+        val fallback = if (giftCard) R.string.checkout_gift_card_invalid else R.string.checkout_discount_invalid
+        val result = try {
+            repository.quote(order(trial, quote = true))
+        } catch (e: Exception) {
+            e.rethrowIfCancellation()
+            return e.userText(R.string.design_generic_error)
+        }
+        val credited = when (result) {
+            is QuoteResult.Priced -> if (giftCard) result.quote.giftCardTotal > 0 else result.quote.discountApplied
+            is QuoteResult.Rejected ->
+                if (giftCard) (result.credits["giftCard"] ?: 0) > 0
+                else (result.credits["discountCode"] ?: 0) > 0 || result.discountTotal > 0
+        }
+        if (!credited) {
+            val own = (result as? QuoteResult.Rejected)?.message(if (giftCard) "giftCardCode" else "discountCode")
+            return own.orUiText(fallback)
+        }
+        _state.update {
+            // A gift card code replaces the held card for this checkout; the card pays the rest.
+            val applied = if (giftCard) it?.copy(giftCardCode = candidate, giftCardChosen = false) else it?.copy(discountCode = candidate)
+            if (result is QuoteResult.Priced) applied?.copy(quote = result.quote, error = null) else applied
+        }
+        requote()
+        return null
+    }
+
+    /** Takes [kind]'s applied code off the order, and re-prices it. */
+    fun removeCode(kind: CheckoutCodeKind) {
+        _state.update { if (kind == CheckoutCodeKind.GiftCard) it?.copy(giftCardCode = "") else it?.copy(discountCode = "") }
+        requote()
+    }
     fun updateForm(form: RegistrationFormState) = _state.update { it?.copy(form = form) }
 
     /**
@@ -5073,11 +5121,22 @@ private fun SessionCheckoutContent(
     val s = state ?: return
     val phase by container.session.phase.collectAsState()
     val signedIn = phase is AppPhase.SignedIn
-    var showCodes by remember { mutableStateOf(false) }
+    // Which kind's code sheet is up, from its pill in the card's row.
+    var codeSheet by remember { mutableStateOf<CheckoutCodeKind?>(null) }
     // The test card Pay uses at a business in test mode (every demo business).
     var testCard by rememberSaveable { mutableStateOf(TestCard.Success) }
     val paymentsUnavailable = stringResource(R.string.session_booking_payments_unavailable)
     LaunchedEffect(Unit) { vm.requote() }
+    // A code's own sheet, over the checkout: Apply tries it through the preview.
+    codeSheet?.let { kind ->
+        CheckoutCodeSheet(
+            kind = kind,
+            onDismiss = { codeSheet = null },
+            onApply = { candidate -> vm.tryCode(kind, candidate) },
+            businessName = s.detail.businessName,
+            businessIconUrl = s.detail.businessIconUrl?.let { absoluteAssetUrl(container.origin, it) },
+        )
+    }
     // A backgrounded app's timers don't keep time: re-read the clock on return.
     LifecycleResumeEffect(Unit) {
         vm.placeHold.tick()
@@ -5328,42 +5387,23 @@ private fun SessionCheckoutContent(
                 // with it when a pass or credit is chosen.
                 val showsCodes = s.paysByCard && s.subtotal > 0 && !s.joinsWaitlist
                 val codes: @Composable () -> Unit = {
-                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        Text(
-                            stringResource(R.string.session_booking_add_code),
-                            style = SessionsType.rowTitleStrong,
-                            color = brand.accentText,
-                            modifier = Modifier.clickable(role = Role.Button) { showCodes = !showCodes }.minimumInteractiveComponentSize(),
-                        )
-                        AnimatedVisibility(visible = showCodes, enter = sessionsEnter(), exit = sessionsExit()) {
-                            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                                val caps = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false)
-                                OutlinedTextField(
-                                    s.discountCode,
-                                    vm::setDiscountCode,
-                                    Modifier.fillMaxWidth(),
-                                    shape = brandFieldShape(),
-                                    label = { Text(stringResource(R.string.session_booking_discount_code)) },
-                                    singleLine = true,
-                                    keyboardOptions = caps,
-                                )
-                                OutlinedTextField(
-                                    s.giftCardCode,
-                                    vm::setGiftCardCode,
-                                    Modifier.fillMaxWidth(),
-                                    shape = brandFieldShape(),
-                                    label = { Text(stringResource(R.string.session_booking_gift_card_code)) },
-                                    singleLine = true,
-                                    keyboardOptions = caps,
-                                )
-                                SessionsButton(
-                                    stringResource(R.string.session_booking_apply),
-                                    onClick = { vm.requote() },
-                                    variant = ButtonVariant.Secondary,
-                                )
-                            }
-                        }
-                    }
+                    // A Discount and a Gift card pill, each opening its own sheet; an applied code
+                    // shows what it took off, removable.
+                    val quote = s.quote
+                    CheckoutCodes(
+                        discount = s.discountCode.takeIf { it.isNotBlank() }?.let {
+                            AppliedCheckoutCode(CheckoutCodeKind.Discount, it, quote?.discountTotal)
+                        },
+                        giftCard = s.giftCardCode.takeIf { it.isNotBlank() }?.let {
+                            AppliedCheckoutCode(CheckoutCodeKind.GiftCard, it, quote?.giftCardTotal)
+                        },
+                        offersDiscount = s.detail.offersDiscount,
+                        offersGiftCard = s.detail.offersGiftCard,
+                        currency = businessCurrency(),
+                        enabled = !s.submitting,
+                        onAdd = { codeSheet = it },
+                        onRemove = vm::removeCode,
+                    )
                 }
 
                 // The web's Payment section: how Pay pays, and in test mode the test card it pays

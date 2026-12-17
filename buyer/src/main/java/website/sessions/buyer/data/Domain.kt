@@ -44,6 +44,8 @@ data class BusinessChrome(
     val hasChallenges: Boolean,
     /** Whether it sells gift cards (`hasGiftCards`); without them the account hides "Redeem a gift card". */
     val hasGiftCards: Boolean = false,
+    /** Whether it has discount codes (`hasDiscounts`): checkout's Discount pill shows only then. */
+    val hasDiscounts: Boolean = true,
     /** Whether a signed-out buyer can buy a gift card or product as a guest. */
     val guestCheckout: GuestCheckoutPolicy = GuestCheckoutPolicy.Disabled,
     /** Whether checkout adds sales tax on top of its prices (`taxAddedAtCheckout`): a list price reads "+ tax". */

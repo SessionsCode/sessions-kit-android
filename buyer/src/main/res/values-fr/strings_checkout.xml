@@ -8,11 +8,10 @@
     <!-- Product checkout preview and codes -->
     <string name="checkout_apply_code">Appliquer</string>
     <string name="checkout_remove_code">Retirer</string>
-    <string name="checkout_code_applied">%1$s · %2$s</string>
     <string name="checkout_discount_invalid">Code de réduction non reconnu. Vérifiez-le et réessayez.</string>
     <string name="checkout_gift_card_invalid">Carte-cadeau non reconnue. Vérifiez-la et réessayez.</string>
     <string name="checkout_subtotal">Sous-total</string>
-    <string name="checkout_discount">Rabais</string>
+    <string name="checkout_discount">Réduction</string>
     <string name="checkout_tax">Taxes</string>
     <string name="checkout_gift_card">Carte-cadeau</string>
     <!-- A gift card the buyer holds, as a way to pay: its last four, then its balance, or what it pays and what the card takes. -->
@@ -23,4 +22,15 @@
     <string name="product_checkout_renews_then">Puis %1$s</string>
     <string name="product_checkout_blocked_gift_recipient">Ajoutez les coordonnées du destinataire ci-dessus</string>
     <string name="product_checkout_blocked_buyer_details">Ajoutez vos coordonnées ci-dessus</string>
+    <!-- The code sheets: Discount and Gift card pills in the card's row, one sheet per kind. -->
+    <string name="checkout_code_add_discount">Ajouter une réduction</string>
+    <string name="checkout_code_add_gift_card">Ajouter une carte-cadeau</string>
+    <string name="checkout_code_another_gift_card">Autre carte-cadeau</string>
+    <string name="checkout_code_use_another_gift_card">Utiliser une autre carte-cadeau</string>
+    <string name="checkout_code_discount_help">Des lettres et des chiffres tirés d’un courriel ou d’une affiche. Les majuscules n’ont pas d’importance.</string>
+    <string name="checkout_code_gift_card_help">Il se trouve dans le courriel de la carte-cadeau, sous « Code de la carte-cadeau ».</string>
+    <string name="checkout_code_paste">Coller</string>
+    <string name="checkout_code_discount_spoken">Réduction %1$s</string>
+    <string name="checkout_code_gift_card_spoken">Carte-cadeau se terminant par %1$s</string>
+    <string name="checkout_code_applied_spoken">%1$s, moins %2$s</string>
 </resources>

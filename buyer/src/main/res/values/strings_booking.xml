@@ -92,10 +92,6 @@
     <string name="session_booking_joined_hint">We’ll let you know if a spot opens up.</string>
     <string name="session_booking_joined_automatic">You’ll be booked automatically if a spot opens up.</string>
     <string name="session_booking_no_charge">You won’t be charged now.</string>
-    <string name="session_booking_add_code">Add a discount or gift card code</string>
-    <string name="session_booking_discount_code">Discount code</string>
-    <string name="session_booking_gift_card_code">Gift card code</string>
-    <string name="session_booking_apply">Apply</string>
     <string name="session_booking_book">Book</string>
     <string name="session_booking_buy_tickets">Buy tickets</string>
     <string name="session_booking_payments_unavailable">Payments aren’t available for this business right now.</string>

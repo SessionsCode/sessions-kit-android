@@ -65,7 +65,6 @@
 
     <string name="account_redeem_title">Canjear una tarjeta de regalo</string>
     <string name="account_redeem_message">Ingresa el código de tu tarjeta de regalo. Su saldo se suma a tu cuenta aquí y se descuenta de lo próximo que compres o reserves.</string>
-    <string name="account_redeem_code_label">Código de tarjeta de regalo</string>
     <string name="account_redeem_submit">Canjear</string>
     <string name="account_redeem_success">Tarjeta de regalo canjeada</string>
     <string name="account_redeem_failed">No se pudo canjear esa tarjeta de regalo</string>

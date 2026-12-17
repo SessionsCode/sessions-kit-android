@@ -27,7 +27,7 @@ internal object GraphQlDocuments {
           services { stripe { publishableKey: platformPublishableKey } botChallenge { siteKey } }
           inferredLocation { country region }
           business(handle: ${'$'}handle) {
-            id handle name guestCheckoutEnabled taxAddedAtCheckout hasGiftCards structures activityTypes
+            id handle name guestCheckoutEnabled taxAddedAtCheckout hasGiftCards hasDiscounts structures activityTypes
             localization { timezone currency }
             url { go }
             calendar { url googleUrl }

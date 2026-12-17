@@ -8,7 +8,6 @@
     <!-- Product checkout preview and codes -->
     <string name="checkout_apply_code">Apply</string>
     <string name="checkout_remove_code">Remove</string>
-    <string name="checkout_code_applied">%1$s · %2$s</string>
     <string name="checkout_discount_invalid">Discount code not recognized. Check for typos and try again.</string>
     <string name="checkout_gift_card_invalid">Gift card not recognized. Check for typos and try again.</string>
     <string name="checkout_subtotal">Subtotal</string>
@@ -23,4 +22,17 @@
     <string name="product_checkout_renews_then">Then %1$s</string>
     <string name="product_checkout_blocked_gift_recipient">Add the recipient’s details above</string>
     <string name="product_checkout_blocked_buyer_details">Add your details above</string>
+    <!-- The code sheets: Discount and Gift card pills in the card's row, one sheet per kind. -->
+    <string name="checkout_code_add_discount">Add discount</string>
+    <string name="checkout_code_add_gift_card">Add gift card</string>
+    <!-- The gift card pill, and its sheet's heading, while a gift card the buyer holds already pays: a code typed there is used in its place. -->
+    <string name="checkout_code_another_gift_card">Another gift card</string>
+    <string name="checkout_code_use_another_gift_card">Use another gift card</string>
+    <string name="checkout_code_discount_help">Letters and numbers from an email or a poster. Capitals don’t matter.</string>
+    <string name="checkout_code_gift_card_help">It’s in the gift card email, under “Gift card code”.</string>
+    <string name="checkout_code_paste">Paste</string>
+    <!-- TalkBack: "Discount SPRING", "Gift card ending in 32J4", then ", minus $18.00" when the amount is known. -->
+    <string name="checkout_code_discount_spoken">Discount %1$s</string>
+    <string name="checkout_code_gift_card_spoken">Gift card ending in %1$s</string>
+    <string name="checkout_code_applied_spoken">%1$s, minus %2$s</string>
 </resources>

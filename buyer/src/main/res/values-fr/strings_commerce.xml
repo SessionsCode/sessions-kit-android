@@ -10,10 +10,6 @@
     <string name="commerce_balance_outstanding">Solde impayé</string>
     <string name="commerce_balance_giftCard">Carte-cadeau</string>
     <string name="commerce_balance_total">Total</string>
-    <string name="commerce_balance_addGiftCard">Ajouter une carte-cadeau</string>
-    <string name="commerce_balance_giftCardCode">Code de carte-cadeau</string>
-    <string name="commerce_balance_apply">Appliquer</string>
-    <string name="commerce_balance_remove">Retirer</string>
     <string name="commerce_balance_coversAll">Votre carte-cadeau couvre entièrement ce solde — il ne reste rien à payer.</string>
     <string name="commerce_balance_settleWithGiftCard">Régler avec la carte-cadeau</string>
     <string name="commerce_balance_payAmount">Payer %1$s</string>

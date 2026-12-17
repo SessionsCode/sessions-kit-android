@@ -68,7 +68,7 @@ internal object SessionBookingDocuments {
               # Upright key art first: a production's one-sheet; a cover otherwise.
               posterImage { url(width: 400) thumbhash }
               coverImage { url(width: 400) thumbhash }
-              business { id name guestCheckoutEnabled brand { icon { url(width: 96, height: 96) thumbhash } } stripe { testRecordClearing } }
+              business { id name guestCheckoutEnabled hasDiscounts hasGiftCards brand { icon { url(width: 96, height: 96) thumbhash } } stripe { testRecordClearing } }
               registrationBlocks {
                 __typename
                 ... on TextRegistrationBlock { key label placeholder helperText inputType required filters { kind values } }
@@ -254,6 +254,7 @@ internal object SessionBookingDocuments {
             taxCalculationId: ${'$'}taxCalculationId
           ) {
             subtotal discountTotal taxTotal taxBreakdown { jurisdiction amount } tipTotal donationTotal total taxCalculationId
+            applied { kind amount }
             errors { field message }
           }
         }
@@ -552,6 +553,10 @@ data class BookableSession(
     val holdsPlaces: Boolean = false,
     /** Whether a signed-out buyer can book as a guest. */
     val guestCheckout: GuestCheckoutPolicy = GuestCheckoutPolicy.Disabled,
+    /** Whether the business has discount codes (`hasDiscounts`): checkout's Discount pill shows only then. */
+    val offersDiscount: Boolean = true,
+    /** Whether the business sells gift cards (`hasGiftCards`): checkout's Gift card pill shows only then. */
+    val offersGiftCard: Boolean = true,
     /**
      * The picker's rows: [ticketTypes] plus each closed tier the business keeps listed
      * (`showWhenClosed`), all in the business's order.
@@ -729,6 +734,10 @@ data class SessionQuote(
     val donationTotal: Int = 0,
     /** [taxTotal] by jurisdiction, as the receipt splits it; empty when there is none to show. */
     val taxLines: List<CheckoutTaxLine> = emptyList(),
+    /** What the applied gift card code takes off, as the preview credits it. */
+    val giftCardTotal: Int = 0,
+    /** Whether the discount code took something off (its own credit, or the discount total). */
+    val discountApplied: Boolean = discountTotal > 0,
 )
 
 /** One jurisdiction's part of a quote's tax: "QST", 1197. */
@@ -747,7 +756,23 @@ fun checkoutTaxRows(lines: List<CheckoutTaxLine>, taxCents: Int, fallbackLabel: 
 
 sealed interface QuoteResult {
     data class Priced(val quote: SessionQuote) : QuoteResult
-    data class Rejected(val message: String) : QuoteResult
+
+    /**
+     * Refused, with the input the server named ([field], `discountCode`, `giftCardCode`…) when it did.
+     * The preview still says what each code took off ([credits] by kind, [discountTotal]) and every
+     * input it refused ([errors]): one code's refusal (a discount past its cap) never makes another
+     * code it credited (a gift card) look refused.
+     */
+    data class Rejected(
+        val message: String,
+        val field: String? = null,
+        val errors: List<OperationError> = emptyList(),
+        val credits: Map<String, Int> = emptyMap(),
+        val discountTotal: Int = 0,
+    ) : QuoteResult {
+        /** The server's words for [field]'s input alone, when it refused that one. */
+        fun message(field: String): String? = errors.firstOrNull { it.field?.lastOrNull() == field }?.message
+    }
 }
 
 sealed interface WaitlistJoin {
@@ -1365,6 +1390,10 @@ internal object SeatLayout {
     val id: Id,
     val name: String,
     val guestCheckoutEnabled: Boolean = false,
+    /** Null on an answer kept from before it was asked: checkout then offers the code. */
+    val hasDiscounts: Boolean? = null,
+    /** Null on an answer kept from before it was asked: checkout then offers the code. */
+    val hasGiftCards: Boolean? = null,
     val brand: SessionBusinessBrandDto? = null,
     val stripe: BusinessStripeClearingDto? = null,
 )
@@ -1766,6 +1795,8 @@ internal fun BookableSessionDto.toDomain(me: SessionMeDto? = null, botChallengeS
         seatHoldSeconds = spotMap?.map?.holdSeconds ?: 600,
         holdsPlaces = holdsPlaces,
         guestCheckout = GuestCheckoutPolicy(activity.business.guestCheckoutEnabled, botChallengeSiteKey),
+        offersDiscount = activity.business.hasDiscounts ?: true,
+        offersGiftCard = activity.business.hasGiftCards ?: true,
         admissionAge = AdmissionAge.of(age?.minimumAge, age?.checkedAtDoor == true),
         saysTickets = Vocabulary.activitySaysTickets(activity.type),
     )
@@ -1992,8 +2023,23 @@ class SessionBookingRepository(
             order.input(null).copy(buyer = order.previewBuyer),
         )
         val p = data.previewCheckout
-        p.errors.firstOrNull()?.let { return QuoteResult.Rejected(it.message) }
-        return QuoteResult.Priced(SessionQuote(p.subtotal, p.discountTotal, p.taxTotal, p.tipTotal, p.total, p.taxCalculationId, order.creditId, p.donationTotal, p.taxBreakdown))
+        fun credit(kind: String) = p.applied.firstOrNull { it.kind == kind }?.amount ?: 0
+        p.errors.firstOrNull()?.let {
+            return QuoteResult.Rejected(
+                it.message,
+                it.field?.lastOrNull(),
+                errors = p.errors,
+                credits = p.applied.associate { credit -> credit.kind to credit.amount },
+                discountTotal = p.discountTotal,
+            )
+        }
+        return QuoteResult.Priced(
+            SessionQuote(
+                p.subtotal, p.discountTotal, p.taxTotal, p.tipTotal, p.total, p.taxCalculationId, order.creditId, p.donationTotal, p.taxBreakdown,
+                giftCardTotal = credit("giftCard"),
+                discountApplied = credit("discountCode") > 0 || p.discountTotal > 0,
+            ),
+        )
     }
 
     /**

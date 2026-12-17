@@ -163,6 +163,11 @@ import website.sessions.buyer.ui.checkout.CardPaymentDetails
 import website.sessions.buyer.data.HeldGiftCard
 import website.sessions.buyer.ui.sessions.PayOption
 import website.sessions.buyer.ui.sessions.PayWithList
+import website.sessions.buyer.ui.checkout.AppliedCheckoutCode
+import website.sessions.buyer.ui.checkout.CheckoutCodeKind
+import website.sessions.buyer.ui.checkout.CheckoutCodeSheet
+import website.sessions.buyer.ui.checkout.CheckoutCodes
+import website.sessions.buyer.ui.checkout.addLabel
 import website.sessions.buyer.data.TestCard
 
 /**
@@ -221,15 +226,12 @@ fun ProductDetailSheet(
     }
     val initialBlocks = rememberPurchaseBlockAnswers(product.purchaseBlocks, minimumTerm)
     var allBlocks by remember(initialBlocks) { mutableStateOf(initialBlocks) }
-    // What's typed in the code fields; nothing is sent until the preview
-    // accepts it.
-    var discountCode by remember { mutableStateOf("") }
-    var giftCardCode by remember { mutableStateOf("") }
+    // The codes the preview credited; a code typed in its sheet is sent only to be tried, and
+    // sticks once the server takes money off for it.
     var appliedDiscountCode by remember { mutableStateOf<String?>(null) }
     var appliedGiftCardCode by remember { mutableStateOf<String?>(null) }
-    var discountCodeError by remember { mutableStateOf<UiText?>(null) }
-    var giftCardCodeError by remember { mutableStateOf<UiText?>(null) }
-    var applyingCode by remember { mutableStateOf(false) }
+    // Which kind's code sheet is up, from its pill in the card's row.
+    var codeSheet by remember { mutableStateOf<CheckoutCodeKind?>(null) }
     /** The server's price for the basket; null until the first preview lands. */
     var preview by remember { mutableStateOf<ProductPreview?>(null) }
     /** A preview has run to the end, priced or not: a failed one leaves [preview] null for good. */
@@ -335,42 +337,38 @@ fun ProductDetailSheet(
         previewSettled = true
     }
 
-    /** Tries a typed code through the preview; it sticks only when the server credits it. */
-    fun applyCode(giftCard: Boolean) {
-        val candidate = (if (giftCard) giftCardCode else discountCode).trim().ifEmpty { return }
-        scope.launch {
-            applyingCode = true
-            if (giftCard) giftCardCodeError = null else discountCodeError = null
-            try {
-                val result = repo.previewProduct(
-                    request(
-                        if (giftCard) appliedDiscountCode else candidate,
-                        if (giftCard) candidate else checkoutGiftCardCode,
-                        forSubmit = false,
-                    ),
-                )
-                val accepted = if (giftCard) result.preview.giftCard > 0 else result.preview.discountApplied
-                if (accepted) {
-                    preview = result.preview
-                    if (giftCard) {
-                        appliedGiftCardCode = candidate
-                        giftCardCode = ""
-                        // The typed card replaces a held one that was paying.
-                        if (heldGiftCardChosen == true) heldGiftCardChosen = false
-                    }
-                    else { appliedDiscountCode = candidate; discountCode = "" }
+    /**
+     * Tries [candidate] through the preview, with the other kind's applied code: it sticks only
+     * when the server credits it. Null when it took, else why not (the server's words or ours).
+     */
+    suspend fun tryCode(kind: CheckoutCodeKind, candidate: String): UiText? {
+        val giftCard = kind == CheckoutCodeKind.GiftCard
+        return try {
+            val result = repo.previewProduct(
+                request(
+                    if (giftCard) appliedDiscountCode else candidate,
+                    if (giftCard) candidate else checkoutGiftCardCode,
+                    forSubmit = false,
+                ),
+            )
+            val accepted = if (giftCard) result.preview.giftCard > 0 else result.preview.discountApplied
+            if (accepted) {
+                preview = result.preview
+                if (giftCard) {
+                    appliedGiftCardCode = candidate
+                    // The typed card replaces a held one that was paying.
+                    if (heldGiftCardChosen == true) heldGiftCardChosen = false
                 } else {
-                    val message = result.message(if (giftCard) "giftCardCode" else "discountCode")
-                    val fallback = if (giftCard) R.string.checkout_gift_card_invalid else R.string.checkout_discount_invalid
-                    val text = message.orUiText(fallback)
-                    if (giftCard) giftCardCodeError = text else discountCodeError = text
+                    appliedDiscountCode = candidate
                 }
-            } catch (e: Exception) {
-                e.rethrowIfCancellation()
-                val text = e.toUiText(R.string.design_generic_error)
-                if (giftCard) giftCardCodeError = text else discountCodeError = text
+                null
+            } else {
+                result.message(if (giftCard) "giftCardCode" else "discountCode")
+                    .orUiText(if (giftCard) R.string.checkout_gift_card_invalid else R.string.checkout_discount_invalid)
             }
-            applyingCode = false
+        } catch (e: Exception) {
+            e.rethrowIfCancellation()
+            e.toUiText(R.string.design_generic_error)
         }
     }
 
@@ -589,58 +587,26 @@ fun ProductDetailSheet(
         }
 
         // The discount and gift-card codes sit in the card's row (below), as they take money off
-        // what the card pays: one "Add a code" row folding both fields, and an applied code always
-        // shows.
+        // what the card pays: a Discount and a Gift card pill, each opening its own sheet, and an
+        // applied code always shows, with what it took off.
         val showsCodeEntry = !needsSignIn && showsCodes
-        var codesOpen by remember { mutableStateOf(false) }
         val codes: @Composable () -> Unit = {
-            val allApplied = appliedDiscountCode != null && appliedGiftCardCode != null
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                if (!allApplied) {
-                    Row(
-                        Modifier
-                            .clickable(role = Role.Button) { codesOpen = !codesOpen }
-                            .minimumInteractiveComponentSize(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-                    ) {
-                        Icon(
-                            if (codesOpen) Icons.Filled.KeyboardArrowDown else Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = brand.accentText,
-                        )
-                        Text(
-                            stringResource(R.string.session_booking_add_code),
-                            style = SessionsType.caption.copy(fontWeight = FontWeight.SemiBold),
-                            color = brand.accentText,
-                        )
-                    }
-                }
-                if (appliedDiscountCode != null || codesOpen) {
-                    CodeEntry(
-                        label = stringResource(R.string.checkout_discount_code),
-                        value = discountCode,
-                        onValueChange = { discountCode = it },
-                        applied = appliedDiscountCode,
-                        error = discountCodeError?.resolve(),
-                        applying = applyingCode,
-                        onApply = { applyCode(giftCard = false) },
-                        onRemove = { appliedDiscountCode = null; discountCodeError = null },
-                    )
-                }
-                if (appliedGiftCardCode != null || codesOpen) {
-                    CodeEntry(
-                        label = stringResource(R.string.checkout_gift_card_code),
-                        value = giftCardCode,
-                        onValueChange = { giftCardCode = it },
-                        applied = appliedGiftCardCode,
-                        error = giftCardCodeError?.resolve(),
-                        applying = applyingCode,
-                        onApply = { applyCode(giftCard = true) },
-                        onRemove = { appliedGiftCardCode = null; giftCardCodeError = null },
-                    )
-                }
-            }
+            CheckoutCodes(
+                discount = appliedDiscountCode?.let { AppliedCheckoutCode(CheckoutCodeKind.Discount, it, preview?.discount) },
+                giftCard = appliedGiftCardCode?.let { code ->
+                    AppliedCheckoutCode(CheckoutCodeKind.GiftCard, code, preview?.let { minOf(it.giftCard, it.total) })
+                },
+                // Without chrome (not loaded yet), both are offered: the server still refuses a bad code.
+                offersDiscount = chrome?.hasDiscounts ?: true,
+                offersGiftCard = chrome?.hasGiftCards ?: true,
+                currency = currency,
+                enabled = !working,
+                besideHeldGiftCard = paysWithHeldGiftCard,
+                onAdd = { codeSheet = it },
+                onRemove = { kind ->
+                    if (kind == CheckoutCodeKind.GiftCard) appliedGiftCardCode = null else appliedDiscountCode = null
+                },
+            )
         }
         val cardShown = !needsSignIn && showsCardPayment(unavailable, preview?.amountDue)
 
@@ -697,7 +663,6 @@ fun ProductDetailSheet(
                         if (!working) {
                             heldGiftCardChosen = true
                             appliedGiftCardCode = null
-                            giftCardCodeError = null
                         }
                     },
                     PayOption(
@@ -1091,6 +1056,18 @@ fun ProductDetailSheet(
         }
     }
 
+    // A code's own sheet, stacked over the checkout: Apply tries it through the preview.
+    codeSheet?.let { kind ->
+        CheckoutCodeSheet(
+            kind = kind,
+            onDismiss = { codeSheet = null },
+            onApply = { candidate -> tryCode(kind, candidate) },
+            title = kind.addLabel(besideHeldGiftCard = paysWithHeldGiftCard),
+            businessName = chrome?.name,
+            businessIconUrl = iconUrl,
+        )
+    }
+
     if (showsMore) {
         SessionsModalBottomSheet(
             onDismissRequest = { showsMore = false },
@@ -1221,56 +1198,6 @@ private fun PaymentSummary(preview: ProductPreview, currency: String) {
         if (preview.discount > 0) row(stringResource(R.string.checkout_discount), -preview.discount)
         checkoutTaxRows(preview.taxLines, preview.tax, stringResource(R.string.checkout_tax)).forEach { (label, cents) -> row(label, cents) }
         if (preview.giftCard > 0) row(stringResource(R.string.checkout_gift_card), -minOf(preview.giftCard, preview.total))
-    }
-}
-
-/**
- * One code: a field with Apply, or — once the preview credited it — the code
- * with Remove. A code the server didn't credit says why under the field.
- */
-@Composable
-private fun CodeEntry(
-    label: String,
-    value: String,
-    onValueChange: (String) -> Unit,
-    applied: String?,
-    error: String?,
-    applying: Boolean,
-    onApply: () -> Unit,
-    onRemove: () -> Unit,
-) {
-    val brand = LocalBrandTheme.current
-    if (applied != null) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.Check, contentDescription = null, tint = brand.positive)
-            Spacer(Modifier.width(Spacing.sm))
-            Text(
-                stringResource(R.string.checkout_code_applied, label, applied),
-                style = SessionsType.rowSubtitle,
-                color = brand.surfacePrimaryText,
-                modifier = Modifier.weight(1f),
-            )
-            TextButton(onClick = onRemove) { Text(stringResource(R.string.checkout_remove_code)) }
-        }
-        return
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = value,
-                onValueChange = onValueChange,
-                shape = brandFieldShape(),
-                label = { Text(label) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
-                modifier = Modifier.weight(1f),
-            )
-            Spacer(Modifier.width(Spacing.sm))
-            TextButton(onClick = onApply, enabled = value.isNotBlank() && !applying) {
-                Text(stringResource(R.string.checkout_apply_code))
-            }
-        }
-        InlineError(error)
     }
 }
 

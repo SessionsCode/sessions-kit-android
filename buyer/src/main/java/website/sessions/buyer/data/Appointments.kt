@@ -430,6 +430,8 @@ const val AGE_RULE_FIELD = "ageRuleAccepted"
     val donationTotal: Int = 0,
     val total: Int = 0,
     val taxCalculationId: String? = null,
+    /** The credits the codes took off (the session preview selects them; the appointment's doesn't). */
+    val applied: List<AppliedCreditDto> = emptyList(),
     val errors: List<OperationError> = emptyList(),
 )
 @Serializable internal data class PreviewData(val previewCheckout: PreviewDto)

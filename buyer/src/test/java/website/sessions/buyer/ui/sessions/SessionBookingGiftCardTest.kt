@@ -18,6 +18,7 @@ import website.sessions.buyer.data.HeldGiftCardTestServer
 import website.sessions.buyer.data.SessionBookingRepository
 import website.sessions.buyer.data.SpotHolderKeys
 import website.sessions.buyer.data.TestMain
+import website.sessions.buyer.ui.checkout.CheckoutCodeKind
 import website.sessions.buyer.ui.checkout.CheckoutOutcome
 
 /**
@@ -63,9 +64,15 @@ class SessionBookingGiftCardTest {
                   "paymentResolution":{"covered":false,"price":4200,"options":[${options.joinToString(",")}]}}}
             """.trimIndent()
             "PreviewSessionCheckout" -> {
-                // One place a session item: priced at $42 each, no tax.
-                val total = 4200 * (variables["items"]?.jsonArray?.size ?: 1)
-                """{"previewCheckout":{"subtotal":$total,"discountTotal":0,"taxTotal":0,"taxBreakdown":[],"tipTotal":0,"donationTotal":0,"total":$total,"taxCalculationId":"tax_1","errors":[]}}"""
+                // One place a session item: priced at $42 each, no tax. WELCOME takes $5 off and
+                // the OTHER-CODE gift card covers $10.
+                val subtotal = 4200 * (variables["items"]?.jsonArray?.size ?: 1)
+                val discount = if (variables.code("discountCode") == "WELCOME") 500 else 0
+                val applied = listOfNotNull(
+                    """{"kind":"discountCode","amount":500}""".takeIf { discount > 0 },
+                    """{"kind":"giftCard","amount":1000}""".takeIf { variables.code("giftCardCode") == "OTHER-CODE" },
+                ).joinToString(",")
+                """{"previewCheckout":{"subtotal":$subtotal,"discountTotal":$discount,"taxTotal":0,"taxBreakdown":[],"tipTotal":0,"donationTotal":0,"total":${subtotal - discount},"taxCalculationId":"tax_1","applied":[$applied],"errors":[]}}"""
             }
             "RegisterForActivity" ->
                 """{"checkout":{"purchase":{"id":"p-seat","status":"complete","bookings":[{"id":"bk1","status":"confirmed"}]},"checkoutSession":null,"errors":[],"refusal":null,"placesLeft":null}}"""
@@ -89,6 +96,9 @@ class SessionBookingGiftCardTest {
     }
 
     private val SessionBookingViewModel.s get() = state.value!!
+
+    private fun kotlinx.serialization.json.JsonObject.code(name: String) =
+        (this[name] as? kotlinx.serialization.json.JsonPrimitive)?.content
 
     @Test fun theGiftCardIsAGiftCardRowNotACreditAndIsChosenWhenNoPassLeads() {
         val vm = model(server(listOf(giftCard, card)))
@@ -165,16 +175,28 @@ class SessionBookingGiftCardTest {
         }
 
         val vm = model(server(listOf(giftCard, card)))
+        main.on { vm.selectCredit(null) }
+        assertNull(main.onSuspending { vm.tryCode(CheckoutCodeKind.Discount, "WELCOME") })
         main.on {
-            vm.selectCredit(null)
-            vm.setDiscountCode("WELCOME")
             assertNull(vm.s.heldGiftCard)
-            vm.setDiscountCode("")
-            // A typed gift card code keeps the row only when it is this card's.
-            vm.setGiftCardCode("OTHER-CODE")
-            assertNull(vm.s.heldGiftCard)
-            vm.setGiftCardCode("tl3f-73jh-r4n2-32j4")
+            vm.removeCode(CheckoutCodeKind.Discount)
             assertEquals("e-gift", vm.s.heldGiftCard?.id?.raw)
+        }
+    }
+
+    @Test fun aGiftCardCodeFromTheSheetStandsInForTheHeldCardUntilItIsPickedAgain() {
+        val vm = model(server(listOf(giftCard, card)))
+        main.on { assertTrue(vm.s.paysWithGiftCard) }
+        assertNull(main.onSuspending { vm.tryCode(CheckoutCodeKind.GiftCard, "OTHER-CODE") })
+        main.on {
+            // The typed card replaces the held one; the held row stays, unpicked.
+            assertEquals("OTHER-CODE", vm.s.giftCardCode)
+            assertFalse(vm.s.paysWithGiftCard)
+            assertEquals("e-gift", vm.s.heldGiftCard?.id?.raw)
+            // Picking the held card again puts the typed code aside.
+            vm.selectGiftCard()
+            assertTrue(vm.s.paysWithGiftCard)
+            assertEquals("", vm.s.giftCardCode)
         }
     }
 

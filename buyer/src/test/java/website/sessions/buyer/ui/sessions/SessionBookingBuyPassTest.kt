@@ -32,7 +32,10 @@ import org.junit.Test
 import website.sessions.buyer.data.SessionBookingRepository
 import website.sessions.buyer.data.ShopValidity
 import website.sessions.buyer.data.SpotHolderKeys
+import website.sessions.buyer.R
+import website.sessions.buyer.ui.checkout.CheckoutCodeKind
 import website.sessions.buyer.ui.checkout.CheckoutOutcome
+import website.sessions.core.util.UiText
 import website.sessions.core.graphql.GraphQlClient
 import website.sessions.core.model.Id
 import website.sessions.core.model.InstantIso8601Serializer
@@ -66,6 +69,8 @@ class SessionBookingBuyPassTest {
         val unlimitedPass: Boolean = false,
         /** One place by card. Above the $99 intro offer, the checkout starts on buying it. */
         val sessionPrice: Int = 4200,
+        /** `PreviewSessionCheckout`'s answer for the variables sent; by default none at all. */
+        val sessionPreview: (JsonObject) -> String = { """{"data":null}""" },
     ) : Interceptor {
         val calls: MutableList<Pair<String, JsonObject>> = Collections.synchronizedList(mutableListOf())
         /** Each operation's document as sent, by name. */
@@ -144,7 +149,7 @@ class SessionBookingBuyPassTest {
                 }
                 "RegisterForActivity" ->
                     """{"data":{"checkout":{"purchase":{"id":"p-seat","status":"complete","bookings":[{"id":"bk1","status":"confirmed"}]},"checkoutSession":null,"errors":[],"refusal":null,"placesLeft":null}}}"""
-                "PreviewSessionCheckout" -> """{"data":null}"""
+                "PreviewSessionCheckout" -> sessionPreview(variables)
                 else -> """{"data":null}"""
             }
             return Response.Builder()
@@ -170,6 +175,8 @@ class SessionBookingBuyPassTest {
     }
 
     private fun <T> onMain(block: () -> T): T = runBlocking(main) { block() }
+
+    private fun <T> onMainSuspending(block: suspend () -> T): T = runBlocking(main) { block() }
 
     private fun eventually(what: String, condition: () -> Boolean) {
         val deadline = System.currentTimeMillis() + 5_000
@@ -295,13 +302,16 @@ class SessionBookingBuyPassTest {
     }
 
     @Test fun pickingAPassPricesItAndDropsTheCardsAddOns() {
-        val server = FakeServer()
+        val server = FakeServer(sessionPreview = codePreview())
         val vm = model(server)
         onMain {
             // On the card first, where the tip and codes ride.
             vm.selectCredit(null)
             vm.selectTip(18)
-            vm.setDiscountCode("WELCOME")
+        }
+        assertNull(onMainSuspending { vm.tryCode(CheckoutCodeKind.Discount, "WELCOME") })
+        onMain {
+            assertEquals("WELCOME", vm.s.discountCode)
             vm.selectBuyPass(Id("learn"))
         }
         eventually("the pass is priced") { onMain { vm.s.buyingPassQuote != null } }
@@ -317,7 +327,111 @@ class SessionBookingBuyPassTest {
         }
         assertEquals("learn", server.calls("PreviewProductCheckout").last()["items"]!!.jsonArray.single()
             .jsonObject["product"]!!.jsonObject["id"]!!.jsonPrimitive.content)
+        // The card's code never rides the pass's order.
+        assertTrue(server.calls("PreviewProductCheckout").none { "WELCOME" in it.toString() })
     }
+
+    // region Codes
+
+    /** A $42 preview, with each code's credit and the errors [errorsFor] names for these variables. */
+    private fun codePreview(
+        credits: (JsonObject) -> List<Pair<String, Int>> = { vars ->
+            listOfNotNull(
+                vars.code("discountCode")?.takeIf { it == "WELCOME" || it == "SPRING" }?.let { "discountCode" to 500 },
+                vars.code("giftCardCode")?.takeIf { it == "CARD" }?.let { "giftCard" to 1000 },
+            )
+        },
+        errorsFor: (JsonObject) -> List<Pair<String?, String>> = { emptyList() },
+    ): (JsonObject) -> String = { vars ->
+        val applied = credits(vars)
+        val discount = applied.firstOrNull { it.first == "discountCode" }?.second ?: 0
+        val appliedJson = applied.joinToString(",") { (kind, amount) -> """{"kind":"$kind","amount":$amount}""" }
+        val errorsJson = errorsFor(vars).joinToString(",") { (field, message) ->
+            """{"field":${field?.let { "\"$.$it\"" } ?: "null"},"message":"$message"}"""
+        }
+        """{"data":{"previewCheckout":{"subtotal":4200,"discountTotal":$discount,"taxTotal":0,"taxBreakdown":[],"tipTotal":0,"donationTotal":0,"total":${4200 - discount},"taxCalculationId":null,"applied":[$appliedJson],"errors":[$errorsJson]}}}"""
+    }
+
+    private fun JsonObject.code(name: String) = (this[name] as? kotlinx.serialization.json.JsonPrimitive)?.content
+
+    @Test fun aCreditedCodeAppliesAndIsSent() {
+        val server = FakeServer(sessionPreview = codePreview())
+        val vm = model(server)
+        onMain { vm.selectCredit(null) }
+        assertNull(onMainSuspending { vm.tryCode(CheckoutCodeKind.Discount, "SPRING") })
+        onMain { assertEquals("SPRING", vm.s.discountCode) }
+        // The order is re-priced with it, and books with it.
+        eventually("re-priced with the code") { onMain { vm.s.quote?.discountTotal == 500 } }
+        assertEquals("SPRING", server.calls("PreviewSessionCheckout").last().code("discountCode"))
+        onMain { vm.submit(pay) }
+        eventually("checked out") { server.calls("RegisterForActivity").isNotEmpty() }
+        assertEquals("SPRING", server.calls("RegisterForActivity").single().code("discountCode"))
+    }
+
+    @Test fun aRefusedCodeIsNotSentAndSaysOnlyItsOwnFieldsReason() {
+        val server = FakeServer(
+            sessionPreview = codePreview(
+                errorsFor = { vars ->
+                    if (vars.code("discountCode") == "OLD") {
+                        listOf("giftCardCode" to "That gift card is empty.", "discountCode" to "That code has expired.")
+                    } else if (vars.code("discountCode") == "FULL") {
+                        listOf(null to "This session is full.")
+                    } else {
+                        emptyList()
+                    }
+                },
+            ),
+        )
+        val vm = model(server)
+        onMain { vm.selectCredit(null) }
+        val refusal = onMainSuspending { vm.tryCode(CheckoutCodeKind.Discount, "OLD") }
+        assertEquals(UiText.Raw("That code has expired."), refusal)
+        // Another input's refusal isn't the code's: ours instead.
+        val other = onMainSuspending { vm.tryCode(CheckoutCodeKind.Discount, "FULL") }
+        assertEquals(R.string.checkout_discount_invalid, (other as UiText.Res).id)
+        onMain { assertEquals("", vm.s.discountCode) }
+        // Neither stuck: a later price check sends no code.
+        val before = server.calls("PreviewSessionCheckout").size
+        onMain { vm.requote() }
+        eventually("re-priced") { server.calls("PreviewSessionCheckout").size > before }
+        assertNull(server.calls("PreviewSessionCheckout").last().code("discountCode"))
+    }
+
+    @Test fun anotherFieldsErrorNeverRefusesACreditedCode() {
+        // The applied discount has since hit its cap; the gift card still covers $10.
+        val server = FakeServer(
+            sessionPreview = codePreview(
+                errorsFor = { vars ->
+                    if (vars.code("discountCode") == "WELCOME") listOf("discountCode" to "This code has reached its limit.") else emptyList()
+                },
+            ),
+        )
+        val vm = model(server)
+        onMain { vm.selectCredit(null) }
+        // Credited, though the same preview refuses it: the cap lands with the next code.
+        assertNull(onMainSuspending { vm.tryCode(CheckoutCodeKind.Discount, "WELCOME") })
+        assertNull(onMainSuspending { vm.tryCode(CheckoutCodeKind.GiftCard, "CARD") })
+        onMain {
+            assertEquals("WELCOME", vm.s.discountCode)
+            assertEquals("CARD", vm.s.giftCardCode)
+        }
+    }
+
+    @Test fun removingACodeClearsItAndRePrices() {
+        val server = FakeServer(sessionPreview = codePreview())
+        val vm = model(server)
+        onMain { vm.selectCredit(null) }
+        assertNull(onMainSuspending { vm.tryCode(CheckoutCodeKind.GiftCard, "CARD") })
+        eventually("re-priced with the card") { onMain { vm.s.quote?.giftCardTotal == 1000 } }
+        val before = server.calls("PreviewSessionCheckout").size
+        onMain { vm.removeCode(CheckoutCodeKind.GiftCard) }
+        onMain { assertEquals("", vm.s.giftCardCode) }
+        eventually("re-priced without it") { onMain { vm.s.quote?.giftCardTotal == 0 } }
+        assertTrue(server.calls("PreviewSessionCheckout").size > before)
+        assertNull(server.calls("PreviewSessionCheckout").last().code("giftCardCode"))
+    }
+
+    // endregion
 
     @Test fun bookingBuysThePassThenBooksThePlaceWithIt() {
         val server = FakeServer()

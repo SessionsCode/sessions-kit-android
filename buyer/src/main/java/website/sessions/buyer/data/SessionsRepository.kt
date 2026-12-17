@@ -113,6 +113,7 @@ class SessionsRepository(
             hasProducts = (b.products?.nodes?.size ?: 0) > 0,
             hasChallenges = (b.challenges?.nodes?.size ?: 0) > 0,
             hasGiftCards = b.hasGiftCards,
+            hasDiscounts = b.hasDiscounts ?: true,
             guestCheckout = GuestCheckoutPolicy(b.guestCheckoutEnabled, data.services?.botChallenge?.siteKey),
             taxAddedAtCheckout = b.taxAddedAtCheckout,
             vocabulary = Vocabulary.resolve(b.structures, b.activityTypes),

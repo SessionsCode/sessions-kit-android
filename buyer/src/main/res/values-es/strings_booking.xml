@@ -38,8 +38,6 @@
     <string name="session_booking_offered">Se liberó un lugar para ti</string>
     <string name="session_booking_booked">Tu reserva está confirmada</string>
     <string name="session_booking_going">Vas a asistir</string>
-    <string name="session_booking_you_have">Tienes %1$s</string>
-    <string name="session_booking_you_have_seat">Tienes %1$s · Asiento %2$s</string>
 
     <!-- Notices -->
     <string name="session_booking_full">Esta sesión está llena</string>
@@ -192,7 +190,6 @@
     <string name="session_booking_choose_spots">Elige los lugares</string>
     <string name="session_booking_spot">Lugar %1$s</string>
     <string name="session_booking_spots">Lugares %1$s</string>
-    <string name="session_booking_you_have_spot">Tienes %1$s · Lugar %2$s</string>
     <string name="session_booking_spot_yours">Lugar %1$s, ya es tuyo</string>
     <string name="session_booking_spot_unavailable">Lugar %1$s, no disponible</string>
     <string name="session_booking_spot_withheld">Lugar %1$s, no está a la venta</string>

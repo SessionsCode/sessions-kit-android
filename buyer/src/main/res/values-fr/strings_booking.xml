@@ -36,8 +36,6 @@
     <string name="session_booking_offered">Une place s’est libérée pour vous</string>
     <string name="session_booking_booked">C’est réservé</string>
     <string name="session_booking_going">C’est confirmé</string>
-    <string name="session_booking_you_have">Vous avez %1$s</string>
-    <string name="session_booking_you_have_seat">Vous avez %1$s · Place %2$s</string>
 
     <string name="session_booking_full">Cette séance est complète</string>
     <string name="session_booking_waitlist_hint">Inscrivez-vous sur la liste d’attente et nous vous avertirons si une place se libère.</string>
@@ -186,7 +184,6 @@
     <string name="session_booking_choose_spots">Choisissez les places</string>
     <string name="session_booking_spot">Place %1$s</string>
     <string name="session_booking_spots">Places %1$s</string>
-    <string name="session_booking_you_have_spot">Vous avez %1$s · Place %2$s</string>
     <string name="session_booking_spot_yours">Place %1$s, déjà à vous</string>
     <string name="session_booking_spot_unavailable">Place %1$s, indisponible</string>
     <string name="session_booking_spot_withheld">Place %1$s, non mise en vente</string>

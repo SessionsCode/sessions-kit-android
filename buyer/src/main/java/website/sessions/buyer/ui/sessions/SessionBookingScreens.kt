@@ -140,7 +140,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ConfirmationNumber
 import androidx.compose.material.icons.filled.Remove
@@ -2828,20 +2827,6 @@ private fun BookingStatusLines(s: SessionBookingViewModel.State, formatters: Dat
     }
     Reveal(placeLine) { line ->
         Text(line, style = SessionsType.rowSubtitle, color = brand.accentText)
-    }
-
-    val admissionsLine = detail.bookedAdmissions?.takeIf { detail.isTicketed }?.let { admissions ->
-        val places = heldPlacesLabel(detail, admissions)
-        detail.bookedSeat
-            ?.let { stringResource(if (detail.saysTickets) R.string.session_booking_you_have_seat else R.string.session_booking_you_have_spot, places, it) }
-            ?: stringResource(R.string.session_booking_you_have, places)
-    }
-    Reveal(admissionsLine) { line ->
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(if (detail.saysTickets) Icons.Filled.ConfirmationNumber else Icons.Filled.CheckCircle, contentDescription = null, tint = brand.accentText)
-            Spacer(Modifier.width(Spacing.sm))
-            Text(line, style = SessionsType.rowSubtitle, color = brand.accentText)
-        }
     }
 
     val notice: Notice? = when {

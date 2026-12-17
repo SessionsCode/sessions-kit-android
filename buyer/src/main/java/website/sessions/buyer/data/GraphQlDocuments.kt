@@ -318,6 +318,7 @@ internal object GraphQlDocuments {
             purchases: entitlements(includeInactive: true) {
               id kind status sessionsRemaining: creditsRemaining balanceRemaining
               expiresAt currentPeriodEnd giftCardCode createdAt
+              redeemedBy { id }
               hold { from until }
               subscriptionCancellation: subscription { at: cancelsAt }
               billingIssue: subscription { reason: billingIssue }

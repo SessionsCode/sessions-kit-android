@@ -25,9 +25,18 @@ class CheckoutCodeFormatTest {
     }
 
     @Test
-    fun `a longer code grows the slot`() {
+    fun `a longer code grows the slot, its short last group undotted`() {
         val groups = CheckoutCodeFormat.slotGroups("AAAABBBBCCCCDDDDE")
         assertEquals(5, groups.size)
-        assertEquals(SlotGroup("E", 3), groups.last())
+        assertEquals(SlotGroup("E", 0), groups.last())
+        // A Sessions code: 26 characters, seven groups, nothing padded.
+        val minted = CheckoutCodeFormat.slotGroups("01JFZ8Q3V7K2M9X4T6N1B5C8RW")
+        assertEquals(7, minted.size)
+        assertEquals(SlotGroup("RW", 0), minted.last())
+    }
+
+    @Test
+    fun `a code of exactly four groups is complete`() {
+        assertEquals(List(4) { SlotGroup("ABCD", 0) }, CheckoutCodeFormat.slotGroups("ABCDABCDABCDABCD"))
     }
 }

@@ -1836,7 +1836,7 @@ internal fun CheckInQr(url: String, description: String, booking: ManagedBooking
 
 /** Turns the screen all the way up while a code is showing, and back after. */
 @Composable
-private fun FullBrightness() {
+internal fun FullBrightness() {
     val activity = LocalContext.current.findActivity() ?: return
     DisposableEffect(activity) {
         val window = activity.window

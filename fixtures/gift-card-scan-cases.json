@@ -1,0 +1,89 @@
+{
+  "comment": "What a scanned QR code (or pasted text) puts in a gift card code field: the code from a Sessions gift card link, or a bare code. `GiftCardScan` in TypeScript, Swift and Kotlin reads exactly these. Anything else is refused as not a gift card.",
+  "cases": [
+    {
+      "name": "a gift card link",
+      "text": "https://go.sessions.website/@tremble-ottawa/redeem/gift-card/TL3F-73JH-R4N2-32J4",
+      "expect": "TL3F-73JH-R4N2-32J4",
+      "business": "tremble-ottawa"
+    },
+    {
+      "name": "a gift card link on another Sessions host",
+      "text": "https://go.sessions.dev/@tremble-ottawa/redeem/gift-card/tl3f-73jh-r4n2-32j4",
+      "expect": "TL3F-73JH-R4N2-32J4",
+      "business": "tremble-ottawa"
+    },
+    {
+      "name": "a gift card link with a trailing slash",
+      "text": "https://go.sessions.website/@tremble-ottawa/redeem/gift-card/TL3F-73JH-R4N2-32J4/",
+      "expect": "TL3F-73JH-R4N2-32J4",
+      "business": "tremble-ottawa"
+    },
+    {
+      "name": "a gift card link at a business whose handle is encoded",
+      "text": "https://go.sessions.website/@caf%C3%A9/redeem/gift-card/TL3F-73JH",
+      "expect": "TL3F-73JH",
+      "business": "café"
+    },
+    {
+      "name": "a gift card link with no code",
+      "text": "https://go.sessions.website/@tremble-ottawa/redeem/gift-card",
+      "expect": null
+    },
+    {
+      "name": "another Sessions link",
+      "text": "https://go.sessions.website/@tremble-ottawa/schedule",
+      "expect": null
+    },
+    {
+      "name": "a redemption offer's link, which isn't a gift card",
+      "text": "https://go.sessions.website/@tremble-ottawa/redeem/offer/FREECLASS",
+      "expect": null
+    },
+    {
+      "name": "an older redemption link",
+      "text": "https://go.sessions.website/@tremble-ottawa/redeem/FREECLASS",
+      "expect": null
+    },
+    {
+      "name": "a check-in code's link",
+      "text": "https://go.sessions.website/check-in/abc123",
+      "expect": null
+    },
+    {
+      "name": "some other website",
+      "text": "https://example.com/?code=TL3F-73JH-R4N2-32J4",
+      "expect": null
+    },
+    {
+      "name": "a bare code",
+      "text": "TL3F-73JH-R4N2-32J4",
+      "expect": "TL3F-73JH-R4N2-32J4"
+    },
+    {
+      "name": "a bare code in lower case with spaces around it",
+      "text": "  tl3f-73jh-r4n2-32j4\n",
+      "expect": "TL3F-73JH-R4N2-32J4"
+    },
+    {
+      "name": "a short code a business typed itself",
+      "text": "WELCOME25",
+      "expect": "WELCOME25"
+    },
+    {
+      "name": "a sentence",
+      "text": "Happy birthday from all of us",
+      "expect": null
+    },
+    {
+      "name": "too short to be a code",
+      "text": "AB",
+      "expect": null
+    },
+    {
+      "name": "empty",
+      "text": "",
+      "expect": null
+    }
+  ]
+}

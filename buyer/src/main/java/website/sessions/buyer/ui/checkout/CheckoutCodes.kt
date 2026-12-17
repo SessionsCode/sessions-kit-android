@@ -35,6 +35,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CardGiftcard
 import androidx.compose.material.icons.outlined.ContentPaste
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.Sell
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -69,6 +71,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
@@ -77,7 +80,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -97,11 +102,20 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import android.os.Build
+import android.view.HapticFeedbackConstants
+import android.view.View
 import android.view.accessibility.AccessibilityManager
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material3.minimumInteractiveComponentSize
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import website.sessions.buyer.R
+import website.sessions.buyer.data.GiftCardScan
 import website.sessions.buyer.ui.LocalBusiness
 import website.sessions.core.design.GiftCardCodeCard
 import website.sessions.core.design.InlineError
@@ -152,13 +166,17 @@ object CheckoutCodeFormat {
 
     /**
      * The card face's code slot: what's typed in groups of four, a group still being typed padded
-     * with `·`, and at least [minGroups] groups, the untyped ones all dots.
+     * with `·`, and at least [minGroups] groups, the untyped ones all dots. A code longer than
+     * those groups (Sessions mints 26 characters) is complete as it is: its short last group gets
+     * no dots, as on the web and iPhone.
      */
     fun slotGroups(code: String, minGroups: Int = 4): List<SlotGroup> {
-        val groups = normalized(code).chunked(4)
+        val normalized = normalized(code)
+        val groups = normalized.chunked(4)
+        val pads = normalized.length <= minGroups * 4
         return List(max(minGroups, groups.size)) { index ->
             val typed = groups.getOrNull(index).orEmpty()
-            SlotGroup(typed, 4 - typed.length)
+            SlotGroup(typed, if (pads) 4 - typed.length else 0)
         }
     }
 
@@ -396,7 +414,9 @@ fun AppliedCodeRow(
  *
  * [onApply] tries the code: null when it took (the sheet slides away, then [onDismiss]), else the
  * reason it didn't (the server's words, or a localized fallback), which the sheet says under the field. [title] and [help] default to the
- * checkout's; the account's Redeem a gift card sheet passes its own.
+ * checkout's; the account's Redeem a gift card sheet passes its own title and a [description] of
+ * what redeeming does, under the card, and keeps the checkout's help line. [initialValue] fills the field
+ * (a gift card link the app was opened with) without applying it: the person confirms.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -406,9 +426,11 @@ fun CheckoutCodeSheet(
     onApply: suspend (String) -> UiText?,
     title: String = kind.addLabel(),
     help: String? = null,
+    description: String? = null,
     confirmLabel: String = stringResource(R.string.checkout_apply_code),
     businessName: String? = LocalBusiness.current.chrome?.name,
     businessIconUrl: String? = LocalBusiness.current.chrome?.iconUrl,
+    initialValue: String = "",
 ) {
     val brand = LocalBrandTheme.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -434,6 +456,7 @@ fun CheckoutCodeSheet(
                     CheckoutCodeKind.GiftCard -> R.string.checkout_code_gift_card_help
                 },
             ),
+            description = description,
             confirmLabel = confirmLabel,
             businessName = businessName,
             businessIconUrl = businessIconUrl,
@@ -441,6 +464,7 @@ fun CheckoutCodeSheet(
             onApplyingChange = { applying = it },
             onApply = onApply,
             onApplied = { close() },
+            initialValue = initialValue,
         )
     }
 }
@@ -454,6 +478,7 @@ internal fun CheckoutCodeSheetContent(
     kind: CheckoutCodeKind,
     title: String,
     help: String,
+    description: String? = null,
     confirmLabel: String,
     businessName: String?,
     businessIconUrl: String?,
@@ -470,9 +495,13 @@ internal fun CheckoutCodeSheetContent(
     val reduceMotion = rememberReduceMotion()
     val keyboard = LocalSoftwareKeyboardController.current
     val context = LocalContext.current
+    val view = LocalView.current
     val focus = remember { FocusRequester() }
     var field by remember { mutableStateOf(TextFieldValue(initialValue, TextRange(initialValue.length))) }
     var error by remember { mutableStateOf(initialError) }
+    // Google's scanner couldn't start (no Play services module, an emulator): not the person's
+    // doing, so a neutral note under the field rather than the field's error, gone once they type.
+    var noCamera by remember { mutableStateOf(false) }
     var applying by remember { mutableStateOf(false) }
     val shake = remember { Animatable(0f) }
 
@@ -564,6 +593,9 @@ internal fun CheckoutCodeSheetContent(
             } else {
                 TicketStubIllustration()
             }
+            if (description != null) {
+                Text(description, style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued)
+            }
             val critical = brand.critical
             OutlinedTextField(
                 value = field,
@@ -571,7 +603,10 @@ internal fun CheckoutCodeSheetContent(
                     // Capitals whatever the keyboard sends (a hardware keyboard or a paste skips the
                     // IME's caps): codes are matched without case, and the card's slot reads in capitals.
                     val upper = it.text.uppercase().takeIf { caps -> caps.length == it.text.length }?.let { caps -> it.copy(text = caps) } ?: it
-                    if (upper.text != field.text) error = null
+                    if (upper.text != field.text) {
+                        error = null
+                        noCamera = false
+                    }
                     field = upper
                 },
                 label = { Text(fieldLabel) },
@@ -590,7 +625,50 @@ internal fun CheckoutCodeSheetContent(
                 ),
                 keyboardActions = KeyboardActions(onDone = { apply() }),
                 trailingIcon = if (giftCard) {
-                    { PastePill(enabled = !applying) { pasted -> field = TextFieldValue(pasted.uppercase(), TextRange(pasted.length)); error = null } }
+                    {
+                        // Each icon keeps its 48dp target, but the two overlap so the 32dp circles
+                        // sit 6dp apart and read as one pair, as on iPhone; a hair off the field's edge.
+                        Row(
+                            Modifier.padding(end = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy((-10).dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            PastePill(enabled = !applying) { pasted ->
+                                // A copied gift card link pastes as its code, as on the web; other
+                                // text goes in as it is, in capitals unless it's a link.
+                                val text = GiftCardScan.parse(pasted)?.code
+                                    ?: pasted.takeIf { "://" in it }
+                                    ?: pasted.uppercase()
+                                field = TextFieldValue(text, TextRange(text.length))
+                                error = null
+                                noCamera = false
+                            }
+                            // A scanned gift card is the person's own card in hand: its code goes in
+                            // and is tried at once, through the same apply as the checkmark (beside a
+                            // held card, the scanned one replaces it for this checkout as a typed one does).
+                            ScanPill(enabled = !applying) { outcome ->
+                                noCamera = false
+                                when (outcome) {
+                                    is GiftCardScanOutcome.Code -> {
+                                        view.scanHaptic(accepted = true)
+                                        field = TextFieldValue(outcome.code, TextRange(outcome.code.length))
+                                        error = null
+                                        apply()
+                                    }
+                                    GiftCardScanOutcome.NotAGiftCard -> {
+                                        view.scanHaptic(accepted = false)
+                                        error = context.getString(R.string.checkout_code_scan_not_gift_card)
+                                    }
+                                    GiftCardScanOutcome.Unavailable -> {
+                                        error = null
+                                        noCamera = true
+                                        // Back to typing: the field takes focus, keyboard and all.
+                                        focus.requestFocus()
+                                    }
+                                }
+                            }
+                        }
+                    }
                 } else {
                     null
                 },
@@ -607,10 +685,14 @@ internal fun CheckoutCodeSheetContent(
                     .offset { IntOffset(shake.value.dp.roundToPx(), 0) }
                     .focusRequester(focus),
             )
-            // The help line, or in its place the server's reason a code didn't take.
+            // The help line, or in its place why there's no camera to scan with, or the server's
+            // reason a code didn't take.
             Column {
-                AnimatedVisibility(visible = error == null, enter = sessionsEnter(), exit = sessionsExit()) {
+                AnimatedVisibility(visible = error == null && !noCamera, enter = sessionsEnter(), exit = sessionsExit()) {
                     Text(help, style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued, modifier = Modifier.padding(horizontal = Spacing.xs))
+                }
+                AnimatedVisibility(visible = error == null && noCamera, enter = sessionsEnter(), exit = sessionsExit()) {
+                    NoCameraNote(Modifier.padding(horizontal = Spacing.xs))
                 }
                 InlineError(error, Modifier.padding(horizontal = Spacing.xs))
             }
@@ -618,25 +700,111 @@ internal fun CheckoutCodeSheetContent(
     }
 }
 
+/**
+ * Under the gift card field when Google's scanner can't start: a camera glyph, "No camera to scan
+ * with" and the way on, in the help line's neutral ink, never the error's critical one.
+ */
+@Composable
+private fun NoCameraNote(modifier: Modifier = Modifier) {
+    val brand = LocalBrandTheme.current
+    Row(
+        modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Icon(
+            Icons.Outlined.PhotoCamera,
+            contentDescription = null,
+            tint = brand.surfacePrimaryTextSubdued,
+            modifier = Modifier.size(18.dp),
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(stringResource(R.string.checkout_code_scan_unavailable_title), style = SessionsType.captionStrong, color = brand.surfacePrimaryText)
+            Text(stringResource(R.string.checkout_code_scan_unavailable), style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued)
+        }
+    }
+}
+
 /** "Paste" in the gift card field's trailing edge: the clipboard's text, straight into the field. */
 @Composable
 private fun PastePill(enabled: Boolean, onPaste: (String) -> Unit) {
-    val brand = LocalBrandTheme.current
     val clipboard = LocalClipboardManager.current
-    Row(
+    FieldIconPill(Icons.Outlined.ContentPaste, stringResource(R.string.checkout_code_paste), enabled) {
+        clipboard.getText()?.text?.trim()?.takeIf { it.isNotEmpty() }?.let(onPaste)
+    }
+}
+
+/**
+ * Paste and Scan in the gift card field's trailing edge: a tinted round icon each, so the two
+ * leave the field room for a whole code. Words only as their labels, each a full touch target.
+ */
+@Composable
+private fun FieldIconPill(icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
+    val brand = LocalBrandTheme.current
+    Box(
         Modifier
-            .padding(end = Spacing.sm)
+            .minimumInteractiveComponentSize()
             .clip(brand.radii.roundShape)
-            .background(brand.accent.copy(alpha = 0.12f))
-            .clickable(enabled = enabled, role = Role.Button) {
-                clipboard.getText()?.text?.trim()?.takeIf { it.isNotEmpty() }?.let(onPaste)
-            }
-            .padding(horizontal = 10.dp, vertical = 5.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+            .clickable(enabled = enabled, role = Role.Button, onClickLabel = label, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
     ) {
-        Icon(Icons.Outlined.ContentPaste, contentDescription = null, tint = brand.accentText, modifier = Modifier.size(14.dp))
-        Text(stringResource(R.string.checkout_code_paste), style = SessionsType.captionStrong, color = brand.accentText)
+        Box(
+            Modifier.size(32.dp).clip(brand.radii.roundShape).background(brand.accent.copy(alpha = 0.12f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = null, tint = brand.accentText, modifier = Modifier.size(18.dp))
+        }
+    }
+}
+
+/** A light tap as a scan lands: confirm for a gift card, reject for any other code (iPhone's twin). */
+private fun View.scanHaptic(accepted: Boolean) {
+    performHapticFeedback(
+        when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ->
+                if (accepted) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.REJECT
+            else -> HapticFeedbackConstants.CONTEXT_CLICK
+        },
+    )
+}
+
+/** What a gift card scan came back with; a cancelled scan reports nothing. */
+internal sealed interface GiftCardScanOutcome {
+    data class Code(val code: String) : GiftCardScanOutcome
+    /** A QR code that isn't a gift card's link or code. */
+    data object NotAGiftCard : GiftCardScanOutcome
+    /** No scanner on this device (no Google Play services, or its module couldn't load). */
+    data object Unavailable : GiftCardScanOutcome
+}
+
+/**
+ * "Scan" beside Paste: Google's code scanner (Play services draws the camera, so the app asks for
+ * no camera permission and carries no camera library), QR codes only. What it reads goes through
+ * [GiftCardScan]: a gift card link's code or a bare code; anything else isn't a gift card.
+ */
+@Composable
+private fun ScanPill(enabled: Boolean, onResult: (GiftCardScanOutcome) -> Unit) {
+    val context = LocalContext.current
+    var scanning by remember { mutableStateOf(false) }
+    FieldIconPill(Icons.Outlined.QrCodeScanner, stringResource(R.string.checkout_code_scan), enabled && !scanning) {
+        scanning = true
+        val options = GmsBarcodeScannerOptions.Builder()
+            .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+            .enableAutoZoom()
+            .build()
+        runCatching { GmsBarcodeScanning.getClient(context, options).startScan() }
+            .onFailure {
+                scanning = false
+                onResult(GiftCardScanOutcome.Unavailable)
+            }
+            .getOrNull()
+            ?.addOnSuccessListener { barcode ->
+                val scan = barcode.rawValue?.let(GiftCardScan::parse)
+                onResult(if (scan != null) GiftCardScanOutcome.Code(scan.code) else GiftCardScanOutcome.NotAGiftCard)
+            }
+            ?.addOnFailureListener { onResult(GiftCardScanOutcome.Unavailable) }
+            ?.addOnCompleteListener { scanning = false }
     }
 }
 
@@ -720,7 +888,9 @@ fun GiftCardCodeFace(code: String, businessName: String?, businessIconUrl: Strin
             issuer = businessName?.takeIf { it.isNotBlank() }?.let { ProductCardIssuer(it, businessIconUrl) },
             modifier = Modifier.widthIn(max = 320.dp),
         ) { fontSize ->
-            Text(slotText(code, ink), style = codeStyle(fontSize.value, 0.12f), maxLines = 1)
+            // A long code (26 characters) wraps onto a second line a group at a time: the groups
+            // are the only places the line can break.
+            Text(slotText(code, ink), style = codeStyle(fontSize.value, 0.12f), maxLines = 2)
         }
     }
 }

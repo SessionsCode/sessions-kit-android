@@ -75,4 +75,9 @@
     <string name="account_about_open_website">Abrir sitio web</string>
     <!-- Sessions Go: Settings → Purchases, every business's. -->
     <string name="purchases_title">Compras</string>
+    <!-- A gift card's own QR code, on its purchase sheet: its redeem link, for another phone to scan. %1$s is the business. -->
+    <string name="account_gift_card_show_qr">Mostrar código QR</string>
+    <string name="account_gift_card_qr_title">Código QR de la tarjeta de regalo</string>
+    <string name="account_gift_card_qr_caption">Escanéalo con la cámara de un teléfono para agregar esta tarjeta de regalo a una cuenta en %1$s.</string>
+    <string name="account_gift_card_qr_spoken">Código QR de la tarjeta de regalo que termina en %1$s</string>
 </resources>

@@ -18,10 +18,13 @@ import website.sessions.core.util.rethrowIfCancellation
  *
  * The checkout's gift card sheet with the redeem's words: the business's
  * card, whose code slot fills in as the code is typed, the same field with
- * Paste, and the checkmark (Redeem) at the header's end.
+ * Paste and Scan, and the checkmark (Redeem) at the header's end.
+ *
+ * [initialCode] fills the field from a gift card link the app was opened with; the person still
+ * confirms it.
  */
 @Composable
-fun RedeemGiftCardSheet(onDismiss: () -> Unit, onRedeemed: () -> Unit = {}) {
+fun RedeemGiftCardSheet(onDismiss: () -> Unit, onRedeemed: () -> Unit = {}, initialCode: String = "") {
     val container = Deps.current
     val toasts = LocalToastCenter.current
     val chrome = LocalBusiness.current.chrome
@@ -31,11 +34,11 @@ fun RedeemGiftCardSheet(onDismiss: () -> Unit, onRedeemed: () -> Unit = {}) {
     CheckoutCodeSheet(
         kind = CheckoutCodeKind.GiftCard,
         title = stringResource(R.string.account_redeem_title),
-        help = stringResource(R.string.account_redeem_message),
         confirmLabel = stringResource(R.string.account_redeem_submit),
         businessName = chrome?.name,
         businessIconUrl = chrome?.iconUrl,
         onDismiss = onDismiss,
+        initialValue = initialCode,
         onApply = { code ->
             val business = chrome?.id
             if (business == null) {

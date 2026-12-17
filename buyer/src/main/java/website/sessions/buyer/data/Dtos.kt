@@ -927,7 +927,10 @@ internal fun List<MetadataEntryDto>.socialLinks(): List<SocialLink> =
     val purchaseItem: PurchaseItemGiftDto? = null,
     val hold: HoldDto? = null,
     @Contextual val createdAt: Instant? = null,
+    /** A gift card's redeemer, once it has been added to an account. */
+    val redeemedBy: RedeemedByDto? = null,
 )
+@Serializable internal data class RedeemedByDto(val id: Id)
 /** A membership's hold (`Entitlement.hold`); `until` is exclusive, null for open-ended. */
 @Serializable internal data class HoldDto(@Contextual val from: Instant, @Contextual val until: Instant? = null) {
     fun toHold() = MembershipHold(from, until)
@@ -992,6 +995,7 @@ internal fun PurchaseDto.toPurchase() = Purchase(
     expiresAt = expiresAt,
     currentPeriodEnd = currentPeriodEnd,
     giftCardCode = giftCardCode,
+    redeemed = redeemedBy != null,
     billingInterval = product?.billingCycle?.interval,
     billingIssueReason = billingIssue?.reason,
     cancellationAt = subscriptionCancellation?.at,

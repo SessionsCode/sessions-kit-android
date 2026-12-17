@@ -20,6 +20,7 @@ stripe = "21.6.0"
 browser = "1.8.0"
 junit = "4.13.2"
 zxing = "3.5.3"
+codeScanner = "16.1.0"
 firebaseMessaging = "24.1.0"
 
 [libraries]
@@ -52,6 +53,7 @@ stripe-android = { group = "com.stripe", name = "stripe-android", version.ref = 
 firebase-messaging = { group = "com.google.firebase", name = "firebase-messaging", version.ref = "firebaseMessaging" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
+play-services-code-scanner = { group = "com.google.android.gms", name = "play-services-code-scanner", version.ref = "codeScanner" }
 
 [plugins]
 android-library = { id = "com.android.library", version.ref = "agp" }

@@ -26,7 +26,9 @@ import website.sessions.buyer.app.AppPhase
 import website.sessions.buyer.app.BuyerEvents
 import website.sessions.buyer.app.SignInIntent
 import website.sessions.buyer.data.AccountLink
+import website.sessions.buyer.ui.account.PendingGiftCardRedeem
 import website.sessions.buyer.data.BuyerAppLink
+import website.sessions.buyer.data.GiftCardScan
 import website.sessions.buyer.data.TicketHandOff
 import website.sessions.buyer.data.CurrentUser
 import website.sessions.buyer.ui.Routes
@@ -148,6 +150,14 @@ public class SessionsKit internal constructor(
                 return true
             }
             null -> Unit
+        }
+        // A gift card's QR code (`/@handle/redeem/gift-card/<code>`), this business's only: the
+        // account, its Redeem sheet up with the code filled in for the person to confirm.
+        GiftCardScan.link(url, hosts)?.let { giftCard ->
+            if (!giftCard.business.equals(scope.settings.handle, ignoreCase = true)) return false
+            PendingGiftCardRedeem.target.value = PendingGiftCardRedeem.Target(giftCard.business, giftCard.code.orEmpty())
+            scope.presenter.present(Routes.ACCOUNT, null, scope.settings.theme)
+            return true
         }
         val account = AccountLink.parse(url, hosts) ?: return false
         val business = AccountLink.businessHandle(url, hosts)

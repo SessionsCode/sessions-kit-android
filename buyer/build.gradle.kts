@@ -85,6 +85,9 @@ dependencies {
     implementation(libs.stripe.android)
     // Draws the check-in QR the door scanner reads.
     implementation(libs.zxing.core)
+    // Scans a gift card's QR code into its field: Google's own scanner UI from Play services,
+    // so no camera permission or CameraX in the buyer apps (Blueprint stays lean).
+    implementation(libs.play.services.code.scanner)
     implementation(libs.firebase.messaging)
 
     testImplementation(libs.junit)

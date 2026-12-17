@@ -620,6 +620,8 @@ data class Purchase(
     val expiresAt: Instant?,
     val currentPeriodEnd: Instant?,
     val giftCardCode: String?,
+    /** A gift card already added to an account (`redeemedBy`): its code is spent as a link. */
+    val redeemed: Boolean = false,
     val billingInterval: String?,
     val billingIssueReason: String?,
     val cancellationAt: Instant?,

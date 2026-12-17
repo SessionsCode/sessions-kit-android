@@ -28,9 +28,15 @@
     <string name="checkout_code_another_gift_card">Otra tarjeta de regalo</string>
     <string name="checkout_code_use_another_gift_card">Usar otra tarjeta de regalo</string>
     <string name="checkout_code_discount_help">Letras y números de un correo o un cartel. Las mayúsculas no importan.</string>
-    <string name="checkout_code_gift_card_help">Está en el correo de la tarjeta de regalo, debajo de «Código de la tarjeta de regalo».</string>
+    <string name="checkout_code_gift_card_help">Está en el correo de la tarjeta de regalo, debajo de «Código de la tarjeta de regalo», o escanea el código QR que aparece ahí.</string>
     <string name="checkout_code_paste">Pegar</string>
     <string name="checkout_code_discount_spoken">Descuento %1$s</string>
     <string name="checkout_code_gift_card_spoken">Tarjeta de regalo que termina en %1$s</string>
     <string name="checkout_code_applied_spoken">%1$s, menos %2$s</string>
+    <!-- Scan beside Paste in the gift card field: Google's code scanner, then what it read. -->
+    <string name="checkout_code_scan">Escanear tarjeta de regalo</string>
+    <string name="checkout_code_scan_not_gift_card">Ese código QR no es de una tarjeta de regalo.</string>
+    <!-- Google's scanner couldn't start (no camera module, an emulator): a neutral note under the field, which is right above it. -->
+    <string name="checkout_code_scan_unavailable_title">No hay cámara para escanear</string>
+    <string name="checkout_code_scan_unavailable">Ingresa el código de la tarjeta de regalo.</string>
 </resources>

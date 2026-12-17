@@ -29,10 +29,16 @@
     <string name="checkout_code_another_gift_card">Another gift card</string>
     <string name="checkout_code_use_another_gift_card">Use another gift card</string>
     <string name="checkout_code_discount_help">Letters and numbers from an email or a poster. Capitals don’t matter.</string>
-    <string name="checkout_code_gift_card_help">It’s in the gift card email, under “Gift card code”.</string>
+    <string name="checkout_code_gift_card_help">It’s in the gift card email, under “Gift card code”, or scan the QR code there.</string>
     <string name="checkout_code_paste">Paste</string>
     <!-- TalkBack: "Discount SPRING", "Gift card ending in 32J4", then ", minus $18.00" when the amount is known. -->
     <string name="checkout_code_discount_spoken">Discount %1$s</string>
     <string name="checkout_code_gift_card_spoken">Gift card ending in %1$s</string>
     <string name="checkout_code_applied_spoken">%1$s, minus %2$s</string>
+    <!-- Scan beside Paste in the gift card field: Google's code scanner, then what it read. The scan button is an icon; its label is what TalkBack says. -->
+    <string name="checkout_code_scan">Scan gift card</string>
+    <string name="checkout_code_scan_not_gift_card">That QR code isn’t for a gift card.</string>
+    <!-- Google's scanner couldn't start (no camera module, an emulator): a neutral note under the field, which is right above it. -->
+    <string name="checkout_code_scan_unavailable_title">No camera to scan with</string>
+    <string name="checkout_code_scan_unavailable">Type the gift card’s code instead.</string>
 </resources>

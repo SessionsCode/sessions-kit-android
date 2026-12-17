@@ -41,6 +41,7 @@ import androidx.compose.material.icons.outlined.RateReview
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.EventAvailable
 import androidx.compose.material.icons.outlined.ShoppingBag
+import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -236,6 +237,16 @@ fun AccountScreen(
     LaunchedEffect(businessId, user.id) { if (businessId != null) home.loadHomeAccount(businessId) }
 
     var showRedeem by remember { mutableStateOf(false) }
+    // A gift card link this app was opened with, for this business: the redeem sheet, its code
+    // filled in, even where the Redeem row is hidden (the person holds the card in their hand).
+    var redeemCode by remember { mutableStateOf("") }
+    val pendingRedeem by PendingGiftCardRedeem.target.collectAsState()
+    LaunchedEffect(pendingRedeem, handle) {
+        PendingGiftCardRedeem.take(handle)?.let { code ->
+            redeemCode = code
+            showRedeem = true
+        }
+    }
     // One sheet per screen, remembered here: the detail sheet's content is in
     // this same composition, and `rememberPaymentSheet` needs a stable owner.
     val purchases = rememberPurchaseSheets(vm)
@@ -338,7 +349,10 @@ fun AccountScreen(
                         onPurchases = { navController.navigate(PurchasesRoutes.PURCHASES) },
                         // Only a business that sells gift cards offers to redeem one.
                         onRedeem = if (chrome?.hasGiftCards == true) {
-                            { showRedeem = true }
+                            {
+                                redeemCode = ""
+                                showRedeem = true
+                            }
                         } else {
                             null
                         },
@@ -369,7 +383,10 @@ fun AccountScreen(
     }
 
     if (showRedeem) {
-        RedeemGiftCardSheet(onDismiss = { showRedeem = false }, onRedeemed = { vm.refresh(handle) })
+        // Keyed by the code, so a second link while it's up starts the field over.
+        key(redeemCode) {
+            RedeemGiftCardSheet(onDismiss = { showRedeem = false }, onRedeemed = { vm.refresh(handle) }, initialCode = redeemCode)
+        }
     }
 
     val merchantName = chrome?.name ?: stringResource(R.string.merchant_name_fallback)
@@ -942,6 +959,13 @@ private fun PurchaseDetailSheet(
 
     val isMembership = purchase.billingInterval != null
     val isCanceled = purchase.cancellationAt != null
+    // A gift card still to be added to an account: its QR code, for the phone it's handed to.
+    val qrHandle = purchase.handle?.takeIf { it.isNotBlank() }
+    val qrCode = purchase.giftCardCode?.trim()?.takeIf {
+        it.isNotEmpty() && purchase.cardKind == ProductCardKind.GiftCard &&
+            purchase.status.equals("active", ignoreCase = true) && !purchase.redeemed && qrHandle != null
+    }
+    var showQr by remember(purchase.id) { mutableStateOf(false) }
 
     // Resolved here, while composing, so the confirmation and toasts carry the
     // person's language.
@@ -965,6 +989,8 @@ private fun PurchaseDetailSheet(
         sheetState = sheetState,
         containerColor = brand.surfacePrimaryBackground,
         shape = brandSheetShape(),
+        // The QR sheet stacks over this one: one handle, its own.
+        showsDragHandle = !showQr,
     ) {
         Column(
             Modifier
@@ -1025,6 +1051,15 @@ private fun PurchaseDetailSheet(
             }
 
             Spacer(Modifier.height(Spacing.xs))
+
+            if (qrCode != null) {
+                SessionsButton(
+                    text = stringResource(R.string.account_gift_card_show_qr),
+                    variant = ButtonVariant.Secondary,
+                    icon = Icons.Outlined.QrCode2,
+                    onClick = { showQr = true },
+                )
+            }
 
             if (isCanceled) {
                 SessionsButton(
@@ -1118,6 +1153,18 @@ private fun PurchaseDetailSheet(
                 merchantName = merchantName,
             )
         }
+    }
+
+    if (showQr && qrCode != null && qrHandle != null) {
+        val origin = Deps.current.origin
+        GiftCardQrSheet(
+            host = Deps.current.environment.host,
+            businessHandle = qrHandle,
+            code = qrCode,
+            businessName = purchase.businessName ?: merchantName,
+            businessIconUrl = purchase.businessIconUrl?.let { absoluteAssetUrl(origin, it) } ?: LocalBusiness.current.chrome?.iconUrl,
+            onDismiss = { showQr = false },
+        )
     }
 }
 

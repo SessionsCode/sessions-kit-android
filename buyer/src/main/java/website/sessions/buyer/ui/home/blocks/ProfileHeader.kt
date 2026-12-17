@@ -28,9 +28,12 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.ConfirmationNumber
 import androidx.compose.material.icons.outlined.CreditCard
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Group
+import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -287,14 +290,27 @@ internal fun ProfileHeader(
 }
 
 /**
- * The profile header's "Demo" or "Test mode" tag: a soft pill in the brand's accent with a quiet
+ * The profile header's "Example" or "Test mode" tag: a soft pill in the brand's accent with a quiet
  * "?", opening a sheet that says what it means. The web's `HeroHelpTag`, iOS's `HeroStatusTagButton`.
  */
 @Composable
 private fun ProfileStatusTag(tag: HomeStatusTag, clearing: TestModeClearing, viewerIsOnTeam: Boolean, modifier: Modifier = Modifier) {
     val brand = LocalBrandTheme.current
     var explaining by remember { mutableStateOf(false) }
-    val label = stringResource(if (tag == HomeStatusTag.Demo) R.string.homeblocks_status_demo_label else R.string.homeblocks_status_testmode_label)
+    val label = stringResource(
+        when (tag) {
+            HomeStatusTag.Demo -> R.string.homeblocks_status_demo_label
+            HomeStatusTag.Sample -> R.string.homeblocks_status_sample_label
+            HomeStatusTag.TestMode -> R.string.homeblocks_status_testmode_label
+        },
+    )
+    // An example's eye ("look around") or a sample's key (handed to its owner) leads the word; Test
+    // mode has no mark and ends in a "?" instead.
+    val mark = when (tag) {
+        HomeStatusTag.Demo -> Icons.Outlined.Visibility
+        HomeStatusTag.Sample -> Icons.Outlined.Key
+        HomeStatusTag.TestMode -> null
+    }
     val description = stringResource(R.string.homeblocks_status_help_a11y, label)
     // A 12% tint all but vanishes on a near-black page; a touch more keeps it reading as a pill.
     val tint = if (brand.colorScheme == website.sessions.core.design.BrandColorScheme.Dark) 0.18f else 0.12f
@@ -306,17 +322,21 @@ private fun ProfileStatusTag(tag: HomeStatusTag, clearing: TestModeClearing, vie
             .semantics(mergeDescendants = true) { contentDescription = description }
             .background(brand.accent.copy(alpha = tint))
             .heightIn(min = 30.dp)
-            .padding(start = 12.dp, end = 6.dp),
+            .padding(start = if (mark != null) 10.dp else 12.dp, end = if (mark != null) 12.dp else 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        if (mark != null) Icon(mark, contentDescription = null, tint = brand.accentText, modifier = Modifier.size(14.dp))
         Text(label, style = SessionsType.captionStrong, color = brand.accentText, maxLines = 1)
-        Icon(
-            Icons.AutoMirrored.Outlined.HelpOutline,
-            contentDescription = null,
-            tint = brand.accentText.copy(alpha = 0.85f),
-            modifier = Modifier.size(17.dp),
-        )
+        // A mark already says what kind of tag this is; only Test mode keeps the "?".
+        if (mark == null) {
+            Icon(
+                Icons.AutoMirrored.Outlined.HelpOutline,
+                contentDescription = null,
+                tint = brand.accentText.copy(alpha = 0.85f),
+                modifier = Modifier.size(17.dp),
+            )
+        }
     }
     if (explaining) ProfileStatusSheet(tag, clearing, viewerIsOnTeam, onDismiss = { explaining = false })
 }
@@ -333,12 +353,19 @@ private fun ProfileStatusTag(tag: HomeStatusTag, clearing: TestModeClearing, vie
 private fun ProfileStatusSheet(tag: HomeStatusTag, clearing: TestModeClearing, viewerIsOnTeam: Boolean, onDismiss: () -> Unit) {
     val brand = LocalBrandTheme.current
     val demo = tag == HomeStatusTag.Demo
+    val sample = tag == HomeStatusTag.Sample
     val bandTint = if (brand.colorScheme == website.sessions.core.design.BrandColorScheme.Dark) 0.18f else 0.12f
     val points: List<Pair<ImageVector, Int>> = if (demo) {
         listOf(
             Icons.Outlined.ConfirmationNumber to R.string.homeblocks_status_demo_free,
             Icons.Outlined.Schedule to R.string.homeblocks_status_demo_cleared,
             Icons.Outlined.Person to R.string.homeblocks_status_demo_account,
+        )
+    } else if (sample) {
+        listOf(
+            Icons.Outlined.Group to R.string.homeblocks_status_sample_team,
+            Icons.Outlined.Settings to R.string.homeblocks_status_sample_change,
+            Icons.Outlined.Key to R.string.homeblocks_status_sample_keys,
         )
     } else {
         listOfNotNull(
@@ -376,17 +403,36 @@ private fun ProfileStatusSheet(tag: HomeStatusTag, clearing: TestModeClearing, v
                     .padding(vertical = Spacing.md),
                 contentAlignment = Alignment.Center,
             ) {
-                ConfirmIllustration(if (demo) ConfirmIllustrationKind.Demo else ConfirmIllustrationKind.TestMode, width = 136.dp)
+                ConfirmIllustration(
+                    when (tag) {
+                        HomeStatusTag.Demo -> ConfirmIllustrationKind.Demo
+                        HomeStatusTag.Sample -> ConfirmIllustrationKind.Sample
+                        HomeStatusTag.TestMode -> ConfirmIllustrationKind.TestMode
+                    },
+                    width = 136.dp,
+                )
             }
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 Text(
-                    stringResource(if (demo) R.string.homeblocks_status_demo_title else R.string.homeblocks_status_testmode_title),
+                    stringResource(
+                        when (tag) {
+                            HomeStatusTag.Demo -> R.string.homeblocks_status_demo_title
+                            HomeStatusTag.Sample -> R.string.homeblocks_status_sample_title
+                            HomeStatusTag.TestMode -> R.string.homeblocks_status_testmode_title
+                        },
+                    ),
                     style = SessionsType.sectionTitle,
                     color = brand.surfacePrimaryText,
                     modifier = Modifier.semantics { heading() },
                 )
                 Text(
-                    stringResource(if (demo) R.string.homeblocks_status_demo_body else R.string.homeblocks_status_testmode_body),
+                    stringResource(
+                        when (tag) {
+                            HomeStatusTag.Demo -> R.string.homeblocks_status_demo_body
+                            HomeStatusTag.Sample -> R.string.homeblocks_status_sample_body
+                            HomeStatusTag.TestMode -> R.string.homeblocks_status_testmode_body
+                        },
+                    ),
                     style = SessionsType.rowSubtitle,
                     color = brand.surfacePrimaryTextSubdued,
                 )

@@ -173,12 +173,18 @@
         <item quantity="other">Emplacements</item>
     </plurals>
     <!-- The profile header's Demo / Test mode tag beside the mark, and the sheet it opens (web businessPublic.demo / testMode) -->
-    <string name="homeblocks_status_demo_label">Démo</string>
-    <string name="homeblocks_status_demo_title">Ceci est une démo en direct</string>
+    <string name="homeblocks_status_demo_label">Exemple</string>
+    <string name="homeblocks_status_demo_title">Ceci est une entreprise d’exemple</string>
     <string name="homeblocks_status_demo_body">Explorez et réservez comme le ferait un vrai client.</string>
     <string name="homeblocks_status_demo_free">Les réservations et les achats ici sont gratuits. Rien n’est facturé à votre carte.</string>
     <string name="homeblocks_status_demo_cleared">Tout ce que vous réservez ou achetez ici est effacé après une semaine.</string>
     <string name="homeblocks_status_demo_account">Vos réservations apparaissent dans votre compte Sessions jusqu’à la fin de leur séance, puis disparaissent.</string>
+    <string name="homeblocks_status_sample_label">Modèle</string>
+    <string name="homeblocks_status_sample_title">Ceci est une entreprise modèle</string>
+    <string name="homeblocks_status_sample_body">Sessions l’a créée pour la remettre à son propriétaire, qui peut l’explorer avant qu’elle soit à lui.</string>
+    <string name="homeblocks_status_sample_team">Seule l’équipe de cette entreprise voit cette étiquette. Les clients voient l’entreprise telle qu’elle est.</string>
+    <string name="homeblocks_status_sample_change">Modifiez ce que vous voulez et invitez votre équipe. C’est à vous de la façonner.</string>
+    <string name="homeblocks_status_sample_keys">Une fois reprise, c’est une entreprise comme les autres et l’étiquette disparaît.</string>
     <string name="homeblocks_status_testmode_label">Mode test</string>
     <string name="homeblocks_status_testmode_title">Cette entreprise est en mode test</string>
     <string name="homeblocks_status_testmode_body">Réserver, s’inscrire et acheter fonctionnent ici, mais rien n’est encore réel.</string>

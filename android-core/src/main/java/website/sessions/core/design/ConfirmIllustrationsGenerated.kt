@@ -34,8 +34,10 @@ enum class ConfirmIllustrationKind {
     Attend,
     /** Explain that a business is in test mode: everything works, nothing real is charged. */
     TestMode,
-    /** Explain that a business is a live demo to try. */
+    /** Explain that a business is an example to look around. */
     Demo,
+    /** Explain that a business is a sample, built to hand to its owner. */
+    Sample,
     ;
 
     companion object {
@@ -200,6 +202,14 @@ internal val CONFIRM_ILLUSTRATION_PARTS: Map<ConfirmIllustrationKind, List<Confi
         ConfirmIllustrationPart(ConfirmIllustrationRole.Badge, "M27 38h10a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H27a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3zM27 56h10a3 3 0 0 1 3 3v4a3 3 0 0 1-3 3H27a3 3 0 0 1-3-3v-4a3 3 0 0 1 3-3zM51 38h10a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H51a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3z"),
         ConfirmIllustrationPart(ConfirmIllustrationRole.Soft, "M84 37a14 14 0 1 0 0.01 0z"),
         ConfirmIllustrationPart(ConfirmIllustrationRole.Accent, "M80.5 45v12l10-6z"),
+        ConfirmIllustrationPart(ConfirmIllustrationRole.Accent, "M98 10v10M93 15h10"),
+    ),
+    ConfirmIllustrationKind.Sample to listOf(
+        ConfirmIllustrationPart(ConfirmIllustrationRole.Card, "M23 12h46a9 9 0 0 1 9 9v44a9 9 0 0 1-9 9H23a9 9 0 0 1-9-9V21a9 9 0 0 1 9-9z"),
+        ConfirmIllustrationPart(ConfirmIllustrationRole.Line, "M14 28h64M30 7v9M62 7v9"),
+        ConfirmIllustrationPart(ConfirmIllustrationRole.Badge, "M27 38h10a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H27a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3zM27 56h10a3 3 0 0 1 3 3v4a3 3 0 0 1-3 3H27a3 3 0 0 1-3-3v-4a3 3 0 0 1 3-3zM51 38h10a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H51a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3z"),
+        ConfirmIllustrationPart(ConfirmIllustrationRole.Soft, "M84 37a14 14 0 1 0 0.01 0z"),
+        ConfirmIllustrationPart(ConfirmIllustrationRole.Accent, "M78.5 41.5a4.5 4.5 0 1 0 0.01 0zM81.7 49.2L90.5 58M86.5 54l2.6-2.6M89.4 56.9l2.2-2.2"),
         ConfirmIllustrationPart(ConfirmIllustrationRole.Accent, "M98 10v10M93 15h10"),
     ),
 )

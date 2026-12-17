@@ -64,24 +64,29 @@ enum class TestModeClearing {
 }
 
 /**
- * The profile header's self-explaining tag: a live demo, or a business whose
- * payments are in test mode. A demo wins (it is always in test mode, and
- * "Demo" says more); neither, no tag. iOS's `HomeStatusTag`.
+ * The profile header's self-explaining tag: an example business, a sample (shown to its own team),
+ * or a business whose payments are in test mode. An example wins (it is always in test mode, and
+ * "Example" says more), then a sample; none, no tag. iOS's `HomeStatusTag`.
  */
 enum class HomeStatusTag {
     Demo,
+    Sample,
     TestMode,
     ;
 
     companion object {
-        fun of(isDemo: Boolean, isTestMode: Boolean): HomeStatusTag? = when {
+        fun of(isDemo: Boolean, isSample: Boolean = false, isTestMode: Boolean): HomeStatusTag? = when {
             isDemo -> Demo
+            isSample -> Sample
             isTestMode -> TestMode
             else -> null
         }
 
         /** `Business.kind` as the wire sends it: a demo is a `showcase`. */
         fun isDemo(kind: String?): Boolean = kind == "showcase"
+
+        /** `Business.kind` as the wire sends it: a sample is a `sample` (read as `standard` outside its team). */
+        fun isSample(kind: String?): Boolean = kind == "sample"
 
         /** `BusinessStripe.paymentsMode` as the wire sends it. */
         fun isTestMode(paymentsMode: String?): Boolean = paymentsMode == "test"
@@ -137,8 +142,10 @@ data class HomePage(
     val policies: List<PolicyLink> = emptyList(),
     /** The business's public page on the web (`url.go`), linked from Home's footer. */
     val publicPageUrl: String? = null,
-    /** `Business.kind` is `showcase`: a live demo, where nothing is charged. */
+    /** `Business.kind` is `showcase`: an example business, where nothing is charged. */
     val isDemo: Boolean = false,
+    /** `Business.kind` is `sample`: built to hand to its owner. Only its team reads it as one. */
+    val isSample: Boolean = false,
     /**
      * `Business.stripe.paymentsMode` is `test`. Everyone sees the tag, as everyone sees "Demo": a
      * customer sent a test-mode link has to know that what they book isn't real.
@@ -151,7 +158,7 @@ data class HomePage(
 ) {
     /** The profile header's tag beside the mark, which explains itself in a sheet (the web's `HeroHelpTag`). */
     val statusTag: HomeStatusTag?
-        get() = HomeStatusTag.of(isDemo = isDemo, isTestMode = isTestMode)
+        get() = HomeStatusTag.of(isDemo = isDemo, isSample = isSample, isTestMode = isTestMode)
 
     /**
      * The locations the `locations` block lists: on a location's page only
@@ -434,6 +441,7 @@ internal fun HomeBusinessDto.toDomain(): HomePage = HomePage(
     emailMarketingCollecting = emailMarketing.collecting,
     emailMarketingDescriptor = emailMarketing.descriptor?.takeIf { it.isNotBlank() },
     isDemo = HomeStatusTag.isDemo(kind),
+    isSample = HomeStatusTag.isSample(kind),
     isTestMode = HomeStatusTag.isTestMode(stripe?.paymentsMode),
     testModeClearing = TestModeClearing.of(stripe?.testRecordClearing),
     locationPages = channels?.public?.locationPages ?: false,

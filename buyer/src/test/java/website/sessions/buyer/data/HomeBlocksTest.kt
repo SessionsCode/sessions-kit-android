@@ -773,6 +773,11 @@ class HomeBlocksTest {
         assertEquals(HomeStatusTag.Demo, HomeStatusTag.of(isDemo = true, isTestMode = false))
         assertEquals(HomeStatusTag.TestMode, HomeStatusTag.of(isDemo = false, isTestMode = true))
         assertNull(HomeStatusTag.of(isDemo = false, isTestMode = false))
+        // A sample (its team reads it as one) wins over the test mode it usually also is; an example wins over both.
+        assertEquals(HomeStatusTag.Sample, HomeStatusTag.of(isDemo = false, isSample = true, isTestMode = true))
+        assertEquals(HomeStatusTag.Demo, HomeStatusTag.of(isDemo = true, isSample = true, isTestMode = true))
+        assertEquals(true, HomeStatusTag.isSample("sample"))
+        assertEquals(false, HomeStatusTag.isSample("standard"))
     }
 
     @Test fun testModeIsForTheTeamOnly() {

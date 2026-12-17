@@ -153,12 +153,18 @@
         <item quantity="other">Ubicaciones</item>
     </plurals>
     <!-- The profile header's Demo / Test mode tag beside the mark, and the sheet it opens (web businessPublic.demo / testMode) -->
-    <string name="homeblocks_status_demo_label">Demo</string>
-    <string name="homeblocks_status_demo_title">Esto es una demo en vivo</string>
+    <string name="homeblocks_status_demo_label">Ejemplo</string>
+    <string name="homeblocks_status_demo_title">Este es un negocio de ejemplo</string>
     <string name="homeblocks_status_demo_body">Explora y reserva como lo haría un cliente real.</string>
     <string name="homeblocks_status_demo_free">Las reservas y compras aquí son gratis. No se cobra nada a tu tarjeta.</string>
     <string name="homeblocks_status_demo_cleared">Todo lo que reserves o compres aquí se borra después de una semana.</string>
     <string name="homeblocks_status_demo_account">Tus reservas aparecen en tu cuenta de Sessions hasta que termina su sesión, y luego desaparecen.</string>
+    <string name="homeblocks_status_sample_label">Muestra</string>
+    <string name="homeblocks_status_sample_title">Este es un negocio de muestra</string>
+    <string name="homeblocks_status_sample_body">Sessions lo creó para entregárselo a su dueño, que puede recorrerlo antes de que sea suyo.</string>
+    <string name="homeblocks_status_sample_team">Solo el equipo de este negocio ve esta etiqueta. Los clientes ven el negocio tal como es.</string>
+    <string name="homeblocks_status_sample_change">Cambia lo que quieras e invita a tu equipo. Es tuyo para darle forma.</string>
+    <string name="homeblocks_status_sample_keys">Una vez que lo asumen, es un negocio normal y la etiqueta desaparece.</string>
     <string name="homeblocks_status_testmode_label">Modo de prueba</string>
     <string name="homeblocks_status_testmode_title">Este negocio está en modo de prueba</string>
     <string name="homeblocks_status_testmode_body">Reservar, inscribirse y comprar funcionan aquí, pero nada es real todavía.</string>

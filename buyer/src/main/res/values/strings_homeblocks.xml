@@ -182,12 +182,18 @@
         <item quantity="other">Locations</item>
     </plurals>
     <!-- The profile header's Demo / Test mode tag beside the mark, and the sheet it opens (web businessPublic.demo / testMode) -->
-    <string name="homeblocks_status_demo_label">Demo</string>
-    <string name="homeblocks_status_demo_title">This is a live demo</string>
+    <string name="homeblocks_status_demo_label">Example</string>
+    <string name="homeblocks_status_demo_title">This is an example business</string>
     <string name="homeblocks_status_demo_body">Explore and book just like a real customer would.</string>
     <string name="homeblocks_status_demo_free">Bookings and purchases here are free. Nothing is charged to your card.</string>
     <string name="homeblocks_status_demo_cleared">Everything you book or buy here is cleared after a week.</string>
     <string name="homeblocks_status_demo_account">Your bookings show in your Sessions account until their session ends, then drop off.</string>
+    <string name="homeblocks_status_sample_label">Sample</string>
+    <string name="homeblocks_status_sample_title">This is a sample business</string>
+    <string name="homeblocks_status_sample_body">Sessions built it to hand to its owner, so they can look around before it’s theirs.</string>
+    <string name="homeblocks_status_sample_team">Only this business’s team sees this tag. Customers see the business as it is.</string>
+    <string name="homeblocks_status_sample_change">Change anything and invite your team. It’s yours to shape.</string>
+    <string name="homeblocks_status_sample_keys">Once it’s taken over, it’s an ordinary business and the tag goes away.</string>
     <string name="homeblocks_status_testmode_label">Test mode</string>
     <string name="homeblocks_status_testmode_title">This business is in test mode</string>
     <string name="homeblocks_status_testmode_body">Booking, signing up and buying all work here, but none of it is real yet.</string>

@@ -4175,8 +4175,10 @@ internal fun SeatPicker(
     /** False keeps the map still: nothing picked or let go on it. Pair it with `readout = false`. */
     enabled: Boolean = true,
     /**
-     * The map's padding inside its card, which a zoomed map runs out over to the card's edges and
-     * keeps as room at either end of its scroll, as on iPhone.
+     * How far the fitted map sits in from its ground's sides, as on iPhone, where the booking card's
+     * padding does the same. A zoomed map runs out over it to the ground's edges and keeps it as
+     * room at either end of its scroll. Unlike `SpotMapCanvas`'s `bleed`, which reaches over
+     * padding its caller already has, this makes the inset.
      */
     bleed: Dp = Spacing.md,
 ) {

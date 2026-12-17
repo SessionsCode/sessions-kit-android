@@ -134,7 +134,14 @@ fun SpotMapZoomScroll(
             // the scroller cuts the scroll to the smaller map's edge and the map slides away from
             // the fingers. The target already fits the larger map, so it lands whole.
             withTimeoutOrNull(250) {
-                snapshotFlow { horizontal.maxValue >= targetX && vertical.maxValue >= targetY }.first { it }
+                // A few pixels' grace: the target comes from a prediction in
+                // floats and the layout rounds each part of the map to whole
+                // pixels, so a target cut to the larger map's edge can sit a
+                // pixel or two past the room the layout gives it, and the
+                // wait would last until the timeout on every step of a pinch
+                // held against the right or bottom edge. `scrollTo` cuts the
+                // last pixel or two.
+                snapshotFlow { horizontal.maxValue >= targetX - 3 && vertical.maxValue >= targetY - 3 }.first { it }
             }
             horizontal.scrollTo(targetX)
             vertical.scrollTo(targetY)
@@ -203,23 +210,25 @@ fun SpotMapZoomScroll(
                         } while (event.changes.any { it.pressed })
                     }
                 }
-                // A light fade at each edge with more of the map past it.
+                // A light fade at each edge with more of the map past it. The padding at the map's
+                // sides and the strip under it are not more map: scrolled into them, the map's own
+                // edge is in view and its last column or row draws whole.
                 .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
                 .drawWithContent {
                     drawContent()
                     val fade = fadePx.coerceAtMost(size.minDimension / 4)
                     val clear = Color.Transparent
                     val solid = Color.Black
-                    if (horizontal.value > 0) {
+                    if (horizontal.value > bleedPx) {
                         drawRect(Brush.horizontalGradient(listOf(clear, solid), 0f, fade), Offset.Zero, Size(fade, size.height), blendMode = BlendMode.DstIn)
                     }
-                    if (horizontal.value < horizontal.maxValue) {
+                    if (horizontal.value < horizontal.maxValue - bleedPx) {
                         drawRect(Brush.horizontalGradient(listOf(solid, clear), size.width - fade, size.width), Offset(size.width - fade, 0f), Size(fade, size.height), blendMode = BlendMode.DstIn)
                     }
                     if (vertical.value > 0) {
                         drawRect(Brush.verticalGradient(listOf(clear, solid), 0f, fade), Offset.Zero, Size(size.width, fade), blendMode = BlendMode.DstIn)
                     }
-                    if (vertical.value < vertical.maxValue) {
+                    if (vertical.value < vertical.maxValue - controlsRoomPx) {
                         drawRect(Brush.verticalGradient(listOf(solid, clear), size.height - fade, size.height), Offset(0f, size.height - fade), Size(size.width, fade), blendMode = BlendMode.DstIn)
                     }
                 }

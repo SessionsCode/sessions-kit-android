@@ -399,6 +399,14 @@ private fun SessionDetailContent(
                 }
             }
 
+            // Book is on offer to a signed-in viewer: read what its sheet opens on now — the room's
+            // seats and the way to pay — so it opens at its size, on the pass this page names,
+            // rather than growing and flipping as it loads. iPhone's `bookablePrefetchId`.
+            LaunchedEffect(detail.id.takeIf { user != null && booking == null }) {
+                if (user == null || booking != null) return@LaunchedEffect
+                container.sessionBooking.prefetch(detail.id, container.spotHolderKeys.key(detail.id))
+            }
+
             // Asked to book on arrival: the same as tapping Book, unless a place is already held.
             LaunchedEffect(bookingRequested) {
                 if (bookingRequested) {

@@ -215,6 +215,26 @@
     <string name="session_booking_buy_pass">Acheter un forfait</string>
     <string name="session_booking_buy_pass_hint">Utilisez-le pour cette réservation</string>
     <string name="session_booking_buy_pass_book_with_it">Votre forfait est dans votre compte. Réservez de nouveau pour l’utiliser.</string>
+    <!-- The order summary's pass row: what this booking spends and what it leaves (the web's summaryUsesCredit). -->
+    <plurals name="session_booking_summary_uses_credit">
+        <item quantity="one">Utilise 1 crédit · %2$d restants ensuite</item>
+        <item quantity="other">Utilise %1$d crédits · %2$d restants ensuite</item>
+    </plurals>
+    <!-- The order summary's pass row when this booking spends what is left (the web's summaryUsesCreditLast). -->
+    <plurals name="session_booking_summary_uses_credit_last">
+        <item quantity="one">Utilise votre dernier crédit</item>
+        <item quantity="other">Utilise vos %d derniers crédits</item>
+    </plurals>
+    <!-- The order summary's row for a membership's counted guest passes (the web's summaryUsesGuestPass). -->
+    <plurals name="session_booking_summary_uses_guest_pass">
+        <item quantity="one">Utilise 1 laissez-passer invité · %2$d restants ensuite</item>
+        <item quantity="other">Utilise %1$d laissez-passer invités · %2$d restants ensuite</item>
+    </plurals>
+    <!-- The same when it spends the last of them (the web's summaryUsesGuestPassLast). -->
+    <plurals name="session_booking_summary_uses_guest_pass_last">
+        <item quantity="one">Utilise votre dernier laissez-passer invité</item>
+        <item quantity="other">Utilise vos %d derniers laissez-passer invités</item>
+    </plurals>
     <plurals name="session_booking_credit_count">
         <item quantity="one">%d crédit</item>
         <item quantity="other">%d crédits</item>

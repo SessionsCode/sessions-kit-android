@@ -31,7 +31,7 @@ class SpotMapFitTest {
     @Test
     fun aRowLetterSitsJustPastItsSpotsEdge() {
         val offset = SpotMapFit.rowLetterOffset(18.0, 10.0)
-        assertEquals(24.6, offset, 0.0001)
+        assertEquals(27.6, offset, 0.0001)
         assertEquals(offset - 18 + 3.6, SpotMapFit.rowLetterRoom(10.0), 0.0001)
     }
 
@@ -39,5 +39,22 @@ class SpotMapFitTest {
     fun theRowsSitInTheMiddleEvenWithAStageOffToOneSide() {
         assertEquals(-40.0 to 140.0, SpotMapFit.centred(-10.0, 140.0, 50.0))
         assertEquals(0.0 to 100.0, SpotMapFit.centred(0.0, 100.0, 50.0))
+    }
+
+    @Test
+    fun aSeatNumberIsAShareOfItsDrawingClampedToReadable() {
+        // iPhone's `SpotMapFit.seatNumberSize`: 0.42 of the room, at most 13, nothing under 8.
+        assertEquals(0.42 * 25, SpotMapFit.seatNumberSize(25.0)!!, 0.0001)
+        assertEquals(13.0, SpotMapFit.seatNumberSize(60.0)!!, 0.0001)
+        assertEquals(null, SpotMapFit.seatNumberSize(18.0))
+    }
+
+    @Test
+    fun aRowLetterFollowsItsSeatsBetweenNineAndFifteen() {
+        assertEquals(9.5, SpotMapFit.rowLetterSize(10.0), 0.0001)
+        assertEquals(15.0, SpotMapFit.rowLetterSize(40.0), 0.0001)
+        assertEquals(9.0, SpotMapFit.rowLetterSize(4.0), 0.0001)
+        // 9dp from the first seat's drawn edge to the letter at a fitted studio's 15dp letters.
+        assertEquals(9.0, SpotMapFit.rowLetterOffset(0.0, 15.0) - 15.0 * SpotMapFit.LETTER_HALF_WIDTH_SHARE, 0.0001)
     }
 }

@@ -248,7 +248,7 @@ fun SummaryTrayScaffold(
             enter = if (reduceMotion) fadeIn(tween(120)) else fadeIn(tween(SessionsMotion.SWAP_MS)) + expandVertically(SessionsMotion.reveal(), expandFrom = Alignment.Top),
             exit = if (reduceMotion) fadeOut(tween(120)) else fadeOut(tween(SessionsMotion.SWAP_MS)) + shrinkVertically(tween(SessionsMotion.LEAVE_ANIMATION_MS), shrinkTowards = Alignment.Top),
         ) {
-            TrayBarFrame(motion, enabled = canOpen, busy = busy) {
+            TrayBarFrame(motion, enabled = canOpen, open = shown, busy = busy) {
                 held[0]?.let { SummaryBar(it, open = shown, busy = busy, onToggle = { onOpenChange(!open) }, surface, hairline, keepsHairline, horizontalPadding, reduceMotion) }
             }
         }
@@ -303,7 +303,7 @@ fun SummaryTrayScaffold(
             modifier = Modifier.weight(1f, fill = fillBody),
             content = content,
         )
-        TrayBarFrame(motion, enabled = enabled, busy = busy) { bar() }
+        TrayBarFrame(motion, enabled = enabled, open = shown, busy = busy) { bar() }
     }
 }
 
@@ -618,11 +618,12 @@ private fun Modifier.trayDrag(
 }
 
 /**
- * The bar's frame: a finger on it carries the tray (up from away, either way while it is up), and
- * the progress line runs along its top edge — or the tray's, riding it — while [busy].
+ * The bar's frame: a finger on it carries the tray (up from away, either way while it is up), the
+ * progress line runs along its top edge — or the tray's, riding it — while [busy], and while the
+ * tray is put away and can rise, the tray's grabber rests on it so it reads as something to pull up.
  */
 @Composable
-private fun TrayBarFrame(motion: TrayMotion, enabled: Boolean, busy: Boolean, bar: @Composable () -> Unit) {
+private fun TrayBarFrame(motion: TrayMotion, enabled: Boolean, open: Boolean, busy: Boolean, bar: @Composable () -> Unit) {
     val canClaim by rememberUpdatedState(enabled)
     Box(
         Modifier.trayDrag(
@@ -633,8 +634,30 @@ private fun TrayBarFrame(motion: TrayMotion, enabled: Boolean, busy: Boolean, ba
         ),
     ) {
         bar()
+        RestingGrabber(shown = enabled && !open && motion.drag == null, Modifier.align(Alignment.TopCenter))
         TrayProgress(motion, busy, Modifier.align(Alignment.TopStart))
     }
+}
+
+/**
+ * The grabber on the bar while its tray is put away, in the place the risen tray's own stands: says
+ * the bar can be pulled up before anyone tries. Gone while the tray is up or under a finger, where
+ * the tray's takes over, and on a bar with nothing to raise. Only drawn: the bar takes the touch.
+ * The Swift `SummaryTrayRestingGrabber`.
+ */
+@Composable
+private fun RestingGrabber(shown: Boolean, modifier: Modifier) {
+    val brand = LocalBrandTheme.current
+    val visibility by animateFloatAsState(if (shown) 1f else 0f, tween(150), label = "resting-grabber")
+    if (visibility == 0f && !shown) return
+    Box(
+        modifier
+            .padding(top = Spacing.sm)
+            .alpha(visibility)
+            .size(width = 32.dp, height = 4.dp)
+            .background(brand.surfacePrimaryTextSubdued.copy(alpha = 0.4f), RoundedCornerShape(2.dp))
+            .clearAndSetSemantics {},
+    )
 }
 
 /**

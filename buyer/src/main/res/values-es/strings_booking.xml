@@ -221,6 +221,26 @@
     <string name="session_booking_buy_pass">Comprar un pase</string>
     <string name="session_booking_buy_pass_hint">Úsalo para esta reserva</string>
     <string name="session_booking_buy_pass_book_with_it">Tu pase está en tu cuenta. Reserva de nuevo para usarlo.</string>
+    <!-- The order summary's pass row: what this booking spends and what it leaves (the web's summaryUsesCredit). -->
+    <plurals name="session_booking_summary_uses_credit">
+        <item quantity="one">Usa 1 crédito · te quedarán %2$d</item>
+        <item quantity="other">Usa %1$d créditos · te quedarán %2$d</item>
+    </plurals>
+    <!-- The order summary's pass row when this booking spends what is left (the web's summaryUsesCreditLast). -->
+    <plurals name="session_booking_summary_uses_credit_last">
+        <item quantity="one">Usa tu último crédito</item>
+        <item quantity="other">Usa tus últimos %d créditos</item>
+    </plurals>
+    <!-- The order summary's row for a membership's counted guest passes (the web's summaryUsesGuestPass). -->
+    <plurals name="session_booking_summary_uses_guest_pass">
+        <item quantity="one">Usa 1 pase de invitado · te quedarán %2$d</item>
+        <item quantity="other">Usa %1$d pases de invitado · te quedarán %2$d</item>
+    </plurals>
+    <!-- The same when it spends the last of them (the web's summaryUsesGuestPassLast). -->
+    <plurals name="session_booking_summary_uses_guest_pass_last">
+        <item quantity="one">Usa tu último pase de invitado</item>
+        <item quantity="other">Usa tus últimos %d pases de invitado</item>
+    </plurals>
     <plurals name="session_booking_credit_count">
         <item quantity="one">%d crédito</item>
         <item quantity="other">%d créditos</item>

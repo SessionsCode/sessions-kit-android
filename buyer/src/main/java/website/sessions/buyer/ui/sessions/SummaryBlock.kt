@@ -17,13 +17,18 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import coil.compose.AsyncImage
 import website.sessions.core.design.LocalBrandTheme
+import website.sessions.core.design.ProductMiniCardSize
 import website.sessions.core.design.SessionsType
 
 /**
@@ -52,7 +57,7 @@ internal fun SummaryBlock(vararg sections: (@Composable ColumnScope.() -> Unit)?
 
 /**
  * What is bought, one line: a small portrait poster leading when there is one, the title
- * ("Sunrise Flow × 2"), a subdued detail ("Sat, Nov 28 · 9:30 AM · Spots 5 and 6"), and
+ * ("Sunrise Flow × 2"), a subdued detail ("Sat, Nov 28 · 9:30 AM"), and
  * the amount trailing ("2 credits", "$40.00", "Free").
  */
 @Composable
@@ -116,26 +121,49 @@ internal fun SummaryAdjustmentLine(label: String, amount: String, detail: String
 }
 
 /**
- * What already pays part of it — a pass or membership: on a lighter strip, the method's wallet
- * tile, its name, what it leaves ("uses 2 of 4 left"), and what it covers trailing.
+ * What already pays part of it — a pass or membership: a plain row of the summary, edge to edge
+ * like the class line above it (no strip of its own), the method's wallet tile, its name, what it
+ * leaves ("uses 2 of 4 left"), and what it covers trailing, once. Two lines tall whether or not it
+ * has a detail, so an unlimited membership stands as tall as a counted pass.
  */
 @Composable
-internal fun SummaryAppliedLine(passOf: String?, name: String, detail: String?, amount: String, passIconUrl: String? = null, membership: Boolean = false) {
+internal fun SummaryAppliedLine(
+    passOf: String?,
+    name: String,
+    detail: String?,
+    amount: String,
+    passIconUrl: String? = null,
+    membership: Boolean = false,
+    /** The class line's lead column; the card, as wide as its avatar, stands in it. */
+    leadWidth: Dp = SummaryLeadColumn,
+) {
     val brand = LocalBrandTheme.current
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(brand.surfacePrimaryBackground.copy(alpha = 0.6f))
-            .padding(horizontal = 10.dp, vertical = 8.dp)
             .semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        PayMethodTile(passOf, passIconUrl, membership)
+        // As wide as the class line's avatar, in its column: the pass's name starts where the
+        // class's title does.
+        Box(Modifier.width(leadWidth), contentAlignment = Alignment.CenterStart) {
+            PayMethodTile(passOf, passIconUrl, membership, size = ProductMiniCardSize.Lead)
+        }
         Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(name, style = SessionsType.rowTitle, color = brand.surfacePrimaryText)
-            if (!detail.isNullOrEmpty()) Text(detail, style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued)
+        // Two lines tall whether or not there is a balance line: a hidden two-line placeholder
+        // keeps the height, and the real lines sit centred over it — so an unlimited membership's
+        // lone name is level with its "Included", as on iPhone.
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            Column(Modifier.alpha(0f).clearAndSetSemantics {}, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(" ", style = SessionsType.rowTitle, maxLines = 1)
+                Text(" ", style = SessionsType.caption, maxLines = 1)
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(name, style = SessionsType.rowTitle, color = brand.surfacePrimaryText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (!detail.isNullOrEmpty()) {
+                    Text(detail, style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
         }
         Spacer(Modifier.width(12.dp))
         Text(amount, style = SessionsType.rowSubtitle.copy(fontFeatureSettings = "tnum"), color = brand.surfacePrimaryText, maxLines = 1)

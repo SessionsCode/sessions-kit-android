@@ -4,12 +4,18 @@ import kotlinx.serialization.Contextual
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import okhttp3.OkHttpClient
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import website.sessions.core.graphql.GraphQlClient
+import website.sessions.core.graphql.cachingResponses
+import website.sessions.core.graphql.fromResponseCache
 import website.sessions.core.graphql.OperationError
 import website.sessions.core.graphql.execute
 import website.sessions.core.model.AdmissionAge
 import website.sessions.core.model.EntityRef
 import website.sessions.core.model.Id
+import website.sessions.core.util.suspendRunCatching
 import website.sessions.core.vocabulary.Vocabulary
 import java.time.Instant
 import java.time.LocalDate
@@ -1795,6 +1801,9 @@ sealed interface WaitingRoomPlace {
     data object NotRequired : WaitingRoomPlace
 }
 
+/** The most sections [SessionBookingRepository.prefetch] reads ahead: a class has one or two. */
+private const val PREFETCH_SECTION_READS = 4
+
 class SessionBookingRepository(
     private val client: GraphQlClient,
     /** Opens the waiting room's socket; a fake in tests. */
@@ -1808,6 +1817,53 @@ class SessionBookingRepository(
         )
         return data.session?.toDomain(data.me, data.services?.botChallenge?.siteKey)
             ?.copy(mapboxToken = data.services?.mapBox?.token?.takeIf { it.isNotBlank() })
+    }
+
+    /**
+     * Reads what the booking sheet opens on — the session as this device books it ([holderKey]),
+     * and its room's seats — while the session page offers Book, so the sheet's first frame has the
+     * map's size and the way to pay rather than a skeleton that grows and a total that flips. Both
+     * answers are kept ([cachingResponses]) for [keptSession] and [keptSeats]; nothing is held.
+     * Only a room of a few sections: an arena opens section by section anyway. iPhone's
+     * `SessionBookingModel.prefetch`.
+     */
+    suspend fun prefetch(id: Id, holderKey: String) {
+        cachingResponses {
+            val detail = suspendRunCatching { session(id, holderKey) }.getOrNull() ?: return@cachingResponses
+            val sections = keptSections(detail) ?: return@cachingResponses
+            coroutineScope {
+                sections.map { section ->
+                    async { suspendRunCatching { sectionSeats(id, section.id, holderKey, selected = null) } }
+                }.awaitAll()
+            }
+        }
+    }
+
+    /**
+     * The session as last kept for this holder key, booking for themselves, from the kept answers
+     * alone — no network, safe on the main thread; null when never kept.
+     */
+    fun keptSession(id: Id, holderKey: String): BookableSession? = fromResponseCache { session(id, holderKey) }
+
+    /**
+     * Every assigned section's seats as last kept for [holderKey] (the session page's [prefetch],
+     * or the sheet's own last read), nothing picked; null unless every section was kept, or for a
+     * map that opens section by section.
+     */
+    fun keptSeats(detail: BookableSession, holderKey: String): List<Seat>? {
+        val sections = keptSections(detail) ?: return null
+        return fromResponseCache {
+            sections.flatMap { section ->
+                sectionSeats(detail.id, section.id, holderKey, selected = null, sectionName = section.name.takeIf { sections.size > 1 })
+                    ?.seats ?: error("section not kept")
+            }
+        }?.ifEmpty { null }
+    }
+
+    /** The sections whose seats are read ahead: every assigned one, in a room of a few. */
+    private fun keptSections(detail: BookableSession): List<SeatSection>? {
+        if (detail.opensSectionFirst) return null
+        return detail.sections.filter { it.assigned }.takeIf { it.isNotEmpty() && it.size <= PREFETCH_SECTION_READS }
     }
 
     /**

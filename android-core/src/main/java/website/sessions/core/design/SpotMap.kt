@@ -818,9 +818,11 @@ fun DrawScope.drawMapSpot(spot: SpotMapSpot, center: Offset, mapScale: Float, br
             }
             return@translate
         }
-        // A number squeezed under 8sp reads as noise; the map's own semantics still name every spot.
-        if (spot.number.isNotEmpty() && room * 0.42f >= 8.sp.toPx()) {
-            val size = (room * 0.42f).coerceAtMost(13.sp.toPx()).toSp()
+        // A number squeezed under 8dp reads as noise; the map's own semantics still name every spot.
+        // The size rule is `SpotMapFit`'s, shared with iPhone and the web.
+        val numberDp = if (spot.number.isEmpty()) null else SpotMapFit.seatNumberSize((room / density).toDouble())
+        if (numberDp != null) {
+            val size = (numberDp.toFloat() * density).toSp()
             val text = measurer.measure(spot.number, TextStyle(fontSize = size, fontWeight = FontWeight.SemiBold, color = ink))
             drawText(text, topLeft = Offset(upright.x - text.size.width / 2f, upright.y - text.size.height / 2f))
         }

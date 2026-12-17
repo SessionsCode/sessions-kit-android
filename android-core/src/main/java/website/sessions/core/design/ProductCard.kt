@@ -613,7 +613,8 @@ fun ProductCardStage(
  * The small card's sizes: a row icon's 24dp (a price row's own pass, a payment card's line), a
  * row's 44dp, a list's 56dp, a checkout summary's 64dp.
  */
-enum class ProductMiniCardSize(val width: Dp) { Mark(24.dp), Row(44.dp), List(56.dp), Large(64.dp) }
+/** [Lead] is an order summary's lead column: as wide as the class line's avatar above it. */
+enum class ProductMiniCardSize(val width: Dp) { Mark(24.dp), Lead(36.dp), Row(44.dp), List(56.dp), Large(64.dp) }
 
 /**
  * A pass, membership or gift card at small size — the one miniature every surface draws: a

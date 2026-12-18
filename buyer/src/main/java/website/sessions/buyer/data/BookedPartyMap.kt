@@ -120,7 +120,7 @@ internal suspend fun loadBookedPartyMap(repository: SessionBookingRepository, cl
             async {
                 // A key that holds nothing and never changes for the session: the picture reads
                 // the room, it never holds a seat, and its answer is kept under the same key.
-                reads.withPermit { repository.sectionSeats(session, section.id, holderKey = "booked:${SpotIds.bare(session.raw)}", selected = null, sectionName = section.name) }?.seats.orEmpty()
+                reads.withPermit { repository.sectionSeats(session, section.id, holderKey = bookedRoomHolderKey(session), selected = null, sectionName = section.name) }?.seats.orEmpty()
             }
         }.awaitAll().flatten()
     }
@@ -160,3 +160,10 @@ internal suspend fun fetchBookedPartyMap(repository: SessionBookingRepository, c
  */
 internal fun keptBookedPartyMap(repository: SessionBookingRepository, client: GraphQlClient, session: Id): BookedPartyMap? =
     fromResponseCache { loadBookedPartyMap(repository, client, session) }
+
+/**
+ * The key the booked room reads its seats under: one that holds nothing and never changes for the
+ * session, so its answers are kept and drawn again — by the booked map, and by Update booking's
+ * map before its own seats land ([SessionBookingRepository.keptSeats]).
+ */
+internal fun bookedRoomHolderKey(session: Id): String = "booked:${SpotIds.bare(session.raw)}"

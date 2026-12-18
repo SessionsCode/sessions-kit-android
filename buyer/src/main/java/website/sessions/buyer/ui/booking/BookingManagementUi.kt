@@ -9,6 +9,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.MoreVert
 import website.sessions.buyer.ui.sessions.BookingSummaryCard
+import website.sessions.buyer.data.SeatReleaseQuote
 import website.sessions.buyer.ui.sessions.TICKET_BAND_SUMMARY_LIMIT
 import website.sessions.buyer.ui.sessions.SummaryAdjustmentLine
 import website.sessions.buyer.ui.sessions.SummaryBlock
@@ -579,6 +580,8 @@ fun BookingManagementSheets(management: BookingManagement?, merchantName: String
         }
     }
     val b = booking ?: return
+    // Update opens on what this reads ahead, at its size, rather than on a skeleton.
+    LaunchedEffect(b.id, b.canUpdate) { vm.prefetchUpdate() }
     val close = {
         management.sheet = null
         management.openingTicketId = null
@@ -609,6 +612,7 @@ private fun noticeText(notice: BookingNotice): String = when (notice) {
     is BookingNotice.Res -> stringResource(notice.res, *notice.args.toTypedArray())
     is BookingNotice.People -> stringResource(notice.res, pluralStringResource(R.plurals.manage_people, notice.count, notice.count))
     is BookingNotice.Raw -> notice.text?.takeIf { it.isNotBlank() } ?: stringResource(R.string.manage_error_generic)
+    is BookingNotice.Joined -> notice.parts.map { noticeText(it) }.joinToString(" ")
 }
 
 /** "Attending": Coming / Not coming. */
@@ -794,7 +798,11 @@ private fun UpdateBookingSheet(
         viewModel(
             key = "add-seats-${sessionId.raw}",
             factory = viewModelFactory {
-                initializer { SessionBookingViewModel(container.sessionBooking, container.spotHolderKeys).also { it.useMultiPick() } }
+                initializer {
+                    // Opens on the room as last kept (the booked map's own read at the least),
+                    // so the map draws at its size on the first frame.
+                    SessionBookingViewModel(container.sessionBooking, container.spotHolderKeys, opensOnKeptAnswer = true).also { it.useMultiPick() }
+                }
             },
         )
     }
@@ -833,9 +841,9 @@ private fun UpdateBookingSheet(
     val testMode = TestCard.isTestMode(s.session?.stripePublishableKey)
     val moneyLines: @Composable () -> Unit = {
         val previewLoading = previewLoadingLabel
-        when {
-            // The quote's own lines, as skeletons, while it is priced.
-            s.quoting -> Column(
+        // A quote's own lines, as skeletons, while it is priced.
+        val quoteSkeleton = @Composable {
+            Column(
                 verticalArrangement = Arrangement.spacedBy(Spacing.sm),
                 modifier = Modifier.semantics { contentDescription = previewLoading },
             ) {
@@ -849,172 +857,109 @@ private fun UpdateBookingSheet(
                 }
                 SkeletonView(Modifier.fillMaxWidth(0.9f).height(14.dp))
             }
-            s.quoteFailed -> Row(verticalAlignment = Alignment.CenterVertically) {
-                Note(stringResource(R.string.manage_update_preview_failed), critical = true)
-                TextButton(onClick = { vm.requote() }) { Text(stringResource(R.string.manage_update_preview_retry)) }
+        }
+        val removes = s.removing.isNotEmpty()
+        val adds = s.addedCount > 0
+        // What giving places back returns, then what the new places cost — either, or both
+        // one after the other — each quoted on its own.
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            if (removes) {
+                val release = s.release
+                if (release != null) {
+                    // The rest of the party keeps its booking, said unless the new places' own
+                    // note says what follows.
+                    val additionNotes = adds && (booking.status == "waitlisted" || s.addition?.let { it.charged && it.amount > 0 } != true)
+                    ReleaseLines(release, booking, s.removing, sessionArt, alone = !additionNotes)
+                } else if (s.quotingRelease) {
+                    quoteSkeleton()
+                } else if (s.releaseFailed) {
+                    QuoteFailed { vm.requoteRelease() }
+                }
             }
-            s.release != null -> {
-                val release = s.release!!
-                // The change as one block, as the booking's own summary: who is going ("Alex ·
-                // Spot 6 — Removing"), where the money goes, and what comes back as the total.
-                val removed = booking.tickets.filter { it.id in s.removing }
-                val shares = release.refunds.filter { it.amount > 0 }
-                val adjustments = buildList {
-                    if (release.balanceReleased > 0) add(stringResource(R.string.manage_update_money_released) to money(release.balanceReleased, booking.currency))
+            if (removes && adds) HorizontalDivider(color = brand.surfacePrimaryBorder)
+            if (adds) {
+                val addition = s.addition
+                if (addition != null) {
+            val addition = s.addition!!
+            val bill = if (addition.charged) seatAdditionBill(addition) else null
+            val adding = stringResource(R.string.booking_parity_adding)
+            // What the added places come to, as the order's own bill: each type at its
+            // price, then the fee, what came off and each tax, then what is due now.
+            val adjustmentSection: (@Composable ColumnScope.() -> Unit)? = when {
+                bill != null && bill.adjustments.isNotEmpty() -> {
+                    {
+                        SummaryAdjustmentLine(bill.subtotal.label, money(bill.subtotal.cents, addition.currency))
+                        bill.adjustments.forEach { SummaryAdjustmentLine(it.label, money(it.cents, addition.currency), detail = it.detail, credit = it.cents < 0) }
+                    }
                 }
-                val removingLabel = stringResource(R.string.manage_update_removing)
-                val unnamed = @Composable { ticket: ManagedTicket ->
-                    stringResource(R.string.manage_update_seat_unnamed, ticket.typeName ?: stringResource(R.string.manage_update_guest), ticket.number)
+                bill == null && addition.charged && addition.tax > 0 -> {
+                    { SummaryAdjustmentLine(stringResource(R.string.manage_update_money_tax), money(addition.tax, addition.currency)) }
                 }
-                val spotName = @Composable { label: String ->
-                    stringResource(if (booking.spotIsSeat) R.string.session_booking_seat else R.string.session_booking_spot, label)
-                }
-                val adjustmentSection: (@Composable ColumnScope.() -> Unit)? = if (adjustments.isEmpty()) null else {
-                    { adjustments.forEach { (label, value) -> SummaryAdjustmentLine(label, value) } }
-                }
-                val creditsLabel = if (release.restoredCredits > 0) {
-                    pluralStringResource(R.plurals.session_booking_credit_count, release.restoredCredits, release.restoredCredits)
+                else -> null
+            }
+            val plusGuests = pluralStringResource(R.plurals.manage_update_plus_guests, s.addedCount, s.addedCount)
+            // Each line of places led by the session's photo, with the guests it adds; what is
+            // due led by the card that pays it.
+            SummaryBlock(
+                {
+                    when {
+                        bill != null -> bill.items.forEachIndexed { index, row ->
+                            SummaryLine(
+                                row.label,
+                                money(row.cents, addition.currency),
+                                sessionArt,
+                                detail = row.detail,
+                                people = guestsOn(addition.lines.getOrNull(index)?.name, addition.lines.size),
+                            )
+                        }
+                        addition.charged -> addition.lines.forEach {
+                            SummaryLine(
+                                stringResource(R.string.manage_update_line, it.quantity, it.name),
+                                money(it.amount, addition.currency),
+                                sessionArt,
+                                people = guestsOn(it.name, addition.lines.size),
+                            )
+                        }
+                        else -> SummaryLine(
+                            s.session?.title ?: stringResource(R.string.manage_update_title),
+                            stringResource(R.string.manage_update_no_charge),
+                            sessionArt,
+                            detail = listOf(plusGuests, adding).joinToString(" · "),
+                            people = guestsOn(null, 1),
+                        )
+                    }
+                },
+                adjustmentSection,
+                if (addition.charged) {
+                    {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.width(40.dp), contentAlignment = Alignment.Center) { CardBrandTile(if (testMode) testCard.brand else null) }
+                            Spacer(Modifier.width(Spacing.sm))
+                            Column(Modifier.weight(1f)) {
+                                // The card that pays; what it comes to is the bar's.
+                                Text(
+                                    bill?.due?.label ?: stringResource(R.string.manage_update_money_due_now),
+                                    style = SessionsType.rowTitleStrong,
+                                    color = brand.surfacePrimaryText,
+                                )
+                                if (testMode) PaymentCardLabel(testCard.brand, testCard.last4, style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued)
+                            }
+                        }
+                    }
                 } else {
                     null
-                }
-                SummaryBlock(
-                    {
-                        // Each place given back, with its person.
-                        removed.forEach { ticket ->
-                            val name = ticket.participantName ?: unnamed(ticket)
-                            SummaryLine(
-                                label = listOfNotNull(name, ticket.seatLabel?.let { spotName(it) }).joinToString(" · "),
-                                value = null,
-                                art = SummaryArt.Person(ticket.participantName ?: "${ticket.number}", ticket.avatarUrl),
-                                detail = removingLabel,
-                                detailColor = brand.critical,
-                            )
-                        }
-                    },
-                    // Where the money goes back: each card by its brand's art and last four, a gift
-                    // card; what goes back on the pass as the pass's own mini card.
-                    if (release.collectedAmount > 0 && shares.size > 1 || creditsLabel != null) {
-                        {
-                            if (release.collectedAmount > 0 && shares.size > 1) {
-                                shares.forEach {
-                                    val amount = money(it.amount, booking.currency)
-                                    val spoken = "${refundSpoken(it)}, $amount"
-                                    SummaryLine(
-                                        refundLabel(it),
-                                        amount,
-                                        refundArt(it),
-                                        Modifier.clearAndSetSemantics { contentDescription = spoken },
-                                        credit = true,
-                                    )
-                                }
-                            }
-                            creditsLabel?.let { SummaryLine(it, null, SummaryArt.Product(booking.businessName.orEmpty(), booking.businessIconUrl)) }
-                        }
-                    } else {
-                        null
-                    },
-                    adjustmentSection,
-                    // It all goes back one way: that way, drawn as it is — a card's brand, the gift
-                    // card, or the cash the business hands back. What comes back is the bar's,
-                    // right under the tray: never said twice.
-                    if (shares.size == 1) {
-                        {
-                            val spoken = refundSpoken(shares.first())
-                            Row(Modifier.clearAndSetSemantics { contentDescription = spoken }, verticalAlignment = Alignment.CenterVertically) {
-                                SummaryArtTile(refundArt(shares.first()))
-                                Spacer(Modifier.width(Spacing.sm))
-                                Text(refundLabel(shares.first()), style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText)
-                            }
-                        }
-                    } else {
-                        null
-                    },
-                )
-                if (release.collectedAmount > 0) {
-                    when {
-                        release.refundAmount == 0 -> Note(stringResource(R.string.manage_update_money_refund_none))
-                        release.refundAmount < release.collectedAmount ->
-                            Note(stringResource(R.string.manage_update_money_refund_policy, money(release.collectedAmount, booking.currency)))
-                    }
-                }
-                Note(stringResource(if (booking.status == "waitlisted") R.string.manage_update_keeps_queued else R.string.manage_update_keeps))
+                },
+            )
+            // A charge's bill stands alone: that the confirmation is emailed is said once it
+            // is paid, in the toast, as the booked screen says it of a new booking.
+            when {
+                booking.status == "waitlisted" -> Note(stringResource(R.string.manage_update_add_queued))
+                !(addition.charged && addition.amount > 0) -> Note(stringResource(R.string.manage_update_add_free))
             }
-            s.addition != null -> {
-                val addition = s.addition!!
-                val bill = if (addition.charged) seatAdditionBill(addition) else null
-                val adding = stringResource(R.string.booking_parity_adding)
-                // What the added places come to, as the order's own bill: each type at its
-                // price, then the fee, what came off and each tax, then what is due now.
-                val adjustmentSection: (@Composable ColumnScope.() -> Unit)? = when {
-                    bill != null && bill.adjustments.isNotEmpty() -> {
-                        {
-                            SummaryAdjustmentLine(bill.subtotal.label, money(bill.subtotal.cents, addition.currency))
-                            bill.adjustments.forEach { SummaryAdjustmentLine(it.label, money(it.cents, addition.currency), detail = it.detail, credit = it.cents < 0) }
-                        }
-                    }
-                    bill == null && addition.charged && addition.tax > 0 -> {
-                        { SummaryAdjustmentLine(stringResource(R.string.manage_update_money_tax), money(addition.tax, addition.currency)) }
-                    }
-                    else -> null
-                }
-                val plusGuests = pluralStringResource(R.plurals.manage_update_plus_guests, s.addedCount, s.addedCount)
-                // Each line of places led by the session's photo, with the guests it adds; what is
-                // due led by the card that pays it.
-                SummaryBlock(
-                    {
-                        when {
-                            bill != null -> bill.items.forEachIndexed { index, row ->
-                                SummaryLine(
-                                    row.label,
-                                    money(row.cents, addition.currency),
-                                    sessionArt,
-                                    detail = row.detail,
-                                    people = guestsOn(addition.lines.getOrNull(index)?.name, addition.lines.size),
-                                )
-                            }
-                            addition.charged -> addition.lines.forEach {
-                                SummaryLine(
-                                    stringResource(R.string.manage_update_line, it.quantity, it.name),
-                                    money(it.amount, addition.currency),
-                                    sessionArt,
-                                    people = guestsOn(it.name, addition.lines.size),
-                                )
-                            }
-                            else -> SummaryLine(
-                                s.session?.title ?: stringResource(R.string.manage_update_title),
-                                stringResource(R.string.manage_update_no_charge),
-                                sessionArt,
-                                detail = listOf(plusGuests, adding).joinToString(" · "),
-                                people = guestsOn(null, 1),
-                            )
-                        }
-                    },
-                    adjustmentSection,
-                    if (addition.charged) {
-                        {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.width(40.dp), contentAlignment = Alignment.Center) { CardBrandTile(if (testMode) testCard.brand else null) }
-                                Spacer(Modifier.width(Spacing.sm))
-                                Column(Modifier.weight(1f)) {
-                                    // The card that pays; what it comes to is the bar's.
-                                    Text(
-                                        bill?.due?.label ?: stringResource(R.string.manage_update_money_due_now),
-                                        style = SessionsType.rowTitleStrong,
-                                        color = brand.surfacePrimaryText,
-                                    )
-                                    if (testMode) PaymentCardLabel(testCard.brand, testCard.last4, style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued)
-                                }
-                            }
-                        }
-                    } else {
-                        null
-                    },
-                )
-                // A charge's bill stands alone: that the confirmation is emailed is said once it
-                // is paid, in the toast, as the booked screen says it of a new booking.
-                when {
-                    booking.status == "waitlisted" -> Note(stringResource(R.string.manage_update_add_queued))
-                    !(addition.charged && addition.amount > 0) -> Note(stringResource(R.string.manage_update_add_free))
+                } else if (s.quotingAddition) {
+                    quoteSkeleton()
+                } else if (s.additionFailed) {
+                    QuoteFailed { vm.requoteAddition() }
                 }
             }
         }
@@ -1033,12 +978,13 @@ private fun UpdateBookingSheet(
     val previewLoading = stringResource(R.string.manage_update_preview_loading)
     val people = @Composable { count: Int -> pluralStringResource(R.plurals.manage_people, count, count) }
 
+    // Pay with the amount whenever the change charges the card, as every checkout's; else what
+    // saving does — Remove, Add, or, doing both for nothing, Update booking.
     val confirm = when {
-        s.removing.isNotEmpty() -> stringResource(R.string.manage_update_confirm, people(s.removing.size))
-        // The bar already names the places; its button is Pay, with the amount, as every checkout's.
         s.addedCount > 0 && !paidPending && s.addition?.let { it.charged && it.amount > 0 } == true ->
             stringResource(R.string.checkout_pay_amount, money(s.addition!!.amount, s.addition!!.currency))
-        s.addedCount > 0 -> stringResource(R.string.manage_update_confirm_add, people(s.addedCount))
+        s.removing.isNotEmpty() && s.addedCount == 0 -> stringResource(R.string.manage_update_confirm, people(s.removing.size))
+        s.addedCount > 0 && s.removing.isEmpty() -> stringResource(R.string.manage_update_confirm_add, people(s.addedCount))
         else -> stringResource(R.string.manage_update_title)
     }
 
@@ -1052,32 +998,44 @@ private fun UpdateBookingSheet(
     val bandLine = addedBands.take(TICKET_BAND_SUMMARY_LIMIT)
         .map { (type, count) -> stringResource(R.string.session_booking_ticket_line, count, type.name) }
         .joinToString(", ")
+    val refundValue: String? = s.release?.let { release ->
+        when {
+            release.refundAmount > 0 -> stringResource(R.string.manage_update_back, money(release.refundAmount, booking.currency))
+            release.restoredCredits > 0 -> stringResource(
+                R.string.manage_update_back,
+                pluralStringResource(R.plurals.session_booking_credit_count, release.restoredCredits, release.restoredCredits),
+            )
+            else -> stringResource(R.string.manage_update_no_charge)
+        }
+    }
+    val plusGuests = pluralStringResource(R.plurals.manage_update_plus_guests, maxOf(1, s.addedCount), s.addedCount)
+    val minusPeople = stringResource(R.string.manage_update_minus_people, people(maxOf(1, s.removing.size)))
+    val charging = s.addedCount > 0 && !paidPending && s.addition?.let { it.charged && it.amount > 0 } == true
+    val noCharge = stringResource(R.string.manage_update_no_charge)
     val barLabel = when {
+        // Both at once, paying: the figure is the charge, so the line over it says what comes back.
+        charging && s.removing.isNotEmpty() && refundValue != null && refundValue != noCharge -> refundValue
+        // Both at once: "+1 guest, −2 people".
+        s.addedCount > 0 && s.removing.isNotEmpty() -> stringResource(R.string.manage_update_change_both, plusGuests, minusPeople)
         s.addedCount > 0 && addedBands.isNotEmpty() -> {
             val rest = addedBands.size - TICKET_BAND_SUMMARY_LIMIT
             if (rest > 0) pluralStringResource(R.plurals.session_booking_ticket_bands_more, rest, bandLine, rest) else bandLine
         }
         s.addedCount > 0 -> pluralStringResource(R.plurals.manage_update_plus_guests, s.addedCount, s.addedCount)
-        s.removing.isNotEmpty() -> "−" + people(s.removing.size)
+        s.removing.isNotEmpty() -> minusPeople
         else -> people(booking.tickets.size)
     }
     // The bar's figure, never truncated: what adding comes to (the list price while the quote is
     // on its way), what comes back, or nothing before anything is staged.
     val barValue = when {
+        // Both at once: what the card pays now leads, what comes back is the tray's; with nothing
+        // to pay, what comes back is the figure.
+        s.addedCount > 0 && s.removing.isNotEmpty() && refundValue != null &&
+            s.addition?.let { !(it.charged && it.amount > 0) } == true -> refundValue
         s.addedCount > 0 -> s.addition?.let {
             if (it.charged && it.amount > 0) money(it.amount, it.currency) else stringResource(R.string.manage_update_no_charge)
         } ?: if (s.ticketTypes.isEmpty()) "" else money(addedBands.sumOf { (type, count) -> type.unitPrice * count }, booking.currency)
-        s.removing.isNotEmpty() && s.release != null -> {
-            val release = s.release!!
-            when {
-                release.refundAmount > 0 -> stringResource(R.string.manage_update_back, money(release.refundAmount, booking.currency))
-                release.restoredCredits > 0 -> stringResource(
-                    R.string.manage_update_back,
-                    pluralStringResource(R.plurals.session_booking_credit_count, release.restoredCredits, release.restoredCredits),
-                )
-                else -> stringResource(R.string.manage_update_no_charge)
-            }
-        }
+        s.removing.isNotEmpty() && refundValue != null -> refundValue
         else -> ""
     }
     // Pay (or Add, or Remove) keeps the tray up while it is made, its progress line running along
@@ -1112,9 +1070,10 @@ private fun UpdateBookingSheet(
             ) {
                 SessionsButton(
                     text = confirm,
-                    variant = if (s.removing.isEmpty()) ButtonVariant.Primary else ButtonVariant.Destructive,
+                    // Red only when the change only takes places away.
+                    variant = if (s.removing.isNotEmpty() && s.addedCount == 0) ButtonVariant.Destructive else ButtonVariant.Primary,
                     loading = s.submitting,
-                    enabled = !s.submitting && !s.quoting && (s.removing.isNotEmpty() || s.addedCount > 0),
+                    enabled = !s.submitting && !s.quoting && s.isQuoted && (s.removing.isNotEmpty() || s.addedCount > 0),
                     onClick = submit,
                 )
             }
@@ -1133,7 +1092,18 @@ private fun UpdateBookingSheet(
         val formatters = remember(chrome?.timezone) { DateFormatters(chrome?.timezone) }
         val session = s.session
         if (session == null) {
-            SkeletonView(Modifier.fillMaxWidth().height(84.dp))
+            // Nothing of the session kept yet: the booking's own card, and the map's loading
+            // footprint where it will draw.
+            BookingSummaryCard(
+                title = booking.sessionName,
+                whenLine = booking.startAt?.let { formatters.longDateTime(it, booking.endAt) }.orEmpty(),
+                // Held for the venue and host line the session's own card carries, so the card
+                // keeps its size when that lands.
+                place = " ",
+                businessName = booking.businessName.orEmpty(),
+                businessIconUrl = booking.businessIconUrl,
+            )
+            if (booking.onSpotMap) MapPlaceholder(previewLoading)
         } else {
             // As a new booking's card: a show's poster, else the business's mark — never the
             // host's face; a class's staff.
@@ -1152,12 +1122,15 @@ private fun UpdateBookingSheet(
             // Picks apply as they're made: each tap holds one more seat for a new place, or lets
             // a picked one go.
             LaunchedEffect(s.pickCap) { picker.setPickCap(s.pickCap) }
-            val mapEnabled = s.removing.isEmpty() && !paidPending
+            val mapEnabled = !paidPending
             Box(Modifier.alpha(if (mapEnabled) 1f else 0.45f)) {
                 // Still while a paid addition completes, its chips put away: its retry needs these
                 // seats.
                 SeatPicker(pickState, picker, header = false, readout = mapEnabled, enabled = mapEnabled)
             }
+        } else if (s.addsSeats && pickState == null) {
+            // The map's loading footprint until the picker opens on the room.
+            MapPlaceholder(previewLoading)
         }
         // The new tickets, under the map as on a new booking: a stepper per type, no heading. At a
         // seated show each + picks a seat beside the party and each − lets one go.
@@ -1178,7 +1151,7 @@ private fun UpdateBookingSheet(
                             name = type.name,
                             price = money(type.unitPrice, booking.currency),
                             value = value,
-                            canDecrease = value > 0 && s.removing.isEmpty() && !paidPending && !holding,
+                            canDecrease = value > 0 && !paidPending && !holding,
                             canIncrease = canAdd,
                         ) { next ->
                             when {
@@ -1203,11 +1176,7 @@ private fun UpdateBookingSheet(
         SessionsCard(Modifier.fillMaxWidth(), padding = Spacing.md) {
             Column(Modifier.semantics { contentDescription = "" }) {
                 booking.tickets.forEachIndexed { index, ticket ->
-                    SeatRow(ticket, booking, s.removing, spotColumn = spotColumn) {
-                        // One kind of change at a time: marking a place lets the picked seats go.
-                        if (ticket.id !in s.removing) picker?.releasePicks()
-                        vm.toggleRemoving(ticket)
-                    }
+                    SeatRow(ticket, booking, s.removing, spotColumn = spotColumn) { vm.toggleRemoving(ticket) }
                     if (index < booking.tickets.lastIndex || s.addedCount > 0) HorizontalDivider(color = brand.surfacePrimaryBorder)
                 }
                 // Each place being added: "Guest · Seat F12 · Adding", with Undo.
@@ -1262,7 +1231,6 @@ private fun UpdateBookingSheet(
         if (session != null && !s.addsSeats && s.ticketTypes.isEmpty() && s.canAdd) {
             OutlinedButton(
                 onClick = { vm.setAdding(null, s.plainAdd + 1) },
-                enabled = s.removing.isEmpty(),
                 shape = brand.radii.roundShape,
                 border = BorderStroke(1.dp, brand.surfacePrimaryBorder),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = brand.surfacePrimaryText),
@@ -1550,13 +1518,111 @@ private fun money(subunits: Int, currency: String): String = Money.format(subuni
  * "Refund".
  */
 @Composable
-private fun refundLabel(share: RefundShare): String = when {
-    share.cardLast4 != null -> stringResource(R.string.manage_update_money_refund_to, "•••• ${share.cardLast4}")
-    share.source == "giftCard" -> giftCardLast4(share)
-        ?.let { stringResource(R.string.manage_update_money_refund_gift_card_code, "•••• $it") }
-        ?: stringResource(R.string.manage_update_money_refund_gift_card)
-    share.source == "external" -> stringResource(R.string.manage_update_money_refund_external)
-    else -> stringResource(R.string.manage_update_money_refund)
+private fun refundLabel(share: RefundShare): String =
+    if (share.source == "external" && share.cardLast4 == null) {
+        stringResource(R.string.manage_update_money_refund_external)
+    } else {
+        stringResource(R.string.manage_update_money_refund)
+    }
+
+/**
+ * Where a refund goes, under "Refund", so the line never runs out of room beside its amount:
+ * "•••• 4242" beside the card's own art (never the brand in words), the gift card's, or nothing.
+ */
+@Composable
+private fun refundDetail(share: RefundShare): String? = when {
+    share.cardLast4 != null -> "•••• ${share.cardLast4}"
+    share.source == "giftCard" -> giftCardLast4(share)?.let { "•••• $it" } ?: stringResource(R.string.manage_update_money_refund_gift_card)
+    else -> null
+}
+
+/**
+ * The refund's shares with money in them, one per place it goes back to: a party paid for in two
+ * charges on the same card is refunded in two, but reads as one line.
+ */
+/** The places going, grouped by the ticket type each was sold at, in the party's order; a place with no type goes under [guest]. */
+internal fun goingByType(tickets: List<ManagedTicket>, guest: String): List<Pair<String, List<ManagedTicket>>> =
+    tickets.groupBy { it.typeName ?: guest }.toList()
+
+internal fun mergedRefunds(shares: List<RefundShare>): List<RefundShare> =
+    shares.filter { it.amount > 0 }
+        .groupBy { listOf(it.source, it.cardBrand, it.cardLast4, it.giftCardCode) }
+        .values.map { same -> same.first().copy(amount = same.sumOf { it.amount }) }
+
+/**
+ * Giving places back, in as few lines as it takes: one line for the places that go, with their
+ * faces; one per place the money goes back to; what the pass gets back; and the policy's notes.
+ */
+@Composable
+private fun ReleaseLines(release: SeatReleaseQuote, booking: ManagedBooking, removing: Set<Id>, sessionArt: SummaryArt, alone: Boolean) {
+    val brand = LocalBrandTheme.current
+    val going = booking.tickets.filter { it.id in removing }
+    val unnamed = @Composable { ticket: ManagedTicket ->
+        stringResource(R.string.manage_update_seat_unnamed, ticket.typeName ?: stringResource(R.string.manage_update_guest), ticket.number)
+    }
+    val shares = mergedRefunds(release.refunds)
+    val creditsLabel = if (release.restoredCredits > 0) {
+        pluralStringResource(R.plurals.session_booking_credit_count, release.restoredCredits, release.restoredCredits)
+    } else {
+        null
+    }
+    val removingLabel = stringResource(R.string.manage_update_removing)
+    // The places that go, a line per ticket type as checkout draws the places bought — the type,
+    // led by the session's picture, with the people under it — marked as going. The bar already
+    // counts them.
+    val guest = stringResource(R.string.manage_update_guest)
+    val groups = goingByType(going, guest)
+    val people = groups.map { (_, tickets) -> tickets.map { SummaryPerson(it.participantName ?: unnamed(it), it.avatarUrl) } }
+    SummaryBlock(
+        {
+            groups.forEachIndexed { index, (name, _) ->
+                SummaryLine(
+                    name,
+                    null,
+                    sessionArt,
+                    detail = removingLabel,
+                    detailColor = brand.critical,
+                    people = people[index],
+                )
+            }
+        },
+        if (release.collectedAmount > 0 && (shares.isNotEmpty() || release.refundAmount > 0) || creditsLabel != null || release.balanceReleased > 0) {
+            {
+                if (release.collectedAmount > 0) {
+                    if (shares.isEmpty() && release.refundAmount > 0) {
+                        SummaryLine(stringResource(R.string.manage_update_money_refund), money(release.refundAmount, booking.currency), SummaryArt.Card(null), credit = true)
+                    }
+                    shares.forEach {
+                        val amount = money(it.amount, booking.currency)
+                        val spoken = "${refundSpoken(it)}, $amount"
+                        SummaryLine(
+                            refundLabel(it),
+                            amount,
+                            refundArt(it),
+                            Modifier.clearAndSetSemantics { contentDescription = spoken },
+                            detail = refundDetail(it),
+                            credit = true,
+                        )
+                    }
+                }
+                if (release.balanceReleased > 0) {
+                    SummaryAdjustmentLine(stringResource(R.string.manage_update_money_released), money(release.balanceReleased, booking.currency))
+                }
+                creditsLabel?.let { SummaryLine(it, null, SummaryArt.Product(booking.businessName.orEmpty(), booking.businessIconUrl)) }
+            }
+        } else {
+            null
+        },
+    )
+    if (release.collectedAmount > 0) {
+        when {
+            release.refundAmount == 0 -> Note(stringResource(R.string.manage_update_money_refund_none))
+            release.refundAmount < release.collectedAmount ->
+                Note(stringResource(R.string.manage_update_money_refund_policy, money(release.collectedAmount, booking.currency)))
+        }
+    }
+    // With places coming too, the addition's own note says what follows.
+    if (alone) Note(stringResource(if (booking.status == "waitlisted") R.string.manage_update_keeps_queued else R.string.manage_update_keeps))
 }
 
 /** A refund line read aloud, the card's brand in words since its picture says nothing: "Refund to Visa ending 4242". */
@@ -2166,3 +2232,20 @@ private fun SendTicketDialog(vm: BookingManagementViewModel, ticket: ManagedTick
 }
 
 // endregion
+
+/** A half of the change whose quote didn't come, in its own place, with Try again. */
+@Composable
+private fun QuoteFailed(retry: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Note(stringResource(R.string.manage_update_preview_failed), critical = true)
+        TextButton(onClick = retry) { Text(stringResource(R.string.manage_update_preview_retry)) }
+    }
+}
+
+/** The seat map's loading footprint, said aloud as loading: the skeleton itself is silent. */
+@Composable
+private fun MapPlaceholder(loading: String) {
+    Box(Modifier.fillMaxWidth().semantics { contentDescription = loading }) {
+        SkeletonView(Modifier.fillMaxWidth().height(160.dp))
+    }
+}

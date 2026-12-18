@@ -17,6 +17,10 @@
     <string name="manage_update_remove_added_seat">Quitar el asiento %2$s de %1$s</string>
     <string name="manage_update_keep">Conservar a %1$s</string>
     <string name="manage_update_removing">Se quitará</string>
+    <!-- The places a change gives back, counted: "−2 people". -->
+    <string name="manage_update_minus_people">−%s</string>
+    <!-- A change that adds and gives back at once: "+1 guest, −2 people". -->
+    <string name="manage_update_change_both">%1$s, %2$s</string>
     <string name="manage_update_add">Reservar más</string>
     <string name="manage_update_guests">Invitados</string>
     <string name="manage_update_guest">Invitado</string>

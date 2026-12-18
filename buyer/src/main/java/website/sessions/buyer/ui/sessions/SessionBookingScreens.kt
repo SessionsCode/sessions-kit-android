@@ -1042,7 +1042,9 @@ class SessionBookingViewModel(
     fun load(id: String, then: ((State) -> Unit)? = null) {
         val sessionId = Id(id)
         if (_state.value == null) {
-            val kept = if (opensOnKeptAnswer && !multiPick) keptState(sessionId) else null
+            // An addition's map (multi-pick) opens on the room as last kept too — the booked
+            // room's seats at the least — still and quieted until its own seats land.
+            val kept = if (opensOnKeptAnswer) keptState(sessionId) else null
             if (kept != null) {
                 _state.value = kept
                 _status.value = LoadStatus.Loaded(Unit)
@@ -1336,14 +1338,18 @@ class SessionBookingViewModel(
         val s = _state.value ?: return
         try {
             val held = mutableSetOf<String>()
-            val seats = sections.flatMap { section ->
-                // Named whenever the house has several sections, so each pick says which.
-                val result = repository.sectionSeats(
-                    s.detail.id, section.id, s.holderKey, null, section.name.takeIf { s.detail.sections.size > 1 }, s.maxSeats,
-                ) ?: throw SeatMapMissing()
-                held += result.heldSpotIds.map { SpotIds.bare(it.raw) }
-                result.seats
+            val read: suspend () -> List<Seat> = {
+                sections.flatMap { section ->
+                    // Named whenever the house has several sections, so each pick says which.
+                    val result = repository.sectionSeats(
+                        s.detail.id, section.id, s.holderKey, null, section.name.takeIf { s.detail.sections.size > 1 }, s.maxSeats,
+                    ) ?: throw SeatMapMissing()
+                    held += result.heldSpotIds.map { SpotIds.bare(it.raw) }
+                    result.seats
+                }
             }
+            // Kept for the next time the sheet opens, as the single pick's are.
+            val seats = if (opensOnKeptAnswer) cachingResponses { read() } else read()
             if (sections.isNotEmpty() && seats.isEmpty()) throw SeatMapMissing()
             _state.update { st ->
                 st ?: return@update null
@@ -1357,13 +1363,15 @@ class SessionBookingViewModel(
                     loadingSeats = false,
                     seatsFailed = false,
                     retryingSeats = false,
+                    // This sheet's own seats: the kept room it opened on gives way, and the map takes taps.
+                    seatsFromKeptAnswer = false,
                 ).withPick(pick)
             }
         } catch (e: Exception) {
             e.rethrowIfCancellation()
             // A section the buyer has since left fails quietly: the one on screen is still loading.
             if (_state.value?.selectedSectionId != s.selectedSectionId) return _state.update { it?.copy(retryingSeats = false) }
-            _state.update { it?.copy(loadingSeats = false, seatsFailed = it.seats.isEmpty(), retryingSeats = false) }
+            _state.update { it?.withSeatsFailed() }
         }
     }
 

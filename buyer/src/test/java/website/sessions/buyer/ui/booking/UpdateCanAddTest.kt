@@ -50,11 +50,11 @@ class UpdateCanAddTest {
     }
 
     @Test
-    fun givingPlacesBackAddsNothing() {
+    fun givingPlacesBackStillLetsThePartyGrow() {
         val state = BookingManagementViewModel.UpdateState(
             session = session(ParticipantsMode.Both),
             removing = setOf(Id("gid://Sessions/Admission/1")),
         )
-        assertFalse(state.canAdd)
+        assertTrue(state.canAdd)
     }
 }

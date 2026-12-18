@@ -1883,12 +1883,16 @@ class SessionBookingRepository(
      */
     fun keptSeats(detail: BookableSession, holderKey: String): List<Seat>? {
         val sections = keptSections(detail) ?: return null
-        return fromResponseCache {
-            sections.flatMap { section ->
-                sectionSeats(detail.id, section.id, holderKey, selected = null, sectionName = section.name.takeIf { sections.size > 1 })
-                    ?.seats ?: error("section not kept")
-            }
-        }?.ifEmpty { null }
+        // This key's own reads first, else the booked room's (the session page's booked map, read
+        // under a key that holds nothing): the room as last drawn, for Update booking's map.
+        return listOf(holderKey, bookedRoomHolderKey(detail.id)).firstNotNullOfOrNull { key ->
+            fromResponseCache {
+                sections.flatMap { section ->
+                    sectionSeats(detail.id, section.id, key, selected = null, sectionName = section.name.takeIf { sections.size > 1 })
+                        ?.seats ?: error("section not kept")
+                }
+            }?.ifEmpty { null }
+        }
     }
 
     /** The sections whose seats are read ahead: every assigned one, in a room of a few. */

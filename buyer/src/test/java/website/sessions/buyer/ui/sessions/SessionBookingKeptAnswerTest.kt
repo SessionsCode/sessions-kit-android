@@ -151,8 +151,8 @@ class SessionBookingKeptAnswerTest {
     /** The session page's read ahead, before Book is tapped. */
     private fun prefetch() = runBlocking { repository.prefetch(Id("s1"), keys.key(Id("s1"))) }
 
-    private fun model(): SessionBookingViewModel {
-        val vm = SessionBookingViewModel(repository, keys, opensOnKeptAnswer = true)
+    private fun model(multiPick: Boolean = false): SessionBookingViewModel {
+        val vm = SessionBookingViewModel(repository, keys, opensOnKeptAnswer = true).also { if (multiPick) it.useMultiPick() }
         return ViewModelProvider(
             store,
             object : ViewModelProvider.Factory {
@@ -219,6 +219,27 @@ class SessionBookingKeptAnswerTest {
         onMain {
             assertFalse(vm.s.seatsFromKeptAnswer)
             assertTrue(vm.s.seats.isEmpty())
+        }
+    }
+
+    /**
+     * Update booking's map (a multi-seat pick) opens on the kept room too, and takes taps once its
+     * own seats land: the kept room must give way, or + and every seat tap do nothing.
+     */
+    @Test fun anAdditionsMapOpensOnTheKeptRoomThenTakesPicks() {
+        prefetch()
+        server.hold = CountDownLatch(1)
+        val vm = model(multiPick = true)
+        onMain {
+            vm.load("s1")
+            assertTrue(vm.s.seatsFromKeptAnswer)
+            assertEquals(listOf("A1", "A2"), vm.s.seats.map { it.label })
+        }
+        server.hold?.countDown()
+        eventually("the fresh seats land") { onMain { !vm.s.seatsFromKeptAnswer } }
+        onMain {
+            assertFalse(vm.s.seatsFailed)
+            assertNotNull(vm.seatBeside())
         }
     }
 

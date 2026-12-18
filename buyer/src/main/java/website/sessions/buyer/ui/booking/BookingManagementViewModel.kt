@@ -53,6 +53,9 @@ sealed interface BookingNotice {
 
     /** The server's own words, or the generic failure when blank. */
     data class Raw(val text: String?) : BookingNotice
+
+    /** Several said together: "Added 1 person. Removed 2 people." */
+    data class Joined(val parts: List<BookingNotice>) : BookingNotice
 }
 
 /**
@@ -158,8 +161,14 @@ class BookingManagementViewModel(
         val ageRuleNudge: Int = 0,
         val release: SeatReleaseQuote? = null,
         val addition: SeatAdditionQuote? = null,
-        val quoting: Boolean = false,
-        val quoteFailed: Boolean = false,
+        /** What giving the marked places back returns is being priced. */
+        val quotingRelease: Boolean = false,
+        /** What the new places cost is being priced. */
+        val quotingAddition: Boolean = false,
+        /** The refund for the marked places didn't come: its half says so, with Try again. */
+        val releaseFailed: Boolean = false,
+        /** The cost of the new places didn't come. */
+        val additionFailed: Boolean = false,
         val submitting: Boolean = false,
         val error: UiText? = null,
         /** Paid for, not yet added: finishing only completes this purchase. */
@@ -180,6 +189,16 @@ class BookingManagementViewModel(
          * people together at checkout, and the server refuses one on an addition.
          */
         val ticketTypes: List<TicketType> get() = session?.addableTicketTypes.orEmpty()
+
+        /** Either half of the change is still being priced. */
+        val quoting: Boolean get() = quotingRelease || quotingAddition
+
+        /**
+         * Every half that is staged has its quote, so saving says what it does: never a Pay or a
+         * Remove whose money the buyer hasn't seen. Places already paid for need no quote.
+         */
+        val isQuoted: Boolean
+            get() = (removing.isEmpty() || release != null) && (addedCount == 0 || paidPurchase != null || addition != null)
         val roomLeft: Int? get() = addition?.placesLeft ?: session?.remainingCapacity
 
         /** A seated show: places are seats on its map. */
@@ -199,12 +218,12 @@ class BookingManagementViewModel(
          * Whether the party can grow here — the web's `canAddPlaces`. A class each buyer books only
          * for themselves ([ParticipantsMode.SelfOnly]) has no guest to bring, as at the booking
          * step, and the server refuses one; a seated show without ticket types only gives places back.
+         * Places marked to go never stop new ones joining beside them: one change does both.
          */
         val canAdd: Boolean
             get() = session != null &&
                 session.participantsMode != ParticipantsMode.SelfOnly &&
-                (!seated || addsSeats) &&
-                removing.isEmpty()
+                (!seated || addsSeats)
 
         /** The most seats one pick takes: ten, or the places left when fewer. */
         val pickCap: Int get() = minOf(MAX_SEATS_PER_ADDITION, roomLeft ?: MAX_SEATS_PER_ADDITION)
@@ -216,7 +235,7 @@ class BookingManagementViewModel(
          * map. The web's `addOnOpen`.
          */
         val stagesGuestOnOpen: Boolean
-            get() = canAdd && !addsSeats && addedCount == 0 && paidPurchase == null &&
+            get() = canAdd && !addsSeats && addedCount == 0 && removing.isEmpty() && paidPurchase == null &&
                 (roomLeft ?: Int.MAX_VALUE) > 0
 
         /**
@@ -290,7 +309,8 @@ class BookingManagementViewModel(
 
     private val _update = MutableStateFlow(UpdateState())
     val update: StateFlow<UpdateState> = _update.asStateFlow()
-    private var quoteJob: Job? = null
+    private var releaseQuoteJob: Job? = null
+    private var additionQuoteJob: Job? = null
 
     /** Update was opened to bring someone: stage one new place as it opens. Read once. */
     private var addsGuestOnOpen = false
@@ -347,14 +367,35 @@ class BookingManagementViewModel(
             if (addGuest) stageGuestOnOpen()
             return
         }
-        _update.value = UpdateState()
+        // Opens on the session as it was last kept (this sheet's last visit, or the booking
+        // card's read ahead, [prefetchUpdate]), so the card, steppers and map draw on the first
+        // frame; the fresh read follows and is kept for next time.
+        val key = keys.key(sessionId)
+        _update.value = UpdateState(session = sessions.keptSession(sessionId, key), holderKey = key)
         viewModelScope.launch {
-            val key = keys.key(sessionId)
-            val session = suspendRunCatching { sessions.session(sessionId, key) }.getOrNull()
-            _update.update { it.copy(session = session, holderKey = key) }
+            val session = suspendRunCatching { cachingResponses { sessions.session(sessionId, key) } }.getOrNull()
+            _update.update { it.copy(session = session ?: it.session, holderKey = key) }
             if (addGuest) stageGuestOnOpen()
         }
     }
+
+    /**
+     * Reads ahead what Update booking opens on — the session as this device books it — while the
+     * booking card offers Update, so the sheet's first frame has its card, its ticket types and
+     * (with the booked room's kept seats) its map. Kept, never held. iPhone opens on the booked
+     * page's own read of the session.
+     */
+    fun prefetchUpdate() {
+        val booking = _booking.value ?: return
+        val sessionId = booking.sessionId ?: return
+        if (!booking.canUpdate || prefetchedFor == sessionId) return
+        prefetchedFor = sessionId
+        val key = keys.key(sessionId)
+        if (sessions.keptSession(sessionId, key) != null) return
+        viewModelScope.launch { suspendRunCatching { cachingResponses { sessions.session(sessionId, key) } } }
+    }
+
+    private var prefetchedFor: Id? = null
 
     private fun stageGuestOnOpen() {
         val before = _update.value
@@ -365,18 +406,18 @@ class BookingManagementViewModel(
     }
 
     /**
-     * Marking a place to give back stops any addition: one kind of change at a time. A ticket sold in
-     * a set brings the rest of a set with it ([setMates]), since a buyer gives a set back whole.
+     * Marks a place to give back, or keeps it again. Places being added stay: one change can do
+     * both. A ticket sold in a set brings the rest of a set with it ([setMates]), since a buyer gives
+     * a set back whole.
      */
     fun toggleRemoving(ticket: ManagedTicket) {
         val booking = _booking.value
         _update.update {
             val marking = ticket.id !in it.removing
             val ids = setMates(ticket, booking, it.removing, marking)
-            if (!marking) it.copy(removing = it.removing - ids)
-            else it.copy(removing = it.removing + ids, adding = emptyMap(), plainAdd = 0, seatPicks = emptyList(), seatTypes = emptyMap())
+            it.copy(removing = if (marking) it.removing + ids else it.removing - ids)
         }
-        requote()
+        requoteRelease()
     }
 
     fun setAgeRuleAccepted(accepted: Boolean) {
@@ -393,7 +434,7 @@ class BookingManagementViewModel(
         val waiting = current.pendingSeatType != null || current.pendingSeatRelease != null
         if (current.seatPicks == picks && !(settled && waiting)) return
         _update.update { it.withSeatPicks(picks, settled) }
-        if (current.removing.isEmpty() && current.seatPicks != picks) requote()
+        if (current.seatPicks != picks) requoteAddition()
     }
 
     /** A ticket's + is holding [seatId]: once it lands, it goes on [type]. */
@@ -410,37 +451,53 @@ class BookingManagementViewModel(
         _update.update { s ->
             val room = maxOf(0, (s.roomLeft ?: Int.MAX_VALUE) - s.addedCount)
             if (type == null) {
-                s.copy(plainAdd = maxOf(0, minOf(count, s.plainAdd + room)), removing = emptySet())
+                s.copy(plainAdd = maxOf(0, minOf(count, s.plainAdd + room)))
             } else {
                 val clamped = maxOf(0, minOf(count, s.ceiling(type)))
-                s.copy(adding = if (clamped == 0) s.adding - type.id else s.adding + (type.id to clamped), removing = emptySet())
+                s.copy(adding = if (clamped == 0) s.adding - type.id else s.adding + (type.id to clamped))
             }
         }
-        requote()
+        requoteAddition()
     }
 
+    /** Both halves of the change quoted again: what comes back, and what it costs. */
     fun requote() {
-        quoteJob?.cancel()
+        requoteRelease()
+        requoteAddition()
+    }
+
+    /** What giving the marked places back returns, quoted on its own. */
+    fun requoteRelease() {
+        releaseQuoteJob?.cancel()
+        val booking = _booking.value ?: return
+        val removing = _update.value.removing
+        _update.update { it.copy(release = null, releaseFailed = false, quotingRelease = removing.isNotEmpty()) }
+        if (removing.isEmpty()) return
+        releaseQuoteJob = viewModelScope.launch {
+            val quote = suspendRunCatching { repository.releaseQuote(booking.id, removing.toList()) }.getOrNull()
+            _update.update { it.copy(release = quote, quotingRelease = false, releaseFailed = quote == null) }
+        }
+    }
+
+    /** What the new places cost. */
+    fun requoteAddition() {
+        additionQuoteJob?.cancel()
         val booking = _booking.value ?: return
         val s = _update.value
-        _update.update { it.copy(release = null, addition = null, quoteFailed = false, quoting = s.removing.isNotEmpty() || s.addedCount > 0) }
-        if (s.removing.isEmpty() && s.addedCount == 0) return
-        quoteJob = viewModelScope.launch {
-            if (s.removing.isNotEmpty()) {
-                val quote = suspendRunCatching { repository.releaseQuote(booking.id, s.removing.toList()) }.getOrNull()
-                _update.update { it.copy(release = quote, quoting = false, quoteFailed = quote == null) }
-            } else {
-                // Quoted as the steppers settle, not on every tap.
-                delay(250)
-                val quote = suspendRunCatching { repository.additionQuote(booking.id, s.addedCount, s.priceInputs) }.getOrNull()
-                _update.update { it.copy(addition = quote, quoting = false, quoteFailed = quote == null) }
-            }
+        _update.update { it.copy(addition = null, additionFailed = false, quotingAddition = s.addedCount > 0) }
+        if (s.addedCount == 0) return
+        additionQuoteJob = viewModelScope.launch {
+            // Quoted as the steppers settle, not on every tap.
+            delay(250)
+            val quote = suspendRunCatching { repository.additionQuote(booking.id, s.addedCount, s.priceInputs) }.getOrNull()
+            _update.update { it.copy(addition = quote, quotingAddition = false, additionFailed = quote == null) }
         }
     }
 
     /**
-     * Gives back the marked places, or adds the staged ones — paying first with
-     * [pay] when they cost something. [done] runs once the sheet can close.
+     * Adds the staged places — paying first with [pay] when they cost something — then gives back
+     * the marked ones: in that order, so a payment stopped or refused leaves the party as it was.
+     * [done] runs once the sheet can close.
      */
     fun submitUpdate(
         pay: suspend (clientSecret: String, publishableKey: String, stripeAccountId: String?) -> Boolean?,
@@ -452,59 +509,86 @@ class BookingManagementViewModel(
         viewModelScope.launch {
             _update.update { it.copy(submitting = true, error = null) }
             try {
-                if (s.removing.isNotEmpty()) {
-                    val error = repository.cancelSeats(booking.id, s.removing.toList())
-                    if (error != null) {
-                        _update.update { it.copy(error = error.orUiText(R.string.manage_error_generic)) }
-                    } else {
-                        changed(BookingNotice.People(R.string.manage_update_toast, s.removing.size))
-                        done()
-                    }
-                    return@launch
-                }
                 val count = s.addedCount
-                // A queued party is asked when its offer is accepted, and places
-                // already paid for were confirmed before they were paid for.
-                val age = (s.session?.admissionAge as? AdmissionAge.Minimum)
-                    ?.takeIf { booking.status == "confirmed" }
-                if (age != null && s.paidPurchase == null && !s.ageRuleAccepted) {
-                    _update.update { it.copy(ageRuleInvalid = true, ageRuleNudge = it.ageRuleNudge + 1) }
-                    return@launch
-                }
-                val outcome = addPlaces(
-                    paidPurchase = s.paidPurchase,
-                    publishableKey = s.session?.stripePublishableKey,
-                    add = {
-                        repository.addSeats(
-                            booking.id,
-                            count,
-                            s.priceInputs,
-                            s.holderKey.takeIf { s.addsSeats },
-                            ageRuleAccepted = if (age != null) true else null,
-                        )
-                    },
-                    pay = pay,
-                    complete = { repository.completeAddition(it) },
-                    remember = { purchase -> _update.update { it.copy(paidPurchase = purchase) } },
-                )
-                when (outcome) {
-                    PlacesAdded.Added -> {
-                        onAdded()
-                        // A booked party is sent its confirmation again with the new places on it,
-                        // said once it is paid as the booked screen says it of a new booking; a
-                        // queued one hears when it is let in.
-                        val emailed = booking.status == "confirmed"
-                        changed(
-                            BookingNotice.People(
+                // A booked party is sent its confirmation again with the new places on it; a
+                // queued one hears when it is let in.
+                val emailed = booking.status == "confirmed"
+                var added: BookingNotice.People? = null
+                if (count > 0) {
+                    // A queued party is asked when its offer is accepted, and places
+                    // already paid for were confirmed before they were paid for.
+                    val age = (s.session?.admissionAge as? AdmissionAge.Minimum)
+                        ?.takeIf { booking.status == "confirmed" }
+                    if (age != null && s.paidPurchase == null && !s.ageRuleAccepted) {
+                        _update.update { it.copy(ageRuleInvalid = true, ageRuleNudge = it.ageRuleNudge + 1) }
+                        return@launch
+                    }
+                    val outcome = addPlaces(
+                        paidPurchase = s.paidPurchase,
+                        publishableKey = s.session?.stripePublishableKey,
+                        add = {
+                            repository.addSeats(
+                                booking.id,
+                                count,
+                                s.priceInputs,
+                                s.holderKey.takeIf { s.addsSeats },
+                                ageRuleAccepted = if (age != null) true else null,
+                            )
+                        },
+                        pay = pay,
+                        complete = { repository.completeAddition(it) },
+                        remember = { purchase -> _update.update { it.copy(paidPurchase = purchase) } },
+                    )
+                    when (outcome) {
+                        PlacesAdded.Added -> {
+                            onAdded()
+                            // Said once it is paid, as the booked screen says it of a new booking.
+                            added = BookingNotice.People(
                                 if (emailed) R.string.manage_update_toast_added_emailed else R.string.manage_update_toast_added,
                                 count,
-                            ),
-                        )
-                        done()
+                            )
+                            _update.update {
+                                it.copy(adding = emptyMap(), plainAdd = 0, seatPicks = emptyList(), seatTypes = emptyMap(), addition = null, paidPurchase = null)
+                            }
+                        }
+                        PlacesAdded.Canceled -> return@launch
+                        PlacesAdded.PaymentsUnavailable -> {
+                            _update.update { it.copy(error = UiText.Res(R.string.session_payments_unavailable)) }
+                            return@launch
+                        }
+                        is PlacesAdded.Failed -> {
+                            _update.update { it.copy(error = outcome.message.orUiText(R.string.manage_error_generic)) }
+                            return@launch
+                        }
                     }
-                    PlacesAdded.Canceled -> Unit
-                    PlacesAdded.PaymentsUnavailable -> _update.update { it.copy(error = UiText.Res(R.string.session_payments_unavailable)) }
-                    is PlacesAdded.Failed -> _update.update { it.copy(error = outcome.message.orUiText(R.string.manage_error_generic)) }
+                }
+                if (s.removing.isNotEmpty()) {
+                    val error = suspendRunCatching { repository.cancelSeats(booking.id, s.removing.toList()) }
+                        .fold({ it?.orUiText(R.string.manage_error_generic) }, { it.toUiText(R.string.manage_error_generic) })
+                    if (error != null) {
+                        // The new places joined, the marked ones didn't go: say what was added,
+                        // keep the marks staged on the booking as it now is, and say why.
+                        if (added != null) {
+                            changed(added)
+                            updateStale = false
+                            requoteRelease()
+                        }
+                        _update.update { it.copy(error = error) }
+                        return@launch
+                    }
+                    changed(
+                        if (added != null) {
+                            BookingNotice.Joined(listOf(added, BookingNotice.People(R.string.manage_update_toast, s.removing.size)))
+                        } else {
+                            BookingNotice.People(R.string.manage_update_toast, s.removing.size)
+                        },
+                    )
+                    done()
+                    return@launch
+                }
+                if (added != null) {
+                    changed(added)
+                    done()
                 }
             } catch (e: Exception) {
                 e.rethrowIfCancellation()

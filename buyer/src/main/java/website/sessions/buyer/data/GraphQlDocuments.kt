@@ -159,10 +159,11 @@ internal object GraphQlDocuments {
               # With the type, what one admission is called: the price row's "Per person".
               structure
               # The class photo the page leads with, as the web's session sheet does; the Share
-              # sheet's card draws this same file, so warming it costs no second download. The
-              # page never shows the portrait key art, so the card's is sized for the card.
+              # sheet's card draws this same file, so warming it costs no second download. A
+              # show's portrait key art stands whole in front of it in the band (`url`); the
+              # card's copy is sized for the card.
               coverImage { url(width: 1200) thumbhash width height }
-              posterImage { width height cardUrl: url(width: 400) }
+              posterImage { url(width: 640) thumbhash width height cardUrl: url(width: 400) }
               url { go }
               individualRegistrationPriceTiers { priceCents }
               # The Share sheet's card is the business's: on its clock and in its brand,

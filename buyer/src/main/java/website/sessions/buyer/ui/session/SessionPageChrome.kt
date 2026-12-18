@@ -128,10 +128,10 @@ import website.sessions.core.design.skeletonShimmer
 internal val SessionMarkSize = 52.dp
 
 /** The mark's soft shadow: the platform's own elevation shadow, as a raised surface casts. */
-private val SessionMarkElevation = 6.dp
+internal val SessionMarkElevation = 6.dp
 
 /** The ring of page surface around the mark, where it rides the photo's foot. */
-private val SessionMarkRing = 3.dp
+internal val SessionMarkRing = 3.dp
 
 /** How far the title climbs while it fades under the bar: short, so it has gone by the time the pill names it. */
 internal val SessionHeadingFadeSpan = 56.dp
@@ -351,7 +351,8 @@ internal fun Modifier.sessionCoverBand(topInset: Dp): Modifier = layout { measur
  * then the row's smaller copy ([placeholderUrl]) if the row had one, then the full photo, each
  * over the last so nothing moves. With no [url] (a page opened from an id alone) the band holds
  * the photo's place. Pulled, it grows up from its foot; scrolled, it drifts at a little over half
- * the page's speed, softens and dims, as a layer behind the page. iPhone's `SessionPhotoCover`.
+ * the page's speed, softens and dims, as a layer behind the page. A show with key art and no photo
+ * shows the key art blurred ([keyArt]). iPhone's `SessionPhotoCover`.
  */
 @Composable
 internal fun SessionPhotoBand(
@@ -361,6 +362,11 @@ internal fun SessionPhotoBand(
     topInset: Dp,
     effects: SessionScrollEffects?,
     modifier: Modifier = Modifier,
+    /**
+     * A show's one-sheet, the band's mark ([PosterMark]): with no [url] the band is the one-sheet
+     * itself, blurred ([PosterCoverArt]), never the one-sheet cropped into the wide band.
+     */
+    keyArt: CoverArtImage? = null,
 ) {
     val brand = LocalBrandTheme.current
     val hashImage = remember(thumbHash) { ThumbHashImage.image(thumbHash) }
@@ -405,6 +411,9 @@ internal fun SessionPhotoBand(
                 },
         ) {
             when {
+                // A show with no production photo: its one-sheet, blurred; the sharp copy is the
+                // band's mark.
+                keyArt != null && url == null -> PosterCoverArt(poster = keyArt)
                 // A page opened from an id alone: whether there's a photo is the session's to say.
                 url == null && placeholderUrl == null && thumbHash == null ->
                     Box(Modifier.fillMaxSize().background(brand.surfaceTertiaryBackground).skeletonShimmer())

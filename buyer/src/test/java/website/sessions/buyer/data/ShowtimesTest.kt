@@ -7,6 +7,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import website.sessions.buyer.ui.session.CoverArt
+import website.sessions.buyer.ui.session.CoverArtImage
+import website.sessions.buyer.ui.session.coverArt
 import website.sessions.core.model.Id
 import website.sessions.core.model.InstantIso8601Serializer
 import java.time.Instant
@@ -362,5 +365,24 @@ class ShowtimesTest {
     @Test fun aShowtimeDecodesItsAvailability() {
         val dto = json.decodeFromString<ShowtimeDto>("""{"id":"s","startAt":"2026-12-01T00:00:00Z","spotsRemaining":15,"availability":"fewLeft","soldOut":false}""")
         assertEquals("fewLeft", dto.availability)
+    }
+
+    /** The same cases as the web's `productionCoverArt`. */
+    @Test fun aProductionsBandStandsItsKeyArtInFrontOfItsPhoto() {
+        val dto = json.decodeFromString<ProductionDto>(
+            """{"id":"p","name":"Show","poster":{"url":"/key.jpg","thumbhash":"k"},"coverImage":{"url":"/photo.jpg","thumbhash":"c"}}""",
+        )
+        val show = dto.toDomain()
+        assertEquals(
+            CoverArt.Poster(CoverArtImage("/key.jpg", "k"), CoverArtImage("/photo.jpg", "c")),
+            show.coverArt(),
+        )
+        // No key art: the server's poster is the photo itself, which fills the band as a class's.
+        val photoOnly = show.copy(posterUrl = "/photo.jpg", posterThumbHash = "c")
+        assertEquals(CoverArt.Photo(CoverArtImage("/photo.jpg", "c")), photoOnly.coverArt())
+        // A card that doesn't say which its poster is keeps it whole, blurred behind itself.
+        val unsaid = show.copy(coverImageUrl = null, coverThumbHash = null)
+        assertEquals(CoverArt.Poster(CoverArtImage("/key.jpg", "k"), null), unsaid.coverArt())
+        assertNull(show.copy(posterUrl = null, coverImageUrl = null).coverArt())
     }
 }

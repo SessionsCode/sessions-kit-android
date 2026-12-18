@@ -251,7 +251,7 @@ internal fun EventPriceRow(production: Production, presentation: EventPresentati
 }
 
 @Composable
-private fun eventPriceLabel(production: Production, currency: String): String? {
+internal fun eventPriceLabel(production: Production, currency: String): String? {
     val price = production.price ?: return null
     val amount = Money.formatOrFree(price.cents, stringResource(R.string.common_free), currency)
     return when {

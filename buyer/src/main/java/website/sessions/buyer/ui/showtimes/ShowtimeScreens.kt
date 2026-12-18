@@ -4,6 +4,22 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.unit.Dp
+import website.sessions.buyer.ui.LocalScreenChrome
+import website.sessions.buyer.ui.ScreenChrome
+import website.sessions.buyer.ui.home.UnderStatusBar
+import website.sessions.buyer.ui.session.SessionBarPill
+import website.sessions.buyer.ui.session.SessionCoverBarHeight
+import website.sessions.buyer.ui.session.SessionHero
+import website.sessions.buyer.ui.session.SessionPageBar
+import website.sessions.buyer.ui.session.SessionPageColumn
+import website.sessions.buyer.ui.session.SessionPhotoBand
+import website.sessions.buyer.ui.session.bleed
+import website.sessions.buyer.ui.session.coverArt
+import website.sessions.buyer.ui.session.heroCover
+import website.sessions.buyer.ui.session.rememberSessionScrollEffects
+import website.sessions.core.design.rememberReduceMotion
 import website.sessions.buyer.ui.session.SessionFact
 import website.sessions.buyer.ui.session.SessionFactList
 import website.sessions.buyer.ui.session.SessionDescriptionText
@@ -113,7 +129,6 @@ import website.sessions.core.design.LocalBrandTheme
 import website.sessions.core.design.SectionHeader
 import website.sessions.core.design.SessionsButton
 import website.sessions.core.design.SessionsCard
-import website.sessions.core.design.ResourceHeader
 import website.sessions.core.design.SessionsType
 import website.sessions.core.design.SkeletonText
 import website.sessions.core.design.SkeletonView
@@ -138,6 +153,16 @@ import website.sessions.buyer.data.ShowtimeSummary
 import website.sessions.buyer.data.ShowtimesBlock
 import website.sessions.buyer.data.ShowtimesPage
 import website.sessions.buyer.data.EventDateLine
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import website.sessions.buyer.ui.session.DateTile
+import website.sessions.core.design.StatusBadge
+import website.sessions.core.design.StatusTone
+import java.time.YearMonth
 import java.time.ZoneId
 import website.sessions.buyer.data.ShowtimesRepository
 import website.sessions.buyer.data.SpotHolderKeys
@@ -365,6 +390,8 @@ private fun ProductionHeader(
     showsIdentity: Boolean = true,
 ) {
     val brand = LocalBrandTheme.current
+    // Without its identity there may be nothing left to say: no empty row holding a gap.
+    if (!showsIdentity && productionChips(production).isEmpty() && production.venueName == null && !production.isOneOff) return
     Row(verticalAlignment = Alignment.Top) {
         if (showsIdentity) {
             Poster(production.posterUrl, production.name, posterWidth)
@@ -505,7 +532,12 @@ private fun ShowtimeRowSkeleton() {
 
 // region Production
 
-/** A production with all its upcoming showtimes — the web's production sheet. */
+/**
+ * A production with all its upcoming showtimes — the web's production sheet. It opens as the
+ * session page does: the show's band edge to edge up under the bar (its one-sheet whole in front
+ * of its production photo blurred, or the photo alone), the business's mark on its foot, the name
+ * and run dates, then the performances. The bar names the show once the name has scrolled under it.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProductionScreen(productionId: String, navController: NavController) {
@@ -522,23 +554,28 @@ fun ProductionScreen(productionId: String, navController: NavController) {
     val production = status.valueOrNull?.let(::find)
     // Above the load-state swap, so the details sheet stays open across a reload or rotation.
     var showsDetails by rememberSaveable { mutableStateOf(false) }
+    var headingGone by remember { mutableStateOf(false) }
+    val reduceMotion = rememberReduceMotion()
+    val embedded = LocalScreenChrome.current == ScreenChrome.Embedded
+    val business = chrome?.name?.takeIf { it.isNotBlank() }
+    val art = production?.coverArt()
+    // Nothing to show but the bar's own title: a failure, or a show the page doesn't list.
+    val missing = status is LoadStatus.Failed || (status.valueOrNull != null && production == null)
+    // While it loads the band holds its place, since most shows have art.
+    val leadsWithCover = when {
+        production != null -> art != null
+        missing -> false
+        else -> true
+    }
+    val barTitle = production?.name ?: stringResource(R.string.showtimes_title)
+    val runLine = production?.let { productionDates(it, formatters.zone) }
 
-    // The poster, name and run dates in the large header that folds into the
-    // bar; the body keeps the rest of what the list row's header shows.
-    ScreenScaffold(
-        title = production?.name ?: stringResource(R.string.showtimes_title),
-        onBack = { navController.popBackStack() },
-        resource = ResourceHeader(
-            name = production?.name,
-            identifyingLine = production?.let { productionDates(it, formatters.zone) },
-            media = { Poster(production?.posterUrl, production?.name.orEmpty(), 40) },
-        ),
-    ) { padding ->
+    val page: @Composable (barBottom: Dp, modifier: Modifier) -> Unit = { barBottom, pageModifier ->
         LoadStateContent(
             status,
             onRetry = { vm.load(handle) },
-            skeleton = { ProductionSkeleton() },
-            modifier = Modifier.padding(padding),
+            skeleton = { ProductionSkeleton(barBottom) },
+            modifier = pageModifier.then(if (missing) Modifier.padding(top = barBottom) else Modifier),
             isEmpty = { find(it) == null },
             empty = {
                 EmptyState(
@@ -557,22 +594,49 @@ fun ProductionScreen(productionId: String, navController: NavController) {
                     navController.popBackStack()
                     navController.navigate(Routes.session(single.id.raw))
                 }
-                ProductionSkeleton()
+                ProductionSkeleton(barBottom)
                 return@LoadStateContent
             }
-            Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.lg),
-                verticalArrangement = Arrangement.spacedBy(Spacing.xl),
+            val shownArt = shown.coverArt()
+            val scroll = rememberScrollState()
+            val effects = rememberSessionScrollEffects(scroll, barBottom, reduceMotion)
+            // The bar takes the name over once it is half under the bar.
+            val titleGone by remember(effects) { derivedStateOf { effects.titleProgress() >= 0.5f } }
+            LaunchedEffect(titleGone) { headingGone = titleGone }
+            SessionPageColumn(
+                scroll = scroll,
+                effects = effects,
+                leadsWithCover = shownArt != null,
+                barBottom = barBottom,
             ) {
-                ProductionHeader(shown, posterWidth = 112, zone = formatters.zone, showsIdentity = false)
-                // The web's production sheet order: a visitor came to pick a night, so the
-                // performances lead; the synopsis follows as a clamp, and the rest of the show is
-                // one See more away.
-                SectionHeader(PerformanceListTerm.resolve(listOf(shown.type)).localizedHeading())
-                ProductionShowtimes(shown, formatters, navController)
+                SessionHero(
+                    cover = shownArt?.heroCover(),
+                    barBottom = barBottom,
+                    business = business,
+                    iconUrl = chrome?.iconUrl,
+                    title = shown.name,
+                    dateLine = productionDates(shown, formatters.zone).orEmpty(),
+                    staff = emptyList(),
+                    onOpenStaff = null,
+                    effects = effects,
+                    handedOff = headingGone,
+                    reduceMotion = reduceMotion,
+                )
+                // The web's production sheet order: the headline facts and the price under the
+                // band whose mark is the poster, then the synopsis — what the show is — and then
+                // the performances to pick a night from. Everything secondary closes the page.
+                val price = eventPriceLabel(shown, businessCurrency())
+                if (productionChips(shown).isNotEmpty() || shown.venueName != null || price != null) {
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                        ProductionHeader(shown, posterWidth = 0, zone = formatters.zone, showsIdentity = false)
+                        price?.let { Text(it, style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText) }
+                    }
+                }
                 // The synopsis as the session page clamps it: four lines, See more only when the
                 // text is cut off, never clamped at large font scales.
                 shown.synopsis?.let { SessionDescriptionText(it, onSeeMore = { showsDetails = true }) }
+                SectionHeader(PerformanceListTerm.resolve(listOf(shown.type)).localizedHeading())
+                ProductionShowtimes(shown, formatters, navController)
                 // The session page's place and See more rows, naming what the sheet holds.
                 if (shown.lineup?.sets?.isNotEmpty() == true) {
                     SessionFactList(
@@ -592,19 +656,39 @@ fun ProductionScreen(productionId: String, navController: NavController) {
                     TrailerTile(trailer, posterUrl = shown.posterUrl, onOpen = { openCustomTab(context, it) })
                 }
                 if (showsDetails) {
-                    // The show whole, over the page: the poster and name, the full synopsis and who
-                    // performs.
+                    // The show whole, over the page, opening on the same band so it reads as the
+                    // same show, opened up: the name and run, the headline facts, the full
+                    // synopsis and who performs.
                     SessionsModalBottomSheet(
                         onDismissRequest = { showsDetails = false },
                         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                         containerColor = brand.surfacePrimaryBackground,
                         shape = brandSheetShape(),
+                        // The handle over the band, light, as the session's See more draws it.
+                        dragHandleOverContent = if (shownArt != null) Color.White.copy(alpha = 0.75f) else null,
                     ) {
                         Column(
                             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.lg).padding(bottom = Spacing.xl),
                             verticalArrangement = Arrangement.spacedBy(Spacing.lg),
                         ) {
-                            ProductionHeader(shown, posterWidth = 96, zone = formatters.zone)
+                            if (shownArt != null) {
+                                SessionHero(
+                                    cover = shownArt.heroCover(),
+                                    barBottom = 0.dp,
+                                    business = business,
+                                    iconUrl = chrome?.iconUrl,
+                                    title = shown.name,
+                                    dateLine = productionDates(shown, formatters.zone).orEmpty(),
+                                    staff = emptyList(),
+                                    onOpenStaff = null,
+                                    effects = null,
+                                    handedOff = false,
+                                    reduceMotion = true,
+                                )
+                                ProductionHeader(shown, posterWidth = 0, zone = formatters.zone, showsIdentity = false)
+                            } else {
+                                ProductionHeader(shown, posterWidth = 96, zone = formatters.zone)
+                            }
                             shown.synopsis?.let { Text(it, style = SessionsType.rowSubtitle, color = brand.surfacePrimaryText) }
                             shown.lineup?.let { lineup ->
                                 LineupSection(lineup, origin = container.origin, onOpen = { openCustomTab(context, it) })
@@ -612,6 +696,33 @@ fun ProductionScreen(productionId: String, navController: NavController) {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    if (embedded) {
+        // Sessions Kit's element sits under the host's own bar: no band under a bar of ours, and the
+        // host's bar takes the name once the page's has gone.
+        ScreenScaffold(
+            title = if (headingGone || missing) barTitle else "",
+            onBack = { navController.popBackStack() },
+        ) { padding -> page(0.dp, Modifier.padding(padding)) }
+    } else {
+        // The page runs up under the status bar, the band edge to edge behind the bar.
+        UnderStatusBar(Modifier.fillMaxSize()) { statusBarInset ->
+            Box(Modifier.fillMaxSize().background(brand.surfaceSecondaryBackground)) {
+                page(statusBarInset + SessionCoverBarHeight, Modifier)
+                SessionPageBar(
+                    statusBarInset = statusBarInset,
+                    takesOver = headingGone || missing,
+                    overPhoto = leadsWithCover,
+                    reduceMotion = reduceMotion,
+                    onBack = { navController.popBackStack() },
+                    onShare = null,
+                    backLabel = stringResource(R.string.common_back),
+                    pill = { SessionBarPill(business, chrome?.iconUrl, barTitle, runLine) },
+                    modifier = Modifier.align(Alignment.TopCenter),
+                )
             }
         }
     }
@@ -627,11 +738,54 @@ private fun ProductionShowtimes(shown: Production, formatters: DateFormatters, n
             compact = true,
         )
     } else {
-        SessionsCard(Modifier.fillMaxWidth(), padding = Spacing.md) {
-            Column {
-                shown.showtimes.forEach { showtime ->
-                    key(showtime.id.raw) {
-                        ShowtimeRow(showtime, formatters) { navController.navigate(Routes.session(showtime.id.raw)) }
+        PerformanceSchedule(shown.showtimes, formatters.zone) { navController.navigate(Routes.session(it.id.raw)) }
+    }
+}
+
+/**
+ * A production's performances as a box office prints them — the web's `ShowtimeSchedule`: grouped
+ * by month under an overline ("DECEMBER"), one card per month, a row per day led by its date tile.
+ * A day with one performance is a plain row to open: its time as the title, what is left as a tag
+ * when it is scarce or gone (a sold-out row dimmed), its access features under it, and a chevron.
+ * A day with several shows its times as chips, each opening its own performance, each with its note.
+ */
+@Composable
+private fun PerformanceSchedule(showtimes: List<ShowtimeSummary>, zone: ZoneId, onOpen: (ShowtimeSummary) -> Unit) {
+    val brand = LocalBrandTheme.current
+    val locale = LocalConfiguration.current.locales[0]
+    val months = remember(showtimes, zone) {
+        showtimes
+            .groupBy { it.startAt.atZone(zone).toLocalDate() }
+            .entries
+            .groupBy { YearMonth.from(it.key) }
+    }
+    val thisYear = remember(zone) { YearMonth.now(zone).year }
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
+        months.forEach { (month, days) ->
+            key(month) {
+                val pattern = remember(locale, month.year == thisYear) {
+                    DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, if (month.year == thisYear) "LLLL" else "LLLLy"), locale)
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    Text(
+                        pattern.format(month).uppercase(locale),
+                        style = SessionsType.captionStrong,
+                        color = brand.surfacePrimaryTextSubdued,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    SessionsCard(Modifier.fillMaxWidth(), padding = Spacing.md) {
+                        Column {
+                            days.forEachIndexed { index, (_, performances) ->
+                                key(performances.first().id.raw) {
+                                    if (index > 0) HorizontalDivider(color = brand.surfacePrimaryBorder.copy(alpha = 0.6f))
+                                    if (performances.size == 1) {
+                                        PerformanceDayRow(performances.first(), zone, onOpen)
+                                    } else {
+                                        PerformanceDayChips(performances, zone, onOpen)
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -639,20 +793,115 @@ private fun ProductionShowtimes(shown: Production, formatters: DateFormatters, n
     }
 }
 
-/** The production page's loading state: poster and facts, synopsis, and the showtimes card. */
+/** A time a visitor scans down the list for: the row's strong weight with even figures. */
+private val ScheduleTimeStyle @Composable get() = SessionsType.rowTitleStrong.copy(fontFeatureSettings = "tnum")
+
+/** A day's one performance: a plain navigation row. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ProductionSkeleton() {
+private fun PerformanceDayRow(showtime: ShowtimeSummary, zone: ZoneId, onOpen: (ShowtimeSummary) -> Unit) {
     val brand = LocalBrandTheme.current
-    Column(
-        Modifier.fillMaxWidth().padding(Spacing.lg),
-        verticalArrangement = Arrangement.spacedBy(Spacing.xl),
+    val time = remember(showtime.startAt, zone) { DateFormatters(zone.id).time(showtime.startAt) }
+    val note = availabilityLabel(showtime)
+    val access = showtime.accessibility.map { accessibilityLabel(it) }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clickable(role = Role.Button) { onOpen(showtime) }
+            .padding(vertical = Spacing.sm)
+            // Sold out: still opens (to join a waitlist or look), but reads as spent.
+            .alpha(if (showtime.soldOut) 0.6f else 1f),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
-        // The poster, name and dates wait in the page's large header.
-        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            SkeletonText(16, SessionsType.caption)
-            SkeletonText(10, SessionsType.caption)
+        DateTile(showtime.startAt, zone)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+            ) {
+                Text(time, style = ScheduleTimeStyle, color = brand.surfacePrimaryText, modifier = Modifier.align(Alignment.CenterVertically))
+                note?.let {
+                    Box(Modifier.align(Alignment.CenterVertically)) {
+                        StatusBadge(it, if (showtime.soldOut) StatusTone.Neutral else StatusTone.Warning, singleLine = true)
+                    }
+                }
+            }
+            if (access.isNotEmpty()) {
+                Text(access.joinToString(" · "), style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued)
+            }
         }
-        SkeletonText(36, SessionsType.rowSubtitle, lines = 3)
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = brand.surfacePrimaryTextSubdued)
+    }
+}
+
+/** A day with several performances: its date tile, then each time as a pill that opens it. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PerformanceDayChips(performances: List<ShowtimeSummary>, zone: ZoneId, onOpen: (ShowtimeSummary) -> Unit) {
+    val brand = LocalBrandTheme.current
+    val formatters = remember(zone) { DateFormatters(zone.id) }
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = Spacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+    ) {
+        DateTile(performances.first().startAt, zone)
+        FlowRow(
+            Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+        ) {
+            performances.forEach { showtime ->
+                key(showtime.id.raw) {
+                    val note = availabilityLabel(showtime)
+                    val detail = listOfNotNull(note) + showtime.accessibility.map { accessibilityLabel(it) }
+                    Column(
+                        Modifier
+                            .heightIn(min = 44.dp)
+                            .clip(brand.radii.roundShape)
+                            .border(BorderStroke(1.dp, brand.surfacePrimaryBorder), brand.radii.roundShape)
+                            .clickable(role = Role.Button) { onOpen(showtime) }
+                            .alpha(if (showtime.soldOut) 0.6f else 1f)
+                            .padding(horizontal = Spacing.md, vertical = Spacing.xs),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Text(formatters.time(showtime.startAt), style = ScheduleTimeStyle, color = brand.surfacePrimaryText)
+                        if (detail.isNotEmpty()) {
+                            Text(
+                                detail.joinToString(" · "),
+                                style = SessionsType.caption,
+                                color = when {
+                                    note == null || showtime.soldOut -> brand.surfacePrimaryTextSubdued
+                                    else -> brand.warning
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The production page's loading state: the band held under the bar, the name and run, the facts,
+ * the synopsis and the showtimes card.
+ */
+@Composable
+private fun ProductionSkeleton(barBottom: Dp) {
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = Spacing.lg),
+        verticalArrangement = Arrangement.spacedBy(Spacing.lg),
+    ) {
+        SessionPhotoBand(url = null, placeholderUrl = null, thumbHash = null, topInset = barBottom, effects = null, modifier = Modifier.bleed(Spacing.lg))
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            SkeletonText(16, SessionsType.heroTitle)
+            SkeletonText(22, SessionsType.rowSubtitle)
+        }
+        SkeletonText(16, SessionsType.caption)
+        SkeletonText(40, SessionsType.rowSubtitle, lines = 4)
         SectionHeader(stringResource(R.string.showtimes_showtimes))
         SessionsCard(Modifier.fillMaxWidth(), padding = Spacing.md) {
             Column {

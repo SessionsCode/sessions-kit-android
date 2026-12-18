@@ -484,7 +484,7 @@ internal fun BillingLineupDto.toBillingLineup() = Lineup(
     val individualRegistrationPriceTiers: List<DetailPriceTierDto> = emptyList(),
     val business: DetailBusinessDto? = null,
     val coverImage: DetailArtworkDto? = null,
-    /** Portrait key art, which the Share sheet's card shows whole. */
+    /** Portrait key art: whole in the page's band, and on the Share sheet's card. */
     val posterImage: DetailArtworkDto? = null,
 )
 
@@ -730,6 +730,8 @@ internal fun SessionDetailDto.toDetail(): SessionDetail {
         description = activity?.description,
         coverImageUrl = activity?.coverImage?.url,
         coverThumbHash = activity?.coverImage?.thumbhash,
+        posterImageUrl = activity?.posterImage?.url,
+        posterThumbHash = activity?.posterImage?.thumbhash,
         price = PriceFacts(
             // Each priced per person; a group rate only counts when nothing is sold singly.
             tickets = prices.filter { it.selection == "chosen" && it.onSale }.map { QuotableTicket(it.effectiveAmount, it.quantityStep) },

@@ -11,6 +11,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import website.sessions.core.design.BrandColorScheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -66,7 +72,6 @@ import website.sessions.buyer.R
 import website.sessions.buyer.app.AppPhase
 import website.sessions.buyer.app.Deps
 import website.sessions.buyer.app.SignInIntent
-import website.sessions.core.design.ButtonVariant
 import website.sessions.core.design.LocalBrandTheme
 import website.sessions.core.design.SessionsButton
 import website.sessions.core.design.SessionsType
@@ -304,18 +309,53 @@ internal fun AvailabilityAlertSheet(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.lg).padding(bottom = Spacing.xl),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
-            Text(
-                // Opened by My alerts' Update, it says so; new, it repeats its trigger.
-                stringResource(
-                    when {
-                        existing != null -> R.string.alerts_update_heading
-                        signUps -> R.string.signups_alert_heading
-                        else -> R.string.alerts_sessions_heading
-                    },
-                ),
-                style = SessionsType.sectionTitle,
-                color = brand.surfacePrimaryText,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    // Opened by My alerts' Update, it says so; new, it repeats its trigger.
+                    stringResource(
+                        when {
+                            existing != null -> R.string.alerts_update_heading
+                            signUps -> R.string.signups_alert_heading
+                            else -> R.string.alerts_sessions_heading
+                        },
+                    ),
+                    style = SessionsType.sectionTitle,
+                    color = brand.surfacePrimaryText,
+                    modifier = Modifier.weight(1f).semantics { heading() },
+                )
+                // An alert that exists can go: Delete is the header's ⋮ menu's End item, last and
+                // red, never a button under Save. It confirms before anything is deleted.
+                if (existing != null) {
+                    var menuOpen by remember { mutableStateOf(false) }
+                    Box {
+                        IconButton(onClick = { menuOpen = true }) {
+                            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.common_more_actions), tint = brand.surfacePrimaryTextSubdued)
+                        }
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, containerColor = brand.surfacePrimaryBackground) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.alerts_delete), color = brand.critical) },
+                                leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null, tint = brand.critical) },
+                                onClick = {
+                                    menuOpen = false
+                                    confirm.request(
+                                        ConfirmationRequest(
+                                            title = deleteHeading,
+                                            message = deleteBody,
+                                            confirmLabel = deleteLabel,
+                                            successMessage = deleted,
+                                            failureMessage = deleteFailed,
+                                            illustration = ConfirmIllustrationKind.Delete,
+                                        ) {
+                                            repo.deleteAlert(existing.id)?.let { throw UserFacingException(it) }
+                                            onSaved(null, null)
+                                        },
+                                    )
+                                },
+                            )
+                        }
+                    }
+                }
+            }
             if (context.activityName.isNotBlank()) {
                 Text(context.activityName, style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued)
             }
@@ -473,27 +513,6 @@ internal fun AvailabilityAlertSheet(
                     }
                 },
             )
-            if (existing != null) {
-                SessionsButton(
-                    text = stringResource(R.string.alerts_delete),
-                    variant = ButtonVariant.Destructive,
-                    onClick = {
-                        confirm.request(
-                            ConfirmationRequest(
-                                title = deleteHeading,
-                                message = deleteBody,
-                                confirmLabel = deleteLabel,
-                                successMessage = deleted,
-                                failureMessage = deleteFailed,
-                                illustration = ConfirmIllustrationKind.Delete,
-                            ) {
-                                repo.deleteAlert(existing.id)?.let { throw UserFacingException(it) }
-                                onSaved(null, null)
-                            },
-                        )
-                    },
-                )
-            }
         }
     }
 

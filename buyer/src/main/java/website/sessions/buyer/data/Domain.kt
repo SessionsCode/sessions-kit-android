@@ -388,6 +388,12 @@ data class SessionDetail(
     val coverImageUrl: String? = null,
     /** The cover photo's ThumbHash: the whole blurred picture while the photo loads. */
     val coverThumbHash: String? = null,
+    /**
+     * A show's upright key art (`Activity.posterImage`), which stands whole in front of
+     * [coverImageUrl] blurred in the page's band; as the server sends it (it may be host-relative).
+     */
+    val posterImageUrl: String? = null,
+    val posterThumbHash: String? = null,
     /** What the session costs, for the price row that leads its facts. */
     val price: PriceFacts,
     val status: String?,

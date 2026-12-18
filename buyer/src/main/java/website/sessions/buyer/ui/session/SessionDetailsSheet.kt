@@ -183,10 +183,8 @@ internal fun SessionDetailsSheet(
     dateLine: String,
     /** "Thu, Dec 10 · 7:00 PM": the pill's second line once the heading has gone. */
     whenLine: String?,
-    coverUrl: String?,
-    coverThumbHash: String?,
-    /** An event's poster: drawn whole, at its own shape. */
-    posterWhole: Boolean,
+    /** The page's band: the class's photo, or a show's poster whole in front of its photo. */
+    cover: CoverArt?,
     business: String?,
     iconUrl: String?,
     staff: List<SessionStaffPerson>,
@@ -219,7 +217,7 @@ internal fun SessionDetailsSheet(
         shape = brandSheetShape(),
         // The handle over the photo, which runs to the sheet's top edge, rather than in a band of
         // its own above it: light, as iPhone's grabber is over a photo, in either theme.
-        dragHandleOverContent = if (coverUrl != null) {
+        dragHandleOverContent = if (cover != null) {
             Color.White.copy(alpha = 0.75f)
         } else {
             brand.surfacePrimaryTextSubdued.copy(alpha = 0.4f)
@@ -231,11 +229,11 @@ internal fun SessionDetailsSheet(
                     .fillMaxWidth()
                     .verticalScroll(scroll)
                     .padding(horizontal = Spacing.lg)
-                    .padding(top = if (coverUrl == null) SessionDetailsBarHeight else 0.dp, bottom = Spacing.xl),
+                    .padding(top = if (cover == null) SessionDetailsBarHeight else 0.dp, bottom = Spacing.xl),
                 verticalArrangement = Arrangement.spacedBy(Spacing.lg),
             ) {
                 SessionHero(
-                    cover = coverUrl?.let { HeroCover(url = it, placeholderUrl = null, thumbHash = coverThumbHash, poster = posterWhole) },
+                    cover = cover?.heroCover(),
                     barBottom = 0.dp,
                     business = business,
                     iconUrl = iconUrl,

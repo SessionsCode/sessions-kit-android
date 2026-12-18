@@ -192,6 +192,7 @@ internal object HomeBlocksDocuments {
           event {
             id name type synopsis
             poster { url thumbhash aspectRatio }
+            coverImage { url thumbhash }
             runStartDate runEndDate venueName
             metadata { name values }
             minPriceCents maxPriceCents minPriceSetSize upcomingShowtimeCount

@@ -53,6 +53,9 @@ internal object ShowtimeDocuments {
           type
           synopsis
           poster { url thumbhash aspectRatio }
+          # The production photo: behind the poster in the production page's band, or the band
+          # itself when `poster` is this same photo (no key art).
+          coverImage { url thumbhash }
           runStartDate
           runEndDate
           venueName
@@ -109,6 +112,7 @@ data class Production(
     /** The activity type (`performance.theater`, `film.screening`, …). */
     val type: String? = null,
     val synopsis: String?,
+    /** The key art, else the production photo ([coverImageUrl] exactly when there is no key art). */
     val posterUrl: String?,
     val runStartDate: LocalDate?,
     val runEndDate: LocalDate?,
@@ -132,6 +136,10 @@ data class Production(
     val maxPriceCents: Int? = null,
     /** When every ticket type is sold in sets, how many the cheapest set holds; [minPriceCents] is then each person's. */
     val minPriceSetSize: Int? = null,
+    val posterThumbHash: String? = null,
+    /** The landscape production photo; null when there is none, or from a surface that doesn't select it. */
+    val coverImageUrl: String? = null,
+    val coverThumbHash: String? = null,
 ) {
     /** A single night: the whole upcoming run is the one listed showtime, so it reads as an event, not a run. */
     val isOneOff: Boolean get() = upcomingShowtimeCount == 1 && showtimes.size == 1
@@ -335,6 +343,8 @@ internal data class PerformanceFacts(
     val type: String? = null,
     val synopsis: String? = null,
     val poster: PosterDto? = null,
+    /** The production photo; [poster] is this same image when the show has no key art. */
+    val coverImage: PosterDto? = null,
     val runStartDate: String? = null,
     val runEndDate: String? = null,
     val venueName: String? = null,
@@ -400,7 +410,10 @@ class ShowtimesRepository(private val client: GraphQlClient, private val webOrig
     }
 
     /** Uploaded posters come back host-relative (`/assets/images/…`); an image loader needs the site's origin. */
-    private fun Production.withAbsolutePoster() = copy(posterUrl = HomeAssets.resolve(posterUrl, webOrigin))
+    private fun Production.withAbsolutePoster() = copy(
+        posterUrl = HomeAssets.resolve(posterUrl, webOrigin),
+        coverImageUrl = HomeAssets.resolve(coverImageUrl, webOrigin),
+    )
 }
 
 /** The page's showtimes blocks, plus the productions its featured-event blocks pin. */
@@ -418,6 +431,9 @@ fun ProductionDto.toDomain(): Production {
         type = type,
         synopsis = synopsis?.takeIf { it.isNotBlank() },
         posterUrl = poster?.url,
+        posterThumbHash = poster?.thumbhash,
+        coverImageUrl = coverImage?.url,
+        coverThumbHash = coverImage?.thumbhash,
         runStartDate = runStartDate?.let(::runDate),
         runEndDate = runEndDate?.let(::runDate),
         venueName = venueName,

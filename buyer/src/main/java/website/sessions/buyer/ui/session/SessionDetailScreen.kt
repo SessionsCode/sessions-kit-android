@@ -270,7 +270,7 @@ private fun SessionDetailContent(
     val loadedNow = status.valueOrNull
     val failed = status is LoadStatus.Failed
     val leadsWithCover = when {
-        loadedNow != null -> !loadedNow.isLeagueFixture && loadedNow.coverImageUrl != null
+        loadedNow != null -> !loadedNow.isLeagueFixture && loadedNow.coverArt() != null
         failed -> false
         else -> !vm.rowKnowsNoCover
     }
@@ -537,14 +537,8 @@ private fun SessionDetailContent(
                         val dateLine = eventLine ?: formatDayAndTime(detail.startAt, formatters.zone, locale)
                         val staff = detail.instructors.map { it.chipPerson() }
                         SessionHero(
-                            cover = detail.coverImageUrl?.takeIf { leadsWithCover }?.let { url ->
-                                HeroCover(
-                                    url = url,
-                                    placeholderUrl = vm.rowCover?.url,
-                                    thumbHash = detail.coverThumbHash ?: vm.rowCover?.thumbHash,
-                                    poster = eventLine != null,
-                                )
-                            },
+                            cover = detail.coverArt(rowThumbHash = vm.rowCover?.thumbHash)?.takeIf { leadsWithCover }
+                                ?.heroCover(placeholderUrl = vm.rowCover?.url),
                             barBottom = barBottom,
                             business = business,
                             iconUrl = chrome?.iconUrl,
@@ -756,6 +750,7 @@ private fun SessionDetailContent(
                             },
                             zone = formatters.zone,
                             sessionId = detail.id,
+                            keyArt = (detail.coverArt() as? CoverArt.Poster)?.poster,
                         )
 
                         detail.trailer?.let { trailer ->
@@ -770,9 +765,8 @@ private fun SessionDetailContent(
                                 // The page's own heading line: the day and the start time.
                                 dateLine = eventLine ?: formatDayAndTime(detail.startAt, formatters.zone, locale),
                                 whenLine = barWhen,
-                                coverUrl = detail.coverImageUrl?.takeIf { !detail.isLeagueFixture },
-                                coverThumbHash = detail.coverThumbHash ?: vm.rowCover?.thumbHash,
-                                posterWhole = eventLine != null,
+                                // It opens on the same band, so it reads as the same session, opened up.
+                                cover = detail.coverArt(rowThumbHash = vm.rowCover?.thumbHash)?.takeIf { !detail.isLeagueFixture },
                                 business = business,
                                 iconUrl = chrome?.iconUrl,
                                 staff = detail.instructors.map { it.chipPerson() },
@@ -1204,7 +1198,7 @@ private fun SessionDetailPreview(
             ) {
                 SessionHero(
                     cover = if (leadsWithCover) {
-                        HeroCover(url = null, placeholderUrl = preview?.cover?.url, thumbHash = preview?.cover?.thumbHash, poster = false)
+                        HeroCover(url = null, placeholderUrl = preview?.cover?.url, thumbHash = preview?.cover?.thumbHash)
                     } else {
                         null
                     },
@@ -1313,8 +1307,11 @@ internal data class HeroCover(
     /** The row's own smaller copy, drawn over the ThumbHash until the full photo arrives. */
     val placeholderUrl: String?,
     val thumbHash: String?,
-    /** An event's poster: drawn whole at its own shape, its existing treatment. */
-    val poster: Boolean,
+    /**
+     * A show's key art: it stands whole in front of the photo ([url], else itself), blurred, as
+     * the web's session sheet draws a performance ([PosterCoverArt]).
+     */
+    val keyArt: CoverArtImage? = null,
 )
 
 /**
@@ -1324,7 +1321,7 @@ internal data class HeroCover(
  * grows to meet the top.
  */
 @Composable
-private fun SessionPageColumn(
+internal fun SessionPageColumn(
     scroll: ScrollState,
     effects: SessionScrollEffects?,
     leadsWithCover: Boolean,
@@ -1352,8 +1349,8 @@ private fun SessionPageColumn(
 }
 
 /**
- * The top of the page: the photo edge to edge (an event's poster whole), then the business's mark
- * riding the photo's foot (above the title without a photo), the title, and the day and time with
+ * The top of the page: the photo edge to edge, then the business's mark riding the photo's foot
+ * (above the title without a photo) — a show's one-sheet, whole, in its place — the title, and the day and time with
  * who leads it beside it on one line where it fits, under it where it doesn't. Null values draw as
  * skeletons at their real sizes; [staff] null holds the chip's place. iPhone's `heading`.
  */
@@ -1376,12 +1373,10 @@ internal fun SessionHero(
     reduceMotion: Boolean,
 ) {
     val brand = LocalBrandTheme.current
-    val cropped = cover != null && !cover.poster
-    if (cover != null && cover.poster && cover.url != null) {
-        // An event's poster carries its own printed title and credits: the poster whole, the title
-        // and when under it.
-        SessionCover(cover.url, null, null, topInset = barBottom, modifier = Modifier.bleed(Spacing.lg), showsWhole = true)
-    } else if (cover != null) {
+    val cropped = cover != null
+    if (cover != null) {
+        // Every session takes the photo band: its photo (a show's production photo), else a show's
+        // one-sheet blurred. The one-sheet itself is the band's mark, below.
         SessionPhotoBand(
             url = cover.url,
             placeholderUrl = cover.placeholderUrl,
@@ -1389,6 +1384,7 @@ internal fun SessionHero(
             topInset = barBottom,
             effects = effects,
             modifier = Modifier.bleed(Spacing.lg),
+            keyArt = cover.keyArt,
         )
     }
     // The title finishes fading once the bar has taken it, so it never reads twice.
@@ -1398,7 +1394,19 @@ internal fun SessionHero(
         label = "session-heading-handoff",
     )
     Column(Modifier.fillMaxWidth()) {
-        if (business != null) {
+        val keyArt = cover?.keyArt
+        if (keyArt != null) {
+            // A show's one-sheet in the avatar's place: taller, so lifted further, its foot as far
+            // below the band as the avatar's, so the heading keeps its place.
+            PosterMark(
+                keyArt,
+                Modifier
+                    .liftedBy(PosterMarkHeight + SessionMarkRing * 2 - (SessionMarkSize / 2 + SessionMarkRing) + Spacing.lg)
+                    .coverWordsScrollFade(effects, trailing = SessionMarkSize + 6.dp + Spacing.xs * 2)
+                    .padding(bottom = Spacing.xs),
+            )
+            Spacer(Modifier.height(Spacing.xs))
+        } else if (business != null) {
             SessionBusinessMark(
                 business,
                 iconUrl,
@@ -1431,8 +1439,9 @@ internal fun SessionHero(
             } else {
                 Text(title, style = SessionsType.heroTitle, color = brand.surfacePrimaryText, modifier = Modifier.semantics { heading() })
             }
-            // The day, and who leads it beside it: one line where it fits.
-            FlowRow(
+            // The day, and who leads it beside it: one line where it fits. Nothing at all when
+            // there is neither (a run with no dates and no one billed).
+            if (dateLine?.isEmpty() != true || staff?.isEmpty() != true) FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(Spacing.md),
                 verticalArrangement = Arrangement.spacedBy(Spacing.sm),
             ) {
@@ -1521,6 +1530,8 @@ private fun MoreSection(
     /** The business's clock and the session the page is about: an instructor row's peek lists their next sessions. */
     zone: ZoneId = ZoneId.systemDefault(),
     sessionId: Id? = null,
+    /** A show's key art: its "All performances" row leads with the poster, not the business's mark. */
+    keyArt: CoverArtImage? = null,
 ) {
     val mark: (@Composable () -> Unit)? = business?.let { name -> { SessionMoreMark(name, iconUrl) } }
     val facts = buildList {
@@ -1533,7 +1544,9 @@ private fun MoreSection(
             val label = (other as? SessionOtherDates.Performances)?.let {
                 stringResource(R.string.showtimes_all_performances_label, it.name)
             }
-            add(SessionFact("dates", Icons.Outlined.CalendarMonth, AnnotatedString(title), onClick = { onOpenOther(other) }, contentDescription = label, leading = mark))
+            // A show's run is the show: its poster leads the row, as the band's mark does.
+            val lead: (@Composable () -> Unit)? = keyArt?.takeIf { other is SessionOtherDates.Performances }?.let { art -> { PosterThumb(art) } } ?: mark
+            add(SessionFact("dates", Icons.Outlined.CalendarMonth, AnnotatedString(title), onClick = { onOpenOther(other) }, contentDescription = label, leading = lead))
         }
         if (other == null && heldDates) {
             add(SessionFact("dates", Icons.Outlined.CalendarMonth, AnnotatedString(stringResource(R.string.session_more_of, heldTitle)), placeholder = true, leading = mark))

@@ -2,6 +2,7 @@ package website.sessions.buyer.ui.appointments
 
 import androidx.compose.runtime.saveable.rememberSaveable
 import website.sessions.core.design.SessionsModalBottomSheet
+import website.sessions.core.util.listedNames
 import website.sessions.core.util.suspendRunCatching
 import website.sessions.core.graphql.fromResponseCache
 import website.sessions.core.graphql.cachingResponses
@@ -507,7 +508,7 @@ fun BookingList(activities: List<BookableActivity>, navController: NavController
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                         Text(activity.name, style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText)
                         if (activity.practitioners.isNotEmpty()) {
-                            Text(activity.practitioners.joinToString { it.name }, style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued, maxLines = 1)
+                            Text(listedNames(activity.practitioners.map { it.name }, narrow = true), style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued, maxLines = 1)
                         }
                         pricingSummary(activity)?.let {
                             Text(it, style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued)
@@ -632,7 +633,7 @@ fun AppointmentBookingScreen(
                     }
                     if (s.activity.practitioners.isNotEmpty()) {
                         Text(
-                            stringResource(R.string.appointments_with, s.activity.practitioners.joinToString { it.name }),
+                            stringResource(R.string.appointments_with, listedNames(s.activity.practitioners.map { it.name })),
                             style = SessionsType.rowTitle,
                             color = brand.surfacePrimaryText,
                         )

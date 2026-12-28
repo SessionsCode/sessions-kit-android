@@ -35,6 +35,7 @@ import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.ui.graphics.vector.ImageVector
 import website.sessions.buyer.data.ScheduleRoom
 import website.sessions.buyer.data.ScheduleHolding
+import website.sessions.core.util.listedNames
 import website.sessions.core.vocabulary.LocalVocabulary
 import website.sessions.core.vocabulary.VocabularyTerm
 import androidx.compose.foundation.layout.widthIn
@@ -849,7 +850,7 @@ internal fun ScheduleRowLayout(
                         }
                         Spacer(Modifier.width(Spacing.xs))
                         Text(
-                            instructors.joinToString(", ") { it.name },
+                            listedNames(instructors.map { it.name }, narrow = true),
                             style = SessionsType.caption,
                             color = brand.surfacePrimaryTextSubdued,
                         )
@@ -1073,7 +1074,8 @@ private fun SchedulePartyChip(party: ScheduleParty) {
     val brand = LocalBrandTheme.current
     val places = pluralStringResource(R.plurals.schedule_party_places, party.places, party.places)
     val names = party.guests.map { it.name }.filter { it.isNotBlank() }
-    val spoken = if (names.isEmpty()) places else "$places: ${names.joinToString(", ")}"
+    val listed = listedNames(names)
+    val spoken = if (names.isEmpty()) places else "$places: $listed"
     val named = party.guests.filter { it.name.isNotBlank() || it.imageUrl != null }
     Row(
         Modifier

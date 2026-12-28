@@ -64,6 +64,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Animatable
+import website.sessions.core.util.listedNames
 import website.sessions.core.util.rethrowIfCancellation
 import website.sessions.buyer.ui.util.businessCurrency
 import androidx.annotation.StringRes
@@ -7112,7 +7113,8 @@ private fun BookingSummaryCard(detail: BookableSession, formatters: DateFormatte
     val origin = Deps.current.origin
     val brand = LocalBrandTheme.current
     val backLabel = stringResource(R.string.session_booking_summary_back)
-    val with = detail.staff.map { it.name }.takeIf { it.isNotEmpty() }?.let { bookingSummaryWith(it.joinToString(", ")) }
+    val staffNames = listedNames(detail.staff.map { it.name })
+    val with = staffNames.takeIf { detail.staff.isNotEmpty() }?.let { bookingSummaryWith(it) }
     // android-core's card, from plain values: the staff Booking screen draws the same one.
     website.sessions.core.design.BookingSummaryCard(
         title = detail.title,

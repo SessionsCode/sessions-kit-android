@@ -1,5 +1,7 @@
 package website.sessions.buyer.ui.session
 
+import website.sessions.core.util.listedNames
+import website.sessions.core.util.stringsLocale
 import website.sessions.core.vocabulary.SessionTerm
 import website.sessions.core.vocabulary.LocalVocabulary
 import website.sessions.core.vocabulary.Vocabulary
@@ -109,7 +111,6 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.material.icons.outlined.PersonAdd
-import androidx.compose.ui.platform.LocalConfiguration
 import website.sessions.buyer.data.absoluteAssetUrl
 import website.sessions.buyer.ui.util.businessCurrency
 import androidx.compose.material.icons.outlined.HowToReg
@@ -386,14 +387,13 @@ fun bookedPartyLine(admissions: Int, seatLabels: List<String>, tickets: Boolean)
 @Composable
 fun addedGuestsWords(): AddedGuestsWords {
     val resources = LocalContext.current.resources
-    val locale = LocalConfiguration.current.locales[0]
+    val locale = stringsLocale()
     return remember(resources, locale) {
-        val formatter = android.icu.text.ListFormatter.getInstance(locale)
         AddedGuestsWords(
             added = { resources.getString(R.string.booking_added_guests, it) },
             guests = { resources.getQuantityString(R.plurals.booking_added_guests_unnamed, it, it) },
             others = { resources.getQuantityString(R.plurals.booking_added_guests_others, it, it) },
-            join = { formatter.format(it) },
+            join = { listedNames(it, locale) },
             guestNumber = { resources.getString(R.string.session_booking_party_guest, it) },
             you = resources.getString(R.string.check_in_you),
             codes = { resources.getQuantityString(R.plurals.check_in_codes_count, it, it) },

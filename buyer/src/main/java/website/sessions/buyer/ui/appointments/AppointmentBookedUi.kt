@@ -56,6 +56,7 @@ import website.sessions.core.design.Spacing
 import website.sessions.core.design.StatusBadge
 import website.sessions.core.design.StatusTone
 import website.sessions.core.design.initials
+import website.sessions.core.util.listedNames
 
 // The appointment sheet in the session sheet's design (the web's `AppointmentBookedView`, iPhone's
 // `AppointmentBookedViews.swift`): the details step leads with the class booking flow's summary
@@ -69,7 +70,8 @@ import website.sessions.core.design.initials
 @Composable
 internal fun AppointmentSummaryCard(activity: BookableActivity, whenLabel: String?) {
     val names = activity.practitioners.map { it.name }
-    val with = names.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.appointments_summary_with, localizedList(it)) }
+    val listed = listedNames(names)
+    val with = names.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.appointments_summary_with, listed) }
     BookingSummaryCard(
         title = activity.name,
         whenLine = whenLabel.orEmpty(),
@@ -79,14 +81,6 @@ internal fun AppointmentSummaryCard(activity: BookableActivity, whenLabel: Strin
         businessIconUrl = activity.businessIconUrl,
     )
 }
-
-/** "A and B", in the person's language where the platform can say it (API 33+). */
-private fun localizedList(names: List<String>): String =
-    if (Build.VERSION.SDK_INT >= 33) {
-        android.icu.text.ListFormatter.getInstance().format(names)
-    } else {
-        names.joinToString(", ")
-    }
 
 /**
  * The booked appointment: the time with its status tag, who it is with, the booking's headline

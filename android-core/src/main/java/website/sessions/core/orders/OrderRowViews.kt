@@ -1,6 +1,5 @@
 package website.sessions.core.orders
 
-import android.icu.text.ListFormatter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -53,7 +52,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -66,6 +64,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import website.sessions.core.util.listedNames
+import website.sessions.core.util.stringsLocale
 import website.sessions.core.R
 import website.sessions.core.design.Avatar
 import website.sessions.core.design.BookingPeopleLead
@@ -94,18 +94,17 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import java.util.Locale
 
-/** [OrderTitleCopy] from the core string table, in the device's locale. */
+/** [OrderTitleCopy] from the core string table, its lists in the strings' language. */
 @Composable
 fun rememberOrderTitleCopy(): OrderTitleCopy {
     val context = LocalContext.current
-    val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+    val locale = stringsLocale()
     return remember(context, locale) {
         object : OrderTitleCopy {
             override fun quantity(quantity: Int, name: String) = context.getString(R.string.orders_item_with_quantity, quantity, name)
             override fun list(items: List<String>) =
-                if (items.size <= 1) items.firstOrNull().orEmpty() else ListFormatter.getInstance(locale).format(items)
+                if (items.size <= 1) items.firstOrNull().orEmpty() else listedNames(items, locale)
         }
     }
 }

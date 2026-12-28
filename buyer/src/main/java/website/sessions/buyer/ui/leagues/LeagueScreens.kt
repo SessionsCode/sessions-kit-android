@@ -1,5 +1,6 @@
 package website.sessions.buyer.ui.leagues
 
+import website.sessions.core.util.listedNames
 import website.sessions.core.design.SessionsModalBottomSheet
 import website.sessions.buyer.ui.LocalBusiness
 import website.sessions.buyer.ui.alerts.SignUpsAlertButton
@@ -10,7 +11,6 @@ import java.time.ZoneId
 import website.sessions.core.util.localizedFormatter
 import website.sessions.core.util.businessZone
 import android.content.Intent
-import android.icu.text.ListFormatter
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
@@ -822,7 +822,7 @@ private fun LeagueSchedule(
                 if (run != null) {
                     val nights = fixtures.slice(run.indices).mapNotNull { it.startAt }
                         .distinctBy(formatters::dayKey).map(night::format)
-                    RoundHeader(run.round, nights.takeIf { it.isNotEmpty() }?.let { ListFormatter.getInstance(LocalConfiguration.current.locales[0]).format(it) })
+                    RoundHeader(run.round, nights.takeIf { it.isNotEmpty() }?.let { listedNames(it) })
                     roundNamesTheDay = nights.size == 1
                 }
                 val newDay = index == 0 || fixtures[index - 1].startAt?.let(formatters::dayKey) != day

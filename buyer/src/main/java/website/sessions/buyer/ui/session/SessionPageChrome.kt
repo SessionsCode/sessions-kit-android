@@ -1,6 +1,5 @@
 package website.sessions.buyer.ui.session
 
-import android.icu.text.ListFormatter
 import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -80,7 +79,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -115,6 +113,7 @@ import website.sessions.core.design.brandSheetShape
 import website.sessions.core.design.initials
 import website.sessions.core.design.sessionsImageLoader
 import website.sessions.core.design.skeletonShimmer
+import website.sessions.core.util.listedNames
 
 // The session page's chrome, the Android twin of iPhone's (#6769): the photo
 // edge to edge under the bar, the business's mark riding its foot, the title
@@ -499,13 +498,6 @@ internal data class SessionStaffPerson(
     val bio: String? = null,
     val upcoming: List<website.sessions.buyer.data.StaffSessionRef> = emptyList(),
 )
-
-/** The names as the locale lists them: "Noor Haddad and Priya Anand". */
-@Composable
-internal fun listedNames(names: List<String>): String {
-    val locale = LocalConfiguration.current.locales[0]
-    return remember(names, locale) { ListFormatter.getInstance(locale).format(names) }
-}
 
 /** The faces shown before the rest go unshown: two overlap cleanly. */
 private const val STAFF_CHIP_FACES = 2

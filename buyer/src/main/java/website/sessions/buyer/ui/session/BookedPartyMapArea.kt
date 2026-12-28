@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import website.sessions.core.design.SessionsModalBottomSheet
 import website.sessions.core.design.SessionsType
 import website.sessions.core.design.Spacing
+import website.sessions.core.util.listedNames
 import website.sessions.core.design.brandSheetShape
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -210,7 +211,8 @@ internal fun BookedPartyMapArea(
             loaded != null -> {
                 val party = BookedParty.of(booking, managed, viewer, loaded, container.origin, you, saysSeats, guests)
                 val places = PartyPlaces.label(party.labels, party.seat, words)
-                val description = listOfNotNull(places, party.occupants.values.joinToString(", ") { it.name }.ifEmpty { null }).joinToString(", ")
+                val occupants = listedNames(party.occupants.values.map { it.name })
+                val description = listOfNotNull(places, occupants.ifEmpty { null }).joinToString(", ")
                 // A close-up of the party's corner of the room; a tap anywhere on it opens the
                 // whole room, as the web's booked card does.
                 Peekable(preview = {

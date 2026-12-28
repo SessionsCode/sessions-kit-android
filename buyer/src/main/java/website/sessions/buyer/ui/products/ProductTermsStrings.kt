@@ -1,14 +1,14 @@
 package website.sessions.buyer.ui.products
 
 import android.content.res.Resources
-import android.icu.text.ListFormatter
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.core.os.ConfigurationCompat
 import website.sessions.buyer.R
 import website.sessions.buyer.data.ProductTermsStrings
+import website.sessions.core.util.listedNames
+import website.sessions.core.util.stringsLocale
 import java.util.Locale
 
 /** [ProductTermsStrings] in the person's language, for `productTermsRows(…, strings = …)`. */
@@ -16,8 +16,9 @@ import java.util.Locale
 fun localizedProductTermsStrings(): ProductTermsStrings {
     val resources = LocalContext.current.resources
     val configuration = LocalConfiguration.current
-    val locale = ConfigurationCompat.getLocales(configuration)[0] ?: Locale.getDefault()
-    return remember(resources, configuration) { ResourceTermsStrings(resources, locale) }
+    // The list's "and" in the language the terms' own strings are drawn in.
+    val locale = stringsLocale()
+    return remember(resources, configuration, locale) { ResourceTermsStrings(resources, locale) }
 }
 
 private class ResourceTermsStrings(private val res: Resources, private val locale: Locale) : ProductTermsStrings {
@@ -41,5 +42,5 @@ private class ResourceTermsStrings(private val res: Resources, private val local
     }
     override fun amountOff(amount: String) = res.getString(R.string.terms_amount_off, amount)
     override fun percentOff(percent: Int) = res.getString(R.string.terms_percent_off, percent)
-    override fun joinAnd(items: List<String>): String = ListFormatter.getInstance(locale).format(items)
+    override fun joinAnd(items: List<String>): String = listedNames(items, locale)
 }

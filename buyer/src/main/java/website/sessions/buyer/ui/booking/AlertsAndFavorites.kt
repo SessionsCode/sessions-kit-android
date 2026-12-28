@@ -65,6 +65,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import website.sessions.core.util.localizedFormatter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -100,8 +101,6 @@ import website.sessions.buyer.data.AvailabilityAlert
 import website.sessions.buyer.data.BookingManagementRepository
 import java.time.DayOfWeek
 import java.time.LocalTime
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import java.time.format.TextStyle
 import java.util.Locale
 
@@ -537,7 +536,7 @@ private fun whenPhrase(days: Set<String>, preset: TimePreset, from: Int, until: 
 }
 
 private fun clock(minutes: Int): String =
-    LocalTime.of(minutes / 60, minutes % 60).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
+    LocalTime.of(minutes / 60, minutes % 60).format(localizedFormatter("jmm"))
 
 @Composable
 private fun Label(text: String) {
@@ -597,7 +596,12 @@ object FavoriteInstructors {
 
 /** A heart that adds an instructor to the viewer's favourites, or takes them off. */
 @Composable
-fun FavoriteInstructorButton(staffId: Id, name: String) {
+fun FavoriteInstructorButton(
+    staffId: Id,
+    name: String,
+    /** Beside a big avatar (the staff sheet's header): the business home's tinted round ([ProfileHeart]). */
+    onProfile: Boolean = false,
+) {
     val container = Deps.current
     val repo = container.bookingManagement
     val phase by container.session.phase.collectAsState()
@@ -618,19 +622,73 @@ fun FavoriteInstructorButton(staffId: Id, name: String) {
             if (error != null) toasts.show(error.ifBlank { generic }, tone = Toast.Tone.Critical) else toasts.show(if (adding) added else removed)
         }
     }
-    IconButton(onClick = {
+    val onClick: () -> Unit = {
         if (signedIn) toggle() else container.session.requestSignIn(SignInIntent.Browse) {
             scope.launch {
                 FavoriteInstructors.load(repo, force = true)
                 toggle()
             }
         }
-    }) {
+    }
+    val description = stringResource(if (on) R.string.favorites_remove else R.string.favorites_add)
+    if (onProfile) {
+        ProfileHeart(on, description, onClick)
+        return
+    }
+    IconButton(onClick = onClick) {
         Icon(
             if (on) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-            contentDescription = stringResource(if (on) R.string.favorites_remove else R.string.favorites_add),
+            contentDescription = description,
             tint = if (on) brand.accent else brand.surfacePrimaryTextSubdued,
         )
+    }
+}
+
+/**
+ * A profile header's heart, beside its mark: a soft round in the accent's tint, the heart in the
+ * accent's text colour — outlined at rest, filled once favourited, popping as it fills. The web's
+ * `FavoriteToggle appearance="tinted"`, iOS's `.profile` style; the business home's and the staff
+ * sheet's alike.
+ */
+@Composable
+private fun ProfileHeart(on: Boolean, description: String, onClick: () -> Unit) {
+    val brand = LocalBrandTheme.current
+    // Favouriting pops the heart: it squashes, springs past full size and settles (instant
+    // with animations off, as the animator scale sets every Compose animation's length).
+    val pop = remember { Animatable(1f) }
+    var wasOn by remember { mutableStateOf(on) }
+    LaunchedEffect(on) {
+        if (on && !wasOn) {
+            pop.snapTo(0.7f)
+            pop.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = Spring.StiffnessMedium))
+        }
+        wasOn = on
+    }
+    // A 12% tint all but vanishes on a near-black page; a touch more, as the tag beside it.
+    val tint = if (brand.colorScheme == BrandColorScheme.Dark) 0.18f else 0.12f
+    // The 30dp round is what shows; the press is a full 48dp around it (round 2's rule 15), never
+    // left to hit testing's widening, which gives way to whatever sits beside it.
+    Box(
+        Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .size(30.dp)
+                .clip(CircleShape)
+                .background(brand.accent.copy(alpha = tint)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                if (on) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                contentDescription = description,
+                tint = brand.accentText,
+                modifier = Modifier.size(17.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value },
+            )
+        }
     }
 }
 
@@ -702,35 +760,7 @@ fun FavoriteBusinessButton(
     val icon = if (on) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder
     val description = stringResource(if (on) R.string.favorites_remove else R.string.favorites_add)
     if (onProfile) {
-        // Favouriting pops the heart: it squashes, springs past full size and settles (instant
-        // with animations off, as the animator scale sets every Compose animation's length).
-        val pop = remember { Animatable(1f) }
-        var wasOn by remember { mutableStateOf(on) }
-        LaunchedEffect(on) {
-            if (on && !wasOn) {
-                pop.snapTo(0.7f)
-                pop.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = Spring.StiffnessMedium))
-            }
-            wasOn = on
-        }
-        // A 12% tint all but vanishes on a near-black page; a touch more, as the tag beside it.
-        val tint = if (brand.colorScheme == BrandColorScheme.Dark) 0.18f else 0.12f
-        Box(
-            Modifier
-                // Compose widens a small clickable's touch area to 48dp in hit testing.
-                .size(30.dp)
-                .clip(CircleShape)
-                .background(brand.accent.copy(alpha = tint))
-                .clickable(role = Role.Button, onClick = onClick),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                icon,
-                contentDescription = description,
-                tint = brand.accentText,
-                modifier = Modifier.size(17.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value },
-            )
-        }
+        ProfileHeart(on, description, onClick)
         return
     }
     IconButton(onClick = onClick) {

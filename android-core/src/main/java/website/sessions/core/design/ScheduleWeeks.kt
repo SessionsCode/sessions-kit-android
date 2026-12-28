@@ -55,7 +55,7 @@ data class ScheduleWeek<T>(val start: LocalDate, val days: List<Day<T>>) {
             items: List<T>,
             date: (T) -> Instant?,
             zone: ZoneId = ZoneId.systemDefault(),
-            firstDay: DayOfWeek = WeekFields.of(Locale.getDefault()).firstDayOfWeek,
+            firstDay: DayOfWeek = scheduleFirstDayOfWeek(Locale.getDefault()),
         ): List<ScheduleWeek<T>> {
             val weeks = mutableListOf<ScheduleWeek<T>>()
             var weekStart: LocalDate? = null
@@ -94,16 +94,40 @@ data class ScheduleWeek<T>(val start: LocalDate, val days: List<Day<T>>) {
     }
 }
 
+/**
+ * The first day of the week for the app's language, as web and iPhone pick it: from
+ * the language's likely region ("fr" → France → Monday, "en" → US → Sunday), not the
+ * device region, so one business's week reads the same on every client.
+ */
+fun scheduleFirstDayOfWeek(locale: Locale): DayOfWeek {
+    val language = locale.language.ifEmpty { return WeekFields.of(locale).firstDayOfWeek }
+    return try {
+        val likely = android.icu.util.ULocale.addLikelySubtags(android.icu.util.ULocale(language))
+        WeekFields.of(likely.toLocale()).firstDayOfWeek
+    } catch (_: Throwable) {
+        // Plain JVM unit tests have no android.icu.
+        WeekFields.of(locale).firstDayOfWeek
+    }
+}
+
 /** The first day of [day]'s week, on the locale's [firstDay]. */
-fun scheduleWeekStart(day: LocalDate, firstDay: DayOfWeek = WeekFields.of(Locale.getDefault()).firstDayOfWeek): LocalDate =
+fun scheduleWeekStart(day: LocalDate, firstDay: DayOfWeek = scheduleFirstDayOfWeek(Locale.getDefault())): LocalDate =
     day.with(TemporalAdjusters.previousOrSame(firstDay))
 
 /** Which week [start] is to [today]'s: 0 this week, 1 next, −1 last. */
 internal fun scheduleWeekOffset(start: LocalDate, today: LocalDate, firstDay: DayOfWeek): Long =
     ChronoUnit.WEEKS.between(scheduleWeekStart(today, firstDay), scheduleWeekStart(start, firstDay))
 
-/** "Dec 7 – 13", or "Dec 28 – Jan 3" across a month. */
+/** "Dec 7 – 13", or "Dec 28 – Jan 3" across a month — and across a year. */
 fun scheduleWeekRange(start: LocalDate, locale: Locale = Locale.getDefault()): String {
+    val end = start.plusDays(6)
+    // Across a new year ICU names both years ("27 déc. 2026 – 2 janv. 2027"), which overruns the
+    // week list's end pill and says nothing a week needs: each end in the locale's own month and
+    // day instead, "27 déc. – 2 janv.", as the web's range reads.
+    if (end.year != start.year) {
+        val format = DateTimeFormatter.ofPattern(scheduleBestPattern(locale, "MMMd"), locale)
+        return "${start.format(format)} – ${end.format(format)}"
+    }
     // The locale's own interval form: "Dec 7 – 13", "7–13 déc.", "7–13 dic", and across a month
     // "Dec 28 – Jan 3" — order, separator and digits from ICU, never stitched by hand.
     val zone = java.time.ZoneId.systemDefault()
@@ -132,7 +156,7 @@ internal fun scheduleBestPattern(locale: Locale, skeleton: String): String =
 @Composable
 fun scheduleWeekTitle(start: LocalDate, today: LocalDate = LocalDate.now()): String {
     val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
-    val firstDay = remember(locale) { WeekFields.of(locale).firstDayOfWeek }
+    val firstDay = remember(locale) { scheduleFirstDayOfWeek(locale) }
     return when (scheduleWeekOffset(start, today, firstDay)) {
         0L -> stringResource(R.string.design_schedule_week_this)
         1L -> stringResource(R.string.design_schedule_week_next)

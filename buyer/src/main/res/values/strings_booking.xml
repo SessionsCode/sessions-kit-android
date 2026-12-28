@@ -49,8 +49,16 @@
     <string name="session_booking_closed">Booking is closed</string>
 
     <!-- Seats -->
-    <string name="session_booking_choose_seat">Choose a seat</string>
-    <string name="session_booking_choose_seats">Choose seats</string>
+    <!-- Over the seat map, the same on every client: plural when the party is more than one. -->
+    <plurals name="session_booking_choose_your_spot">
+        <item quantity="one">Choose your spot</item>
+        <item quantity="other">Choose your spots</item>
+    </plurals>
+    <!-- The same heading where the places are a performance's seats, as web and iPhone word it. -->
+    <plurals name="session_booking_choose_your_seat">
+        <item quantity="one">Choose your seat</item>
+        <item quantity="other">Choose your seats</item>
+    </plurals>
     <string name="session_booking_nothing_picked">Nothing picked</string>
     <string name="session_booking_clear_selection">Clear</string>
     <string name="session_booking_remove_seat">Remove %1$s</string>
@@ -176,7 +184,6 @@
     <string name="session_booking_checkout_heading">Checkout</string>
 
     <!-- A class’s places are spots, not tickets: only a performance says tickets. -->
-    <string name="session_booking_choose_spots">Choose spots</string>
     <string name="session_booking_spot">Spot %1$s</string>
     <string name="session_booking_spots">Spots %1$s</string>
     <string name="session_booking_spot_yours">Spot %1$s, already yours</string>

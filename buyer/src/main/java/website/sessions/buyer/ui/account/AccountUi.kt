@@ -58,6 +58,7 @@ import website.sessions.core.design.SessionsButton
 import website.sessions.core.design.SessionsCard
 import website.sessions.core.design.SessionsType
 import website.sessions.core.design.Spacing
+import website.sessions.core.util.localizedFormatter
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -343,7 +344,7 @@ object AccountDates {
     /** "Today · 3:45 PM", or a medium date and time. */
     @Composable
     fun relativeDateTime(instant: Instant): String {
-        val time = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withZone(ZoneId.systemDefault()).format(instant)
+        val time = localizedFormatter("jmm").withZone(ZoneId.systemDefault()).format(instant)
         return "${relativeDate(instant)} · $time"
     }
 }

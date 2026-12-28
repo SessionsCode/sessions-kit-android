@@ -10,8 +10,6 @@ import website.sessions.core.model.EntityRef
 import website.sessions.core.model.Id
 import java.time.Instant
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import website.sessions.buyer.data.LeagueDocuments as Doc
 
 // region Domain
@@ -56,7 +54,6 @@ data class LeagueSummary(
     val id: Id,
     val name: String,
     val sport: String?,
-    val season: String?,
     val locationName: String?,
     val imageUrl: String?,
     val state: LeagueRegistrationState,
@@ -197,7 +194,6 @@ data class LeagueDetail(
     val name: String,
     val sport: String?,
     val description: String?,
-    val season: String?,
     val imageUrl: String?,
     val businessId: Id?,
     val businessName: String?,
@@ -559,19 +555,11 @@ sealed interface LeagueEntryResult {
 }
 
 internal object LeagueFormat {
-    private val monthDay = DateTimeFormatter.ofPattern("MMM d", Locale.getDefault())
-    private val monthDayYear = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault())
-
-    /** `2026-09-01`, or the full timestamp `startDate` actually returns, as that calendar day. */
+    /**
+     * `2026-09-01`, or the full timestamp `startDate` actually returns, as that calendar day. The
+     * season line is written from these days by the screen (`seasonLabel`), in the locale's order.
+     */
     fun day(value: String?): LocalDate? = value?.take(10)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-
-    /** `Sep 1 – Nov 30, 2026`. */
-    fun season(start: String?, end: String?): String? {
-        val s = day(start) ?: return null
-        val e = day(end) ?: return "Starts ${monthDayYear.format(s)}"
-        return if (s.year == e.year) "${monthDay.format(s)} – ${monthDayYear.format(e)}"
-        else "${monthDayYear.format(s)} – ${monthDayYear.format(e)}"
-    }
 
     /** `sport.beachVolleyball` → `Beach Volleyball`. */
     fun sport(type: String?): String? {
@@ -981,7 +969,6 @@ class LeaguesRepository(
                     id = node.id,
                     name = node.name,
                     sport = LeagueFormat.sport(node.type),
-                    season = LeagueFormat.season(node.startDate, node.endDate),
                     locationName = node.availableLocations.firstOrNull()?.name,
                     imageUrl = node.coverImage?.url,
                     state = availability.registrationState(),
@@ -1005,7 +992,6 @@ class LeaguesRepository(
             name = a.name,
             sport = LeagueFormat.sport(a.type),
             description = a.description,
-            season = LeagueFormat.season(a.startDate, a.endDate),
             imageUrl = a.coverImage?.url,
             businessId = a.business?.id,
             businessName = a.business?.name,

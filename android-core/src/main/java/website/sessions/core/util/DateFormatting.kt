@@ -11,36 +11,59 @@ import java.util.Locale
  * Session date/time formatting in the business timezone. Falls back to the
  * device zone when the business hasn't published one.
  */
-class DateFormatters(timezone: String?) {
+class DateFormatters(
+    timezone: String?,
+    private val locale: Locale = Locale.getDefault(),
+    /** `DateFormat.getBestDateTimePattern`; the JVM tests hand in the patterns Android gives. */
+    private val bestPattern: (Locale, String) -> String = DateFormat::getBestDateTimePattern,
+) {
     val zone: ZoneId = runCatching { ZoneId.of(timezone) }.getOrDefault(ZoneId.systemDefault())
 
-    private val dayHeader = DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.getDefault())
-    private val time = DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault())
+    // Every pattern is the locale's own skeleton, never a hand-written English one: "Friday,
+    // December 18" and "6:30 PM" in English, "vendredi 18 décembre" and "6 h 30" in French — as
+    // the session page writes them ([formatDayAndTime]). Lazy, so building the formatters never
+    // asks the platform for a pattern.
+    private val dayHeader by lazy { formatter("EEEEMMMMd") }
+    private val shortDay by lazy { formatter("EEEMMMd") }
+    private val time by lazy { formatter("jmm") }
+    private val monthDay by lazy { formatter("MMMMd") }
     // "Dec 23, 2026" ("23 déc. 2026"): the abbreviated month, as iPhone's purchase cards write
-    // Renews / Ends / Expires. Lazy, so building the formatters never asks the platform for a pattern.
-    private val mediumDate by lazy { localizedFormatter("yMMMd", zone) }
+    // Renews / Ends / Expires.
+    private val mediumDate by lazy { formatter("yMMMd") }
+
+    private fun formatter(skeleton: String): DateTimeFormatter =
+        DateTimeFormatter.ofPattern(localePattern(locale, skeleton, bestPattern), locale).withZone(zone)
 
     fun dayKey(instant: Instant): LocalDate = instant.atZone(zone).toLocalDate()
 
-    fun dayHeader(instant: Instant): String = dayHeader.format(instant.atZone(zone))
+    /** "Friday, December 18" ("vendredi 18 décembre"). */
+    fun dayHeader(instant: Instant): String = dayHeader.format(instant)
 
-    fun time(instant: Instant): String = time.format(instant.atZone(zone))
+    /** "Fri, Dec 18" ("ven. 18 déc."): the day on a line that has more to say. */
+    fun shortDay(instant: Instant): String = shortDay.format(instant)
+
+    /** "6:30 PM" ("18 h 30", "6 h 30"), on the locale's own clock with the hour never padded. */
+    fun time(instant: Instant): String = time.format(instant)
 
     /** "Dec 23, 2026", in the locale's own order. */
     fun mediumDate(instant: Instant): String = mediumDate.format(instant)
 
-    /** "2:00 PM – 3:30 PM" (or just the start when no end). */
+    /** "2:00 PM – 3:30 PM" ("14 h 00 – 15 h 30", "6 h 30 – 7 h 20"), or just the start when no end. */
     fun timeRange(start: Instant, end: Instant?): String =
         if (end == null) time(start) else "${time(start)} – ${time(end)}"
 
-    /** "Monday, January 15 · 2:00 PM – 3:30 PM" */
+    /** "Monday, January 15 · 2:00 PM – 3:30 PM" ("lundi 15 janvier · 14 h 00 – 15 h 30"). */
     fun longDateTime(start: Instant, end: Instant?): String =
         "${dayHeader(start)} · ${timeRange(start, end)}"
 
+    /** "Mon, Jan 15 · 2:00 PM – 3:30 PM" ("lun. 15 janv. · 14 h 00 – 15 h 30"): one card line. */
+    fun shortDateTime(start: Instant, end: Instant?): String =
+        "${shortDay(start)} · ${timeRange(start, end)}"
+
     /** "January 15 – February 28" for date-only ranges (challenges). */
     fun dateRange(start: Instant?, end: Instant?): String {
-        val s = start?.let { DateTimeFormatter.ofPattern("MMMM d", Locale.getDefault()).format(it.atZone(zone)) }
-        val e = end?.let { DateTimeFormatter.ofPattern("MMMM d", Locale.getDefault()).format(it.atZone(zone)) }
+        val s = start?.let { monthDay.format(it) }
+        val e = end?.let { monthDay.format(it) }
         return listOfNotNull(s, e).joinToString(" – ")
     }
 }
@@ -51,7 +74,51 @@ class DateFormatters(timezone: String?) {
  * timezone where the date belongs to the business.
  */
 fun localizedFormatter(skeleton: String, zone: ZoneId, locale: Locale = Locale.getDefault()): DateTimeFormatter =
-    DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, skeleton), locale).withZone(zone)
+    DateTimeFormatter.ofPattern(localePattern(locale, skeleton), locale).withZone(zone)
+
+/**
+ * [localizedFormatter] with no zone, for a calendar day, month or wall-clock time that is already
+ * local (a `LocalDate`, `YearMonth`, `LocalTime`): "LLLLy" gives "December 2026" ("décembre 2026").
+ */
+fun localizedFormatter(skeleton: String, locale: Locale = Locale.getDefault()): DateTimeFormatter =
+    DateTimeFormatter.ofPattern(localePattern(locale, skeleton), locale)
+
+/**
+ * The locale's own pattern for a CLDR [skeleton] (`DateFormat.getBestDateTimePattern`) with the
+ * hour never padded. French Canadian's best clock is "HH 'h' mm" ("09 h 30"); every Sessions
+ * client writes "9 h 30", "16 h 30", "6 h 30 – 7 h 20" in any French — a skeleton with a time in
+ * it takes French Canadian's pattern for every French locale, since France's is "HH:mm", as the
+ * web's `clockLocale` and iPhone's `SessionsDateFormat` do. Build every user-facing date or time
+ * pattern here, or through [localizedFormatter], never by hand. [bestPattern] is
+ * `DateFormat.getBestDateTimePattern`; the JVM tests hand in the patterns Android gives.
+ */
+fun localePattern(
+    locale: Locale,
+    skeleton: String,
+    bestPattern: (Locale, String) -> String = DateFormat::getBestDateTimePattern,
+): String = unpaddedHour(bestPattern(clockPatternLocale(locale, skeleton), skeleton))
+
+/** [Locale.CANADA_FRENCH] for any French [skeleton] that writes an hour; [locale] otherwise. */
+internal fun clockPatternLocale(locale: Locale, skeleton: String): Locale =
+    if (locale.language == "fr" && skeleton.any { it in "jJCHhKk" }) Locale.CANADA_FRENCH else locale
+
+/**
+ * [pattern] with each padded hour field ("HH", "hh", "kk", "KK") cut to one letter, quoted
+ * literals left alone: "HH 'h' mm" → "H 'h' mm", "HH:mm" → "H:mm", "h:mm a" unchanged.
+ */
+internal fun unpaddedHour(pattern: String): String = buildString {
+    var quoted = false
+    var i = 0
+    while (i < pattern.length) {
+        val c = pattern[i]
+        append(c)
+        if (c == '\'') quoted = !quoted
+        if (!quoted && c in "HhKk") {
+            while (i + 1 < pattern.length && pattern[i + 1] == c) i++
+        }
+        i++
+    }
+}
 
 /** The business's zone, or the device's when it has none (or an unknown id). */
 fun businessZone(timezone: String?): ZoneId =
@@ -118,7 +185,7 @@ fun formatSessionDateTime(
  * "Tue, Dec 1 · 4:30 PM" — a dated moment in a row (a deadline, a check-in), short enough to sit
  * under a title: the web's `formatShortDateTime`. The day and the clock are the locale's own
  * skeletons (`EEEMMMd`, `jmm`), as the session header writes its time, so the two read alike
- * ("mar. 1 déc. · 16:30"). On [zone]'s clock. [bestPattern] is `DateFormat.getBestDateTimePattern`.
+ * ("mar. 1 déc. · 16 h 30"). On [zone]'s clock. [bestPattern] is `DateFormat.getBestDateTimePattern`.
  */
 fun formatShortDateTime(
     at: Instant,
@@ -126,7 +193,7 @@ fun formatShortDateTime(
     locale: Locale = Locale.getDefault(),
     bestPattern: (Locale, String) -> String = DateFormat::getBestDateTimePattern,
 ): String {
-    fun format(skeleton: String) = DateTimeFormatter.ofPattern(bestPattern(locale, skeleton), locale).withZone(zone).format(at)
+    fun format(skeleton: String) = DateTimeFormatter.ofPattern(localePattern(locale, skeleton, bestPattern), locale).withZone(zone).format(at)
     return "${format("EEEMMMd")} · ${format("jmm")}"
 }
 
@@ -142,7 +209,7 @@ fun formatDayAndTime(
     locale: Locale = Locale.getDefault(),
     bestPattern: (Locale, String) -> String = DateFormat::getBestDateTimePattern,
 ): String {
-    fun format(skeleton: String) = DateTimeFormatter.ofPattern(bestPattern(locale, skeleton), locale).withZone(zone).format(at)
+    fun format(skeleton: String) = DateTimeFormatter.ofPattern(localePattern(locale, skeleton, bestPattern), locale).withZone(zone).format(at)
     return "${format("EEEEMMMMd")} · ${format("jmm")}"
 }
 

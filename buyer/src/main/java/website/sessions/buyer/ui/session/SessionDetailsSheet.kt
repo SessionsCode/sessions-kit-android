@@ -14,6 +14,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
+import website.sessions.core.util.localePattern
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.withTimeoutOrNull
 import website.sessions.core.R as CoreR
 import androidx.compose.animation.AnimatedVisibility
@@ -87,8 +89,6 @@ import website.sessions.core.design.brandSheetShape
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import java.util.Locale
 
 // The web session sheet's "See more", as a Material bottom sheet: the class whole — its
@@ -146,8 +146,15 @@ internal fun StaffChips(instructors: List<StaffDetail>, onOpen: (StaffDetail) ->
 }
 
 /** "12:00 – 12:50 PM": the session's start to end, in the business's zone. */
-internal fun timeRangeText(start: Instant, end: Instant?, zone: ZoneId, locale: Locale): String {
-    val time = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).withZone(zone)
+internal fun timeRangeText(
+    start: Instant,
+    end: Instant?,
+    zone: ZoneId,
+    locale: Locale,
+    /** `DateFormat.getBestDateTimePattern`; the JVM tests hand in the pattern Android gives. */
+    bestPattern: (Locale, String) -> String = android.text.format.DateFormat::getBestDateTimePattern,
+): String {
+    val time = DateTimeFormatter.ofPattern(localePattern(locale, "jmm", bestPattern), locale).withZone(zone)
     if (end == null || !end.isAfter(start) || Duration.between(start, end) >= Duration.ofDays(1)) return time.format(start)
     return "${time.format(start)} – ${time.format(end)}"
 }

@@ -40,7 +40,6 @@ class LeagueSignUpGiftCardTest {
         name = "Monday Volleyball",
         sport = null,
         description = null,
-        season = null,
         imageUrl = null,
         businessId = Id("b"),
         businessName = "Harbour Rec",

@@ -218,11 +218,11 @@ object SessionLinkCardLayout {
         return DateTimeFormatter.ofPattern(pattern, javaLocale).format(startAt.atZone(zone(timeZone)))
     }
 
-    /** "10:00 PM – 6:00 AM" (or "22:00 – 6:00" in French and Spanish); the start alone with no end. */
+    /** "10:00 PM – 6:00 AM" ("22 h 00 – 6 h 00" in French, "22:00 – 6:00" in Spanish, the hour never padded); the start alone with no end. */
     fun timeRange(startAt: Instant?, endAt: Instant?, timeZone: String?, locale: String?): String {
         if (startAt == null) return ""
         val formatter = when (language(locale)) {
-            "fr" -> DateTimeFormatter.ofPattern("H:mm", Locale.FRENCH)
+            "fr" -> DateTimeFormatter.ofPattern("H 'h' mm", Locale.FRENCH)
             "es" -> DateTimeFormatter.ofPattern("H:mm", Locale("es"))
             else -> DateTimeFormatter.ofPattern("h:mm a", Locale.US)
         }

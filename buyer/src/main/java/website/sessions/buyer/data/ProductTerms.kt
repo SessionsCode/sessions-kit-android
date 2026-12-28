@@ -1,6 +1,8 @@
 package website.sessions.buyer.data
 
+import android.text.format.DateFormat
 import website.sessions.core.util.Money
+import website.sessions.core.util.localePattern
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -73,7 +75,12 @@ fun productTermsRows(
     strings: ProductTermsStrings = ProductTermsStrings.English,
     /** The business's currency, for member prices. */
     currencyCode: String = "CAD",
+    locale: Locale = Locale.getDefault(),
+    /** `DateFormat.getBestDateTimePattern`; the JVM tests hand in the patterns Android gives. */
+    bestPattern: (Locale, String) -> String = DateFormat::getBestDateTimePattern,
 ): List<TermRow> {
+    fun termDate(instant: Instant, zone: ZoneId, now: Instant, bestPattern: (Locale, String) -> String) =
+        termDate(instant, zone, now, locale, bestPattern)
     val rows = mutableListOf<TermRow>()
 
     // The challenges it comes with lead: buying it signs the buyer up.
@@ -81,14 +88,14 @@ fun productTermsRows(
         rows += TermRow(
             strings.challenge,
             challenge.name,
-            strings.challengeDetail(challenge.sessionCount, termDate(challenge.endsAt, zone, now)),
+            strings.challengeDetail(challenge.sessionCount, termDate(challenge.endsAt, zone, now, bestPattern)),
         )
     }
 
     val expiresAt = product.expiresAt
     val afterValue = product.expiresAfterValue
     if (expiresAt != null) {
-        rows += TermRow(strings.expiry, termDate(expiresAt, zone, now))
+        rows += TermRow(strings.expiry, termDate(expiresAt, zone, now, bestPattern))
     } else if (product.kind == ProductKind.Pass && afterValue != null) {
         val duration = strings.duration(afterValue, product.expiresAfterUnit)
         rows += TermRow(
@@ -98,7 +105,7 @@ fun productTermsRows(
     }
 
     product.saleEndsAt?.takeIf { it.isAfter(now) }?.let {
-        rows += TermRow(strings.saleEnds, termDate(it, zone, now))
+        rows += TermRow(strings.saleEnds, termDate(it, zone, now, bestPattern))
     }
 
     product.coveredActivities?.takeIf { it.isNotEmpty() }?.let {
@@ -127,9 +134,15 @@ fun productTermsRows(
     return rows
 }
 
-/** "October 31", with the year only when it isn't this one. */
-internal fun termDate(instant: Instant, zone: ZoneId, now: Instant): String {
+/** "October 31" ("31 octobre"), with the year only when it isn't this one, in the locale's order. */
+internal fun termDate(
+    instant: Instant,
+    zone: ZoneId,
+    now: Instant,
+    locale: Locale = Locale.getDefault(),
+    bestPattern: (Locale, String) -> String = DateFormat::getBestDateTimePattern,
+): String {
     val date = instant.atZone(zone)
-    val pattern = if (date.year == now.atZone(zone).year) "MMMM d" else "MMMM d, yyyy"
-    return DateTimeFormatter.ofPattern(pattern, Locale.getDefault()).format(date)
+    val skeleton = if (date.year == now.atZone(zone).year) "MMMMd" else "yMMMMd"
+    return DateTimeFormatter.ofPattern(localePattern(locale, skeleton, bestPattern), locale).format(date)
 }

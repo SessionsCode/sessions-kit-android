@@ -93,8 +93,10 @@ fun BookingSummaryRow(
                 overflow = TextOverflow.Ellipsis,
             )
             whenLine?.let { Text(it, style = SessionsType.rowSubtitle, color = brand.surfacePrimaryText, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            // "TREMBLE Ottawa · avec Matthew Br…": one line, cut at its end, on every client — a
+            // long name never makes the card a line taller.
             detail?.let {
-                Text(it, style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(it, style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         trailing?.let {
@@ -155,11 +157,15 @@ fun BookingPeopleLead(
     // A list row's lead: several staff fit the one face's 52dp square, so every row's text
     // starts at the same x however many people run the session (the web row's fixed media box).
     square: Boolean = false,
+    // With [compact], smaller still: a line that steps back behind the one under it (the payment
+    // sheet's class line, which its subheading already names).
+    quiet: Boolean = false,
 ) {
     val brand = LocalBrandTheme.current
+    val small = compact && quiet
     Box(modifier.clearAndSetSemantics {}) {
         if (staff.isEmpty()) {
-            BusinessMark(businessName, businessIconUrl, if (compact) 36.dp else 52.dp)
+            BusinessMark(businessName, businessIconUrl, if (small) 28.dp else if (compact) 36.dp else 52.dp)
         } else if (square && !compact && staff.size > 1) {
             // Two faces on the square's diagonal: the lead in front at the bottom start, the next
             // behind at the top end, leaving the bottom end clear for the business's mark. The
@@ -185,6 +191,7 @@ fun BookingPeopleLead(
         } else {
             val pictured = staff.take(3)
             val size = when {
+                small -> if (pictured.size > 1) 22.dp else 28.dp
                 compact -> if (pictured.size > 1) 28.dp else 36.dp
                 pictured.size > 1 -> 40.dp
                 else -> 52.dp
@@ -203,9 +210,9 @@ fun BookingPeopleLead(
                     )
                 }
             }
-            val offset = if (compact) 3.dp else 4.dp
+            val offset = if (small) 2.dp else if (compact) 3.dp else 4.dp
             Box(Modifier.align(Alignment.BottomEnd).offset(offset, offset)) {
-                BusinessMark(businessName, businessIconUrl, if (compact) 16.dp else 22.dp)
+                BusinessMark(businessName, businessIconUrl, if (small) 13.dp else if (compact) 16.dp else 22.dp)
             }
         }
     }

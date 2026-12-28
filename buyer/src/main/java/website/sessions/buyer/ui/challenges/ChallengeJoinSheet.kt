@@ -40,7 +40,7 @@ import website.sessions.core.vocabulary.vocabularyText
 import website.sessions.buyer.R
 import website.sessions.buyer.data.ChallengeDetail
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
+import website.sessions.core.util.localizedFormatter
 import java.util.Locale
 
 /**
@@ -158,6 +158,6 @@ private fun shortWindow(challenge: ChallengeDetail, timezone: String?): String? 
     val end = challenge.endAt ?: return null
     val zone = timezone?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: ZoneId.systemDefault()
     val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0] ?: Locale.getDefault()
-    val format = DateTimeFormatter.ofPattern("MMM d", locale)
-    return "${format.format(start.atZone(zone))} – ${format.format(end.atZone(zone))}"
+    val format = localizedFormatter("MMMd", zone, locale)
+    return "${format.format(start)} – ${format.format(end)}"
 }

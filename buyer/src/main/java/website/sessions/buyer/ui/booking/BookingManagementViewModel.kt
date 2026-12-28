@@ -6,6 +6,7 @@ import website.sessions.core.util.suspendRunCatching
 import website.sessions.core.util.rethrowIfCancellation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import website.sessions.core.util.localizedFormatter
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,7 +39,6 @@ import website.sessions.buyer.data.SpotHolderKeys
 import website.sessions.buyer.data.TicketType
 import java.time.Instant
 import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 
 /** The booking's own sheets. */
 enum class BookingSheet { Update, Reschedule, ChangeSpot, CheckIn, Tickets }
@@ -753,8 +753,8 @@ class BookingManagementViewModel(
     // endregion
 }
 
-private val MOVED_FORMAT: DateTimeFormatter =
-    DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+// Lazy: building it asks the platform for the pattern.
+private val MOVED_FORMAT: DateTimeFormatter by lazy { localizedFormatter("yMMMdjmm") }
 
 /**
  * [ticket], and on a group rate the rest of a set with it: marking one marks that many of the same

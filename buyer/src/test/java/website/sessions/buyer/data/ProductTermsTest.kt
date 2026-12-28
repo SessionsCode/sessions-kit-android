@@ -4,11 +4,19 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.Instant
 import java.time.ZoneId
+import java.util.Locale
 
 /** The same cases as the iOS `productTerms…` tests in `CheckoutAndFilterTests.swift`. */
 class ProductTermsTest {
     private val toronto = ZoneId.of("America/Toronto")
     private val now = Instant.parse("2026-10-17T16:00:00Z")
+
+    /** The patterns Android's `getBestDateTimePattern` gives these skeletons, per locale. */
+    private val patterns = mapOf(
+        Locale.US to mapOf("MMMMd" to "MMMM d", "yMMMMd" to "MMMM d, y"),
+        Locale.CANADA_FRENCH to mapOf("MMMMd" to "d MMMM", "yMMMMd" to "d MMMM y"),
+    )
+    private val best: (Locale, String) -> String = { locale, skeleton -> patterns.getValue(locale).getValue(skeleton) }
 
     private fun pass(
         sessionCount: Int = 7,
@@ -58,6 +66,8 @@ class ProductTermsTest {
             ),
             toronto,
             now,
+            locale = Locale.US,
+            bestPattern = best,
         )
 
         assertEquals(
@@ -76,6 +86,8 @@ class ProductTermsTest {
             pass(sessionCount = 1, expiresAfterValue = 6, saleEndsAt = now.minusSeconds(60)),
             toronto,
             now,
+            locale = Locale.US,
+            bestPattern = best,
         )
 
         assertEquals(listOf(TermRow("Expiry", "6 months after purchase")), rows)
@@ -102,10 +114,19 @@ class ProductTermsTest {
             ),
             toronto,
             now,
+            locale = Locale.US,
+            bestPattern = best,
         )
         assertEquals(
             TermRow("Challenge", "SUNRISE WEEK", "Included. Attend 7 sessions by October 31 to complete it."),
             rows.first(),
         )
+    }
+
+    @Test
+    fun writesDatesInTheLocalesOwnOrder() {
+        assertEquals("31 octobre", termDate(Instant.parse("2026-10-31T16:00:00Z"), toronto, now, Locale.CANADA_FRENCH, best))
+        assertEquals("4 janvier 2027", termDate(Instant.parse("2027-01-04T16:00:00Z"), toronto, now, Locale.CANADA_FRENCH, best))
+        assertEquals("January 4, 2027", termDate(Instant.parse("2027-01-04T16:00:00Z"), toronto, now, Locale.US, best))
     }
 }

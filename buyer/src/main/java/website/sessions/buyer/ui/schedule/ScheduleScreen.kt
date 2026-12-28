@@ -89,6 +89,7 @@ import website.sessions.core.design.Avatar
 import website.sessions.core.design.ScheduleWeek
 import website.sessions.core.design.rememberScheduleCalendarState
 import website.sessions.core.design.scheduleCalendar
+import website.sessions.core.design.ScheduleWeekAgenda
 import website.sessions.core.design.scheduleWeekSections
 import website.sessions.core.design.ScheduleViewMode
 import website.sessions.core.design.rememberScheduleViewMode
@@ -402,6 +403,35 @@ fun ScheduleScreen(
                     }
                     val dayCard: @Composable (List<ScheduleSession>) -> Unit = { daySessions ->
                         ScheduleDayCard(daySessions, formatters, markers, onOpen = openSession)
+                    }
+                    if (mode == ScheduleViewMode.Week && sessions.isNotEmpty()) {
+                        // The week as one list, its header and strip pinned under the bar as the
+                        // list's index, each day's heading pinned under them.
+                        val everything = remember(data, switcherLocationId, formatters, narrowed) {
+                            if (narrowed) viewModel.filteredSessions(data, switcherLocationId, formatters.zone, narrowed = false) else emptyList()
+                        }
+                        val hidden = remember(everything, formatters.zone) {
+                            everything.map { it.startAt.atZone(formatters.zone).toLocalDate() }.toSet()
+                        }
+                        ScheduleWeekAgenda(
+                            state = calendar,
+                            items = sessions,
+                            date = { it.startAt },
+                            zone = formatters.zone,
+                            // A day the filters emptied says so, not that nothing is on.
+                            filteredOut = { it in hidden },
+                            modifier = Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()),
+                            // Room for the search button over the weeks either side, at the foot.
+                            contentPadding = PaddingValues(
+                                top = Spacing.xs,
+                                bottom = padding.calculateBottomPadding() + Spacing.lg + if (searchButton) ScheduleSearchButtonClearance else 0.dp,
+                            ),
+                            leading = if (searchButton) null else ({
+                                Box(Modifier.padding(horizontal = Spacing.lg).padding(top = Spacing.lg, bottom = Spacing.sm)) { searchField() }
+                            }),
+                            day = dayCard,
+                        )
+                        return@PullToRefreshBox
                     }
                     // The bar's height pads the list rather than its content, so a pinned week header
                     // (or the calendar's strip) stays under the bar, not behind it.

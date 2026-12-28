@@ -94,6 +94,11 @@ fun CheckoutPaymentSection(
     cardFormInOptions: Boolean = false,
     /** Last in the card's row, under its form (the codes). */
     cardExtra: (@Composable () -> Unit)? = null,
+    /**
+     * False: the sheet's own heading already says Payment and carries the Test mode tag (a session's
+     * payment sheet), so this section draws neither, as on iPhone and the web.
+     */
+    headingTag: Boolean = true,
     options: (@Composable () -> Unit)? = null,
 ) {
     val brand = LocalBrandTheme.current
@@ -121,7 +126,7 @@ fun CheckoutPaymentSection(
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         val heading = stringResource(R.string.checkout_payment_heading)
-        Row(
+        if (headingTag) Row(
             // "Payment", read from the string as written, not its all-caps drawing; the Test mode tag
             // beside it is a button of its own, read after it.
             Modifier.padding(start = Spacing.xs).semantics(mergeDescendants = true) { heading() },

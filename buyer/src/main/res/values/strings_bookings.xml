@@ -201,7 +201,7 @@
     <string name="session_price_passes_available">Passes available</string>
     <string name="session_price_drop_in">%1$s drop-in</string>
     <string name="session_price_drop_in_plus_tax">%1$s drop-in + tax</string>
-    <string name="session_price_use_your">Use your %1$s</string>
+    <string name="session_price_use">Use %1$s</string>
     <plurals name="session_price_credits_left">
         <item quantity="one">%1$d left</item>
         <item quantity="other">%1$d left</item>

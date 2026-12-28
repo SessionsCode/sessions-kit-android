@@ -10,6 +10,8 @@
     <string name="design_schedule_nextMonth">Mes siguiente</string>
     <string name="design_schedule_week_empty">Nada reservado esta semana</string>
     <string name="design_schedule_day_empty">Nada reservado este día</string>
+    <string name="design_schedule_agenda_day_empty">Nada programado</string>
+    <string name="design_schedule_agenda_day_no_matches">Sin resultados</string>
     <string name="design_schedule_day_booked">Reservado</string>
     <string name="design_schedule_week_this">Esta semana</string>
     <string name="design_schedule_week_next">La próxima semana</string>

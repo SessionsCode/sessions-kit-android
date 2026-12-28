@@ -47,7 +47,7 @@ import website.sessions.buyer.data.ChallengeAttendance
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.format.DateTimeFormatter
+import website.sessions.core.util.localizedFormatter
 import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
@@ -202,7 +202,7 @@ private fun ChallengeAttendanceCalendar(layout: ChallengeCalendarLayout, attenda
         ChallengeCalendarDensity.Months -> {
             val spansYears = attendance.start.take(4) != attendance.end.take(4)
             val format = remember(locale, spansYears) {
-                DateTimeFormatter.ofPattern(if (spansYears) "LLLL yyyy" else "LLLL", locale)
+                localizedFormatter(if (spansYears) "LLLLy" else "LLLL", locale)
             }
             val brand = LocalBrandTheme.current
             // Two months a row: a phone is too narrow for more and still legible.
@@ -382,7 +382,7 @@ private fun calendarInk(cell: ChallengeCalendarCell, fill: Color?): Color {
 @Composable
 private fun dayLabel(cell: ChallengeCalendarCell): String {
     val locale = LocalConfiguration.current.locales[0]
-    val date = cell.date.format(DateTimeFormatter.ofPattern("EEE, MMM d", locale))
+    val date = cell.date.format(localizedFormatter("EEEMMMd", locale))
     val label = stringResource(R.string.community_calendar_day, date, vocabularyText().challengeLeaderboardCount(cell.sessionCount))
     return if (cell.isToday) stringResource(R.string.community_calendar_today, label) else label
 }

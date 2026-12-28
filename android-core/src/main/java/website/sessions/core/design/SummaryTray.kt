@@ -49,6 +49,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
@@ -84,7 +86,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -157,6 +161,13 @@ private fun <T> trayFall() = spring<T>(dampingRatio = 1f, stiffness = 385f)
 /** The checkout's progress line, along the bar's top edge or the risen tray's. */
 private val ProgressHeight = 2.dp
 
+/**
+ * How far above a folded [SummaryToggleRow]'s top its chevron's middle stands: in the room between
+ * the risen tray's card and the bar's action — the tray's bottom padding and the bar's top one —
+ * so the folded row takes no height of its own.
+ */
+private val TrayFoldedChevronLift = 12.dp
+
 /** How far ahead a finger's speed carries where it was headed, in seconds of travel. */
 private const val TRAY_PROJECTION = 0.2f
 
@@ -165,6 +176,16 @@ private const val TRAY_FLING_DP = 500f
 
 /** A pull past open gives less and less, as a sheet's does: at most about this far. */
 private val RubberBandLimit = 60.dp
+
+/**
+ * How far the order summary stands risen over the bar a [SummaryToggleRow] sits in: 0 away, 1 up,
+ * following a finger. Read at draw time, so the row's lines crossfade with the tray carrying them
+ * in full — "1 spot / Included" fades out as the tray rises and back as it falls.
+ */
+internal val LocalTrayRisen = staticCompositionLocalOf<() -> Float> { { 0f } }
+
+/** The bar's summary lines' opacity with the tray [risen] that far: gone by just past halfway. */
+internal fun trayBarSummaryAlpha(risen: Float): Float = (1f - risen * 1.6f).coerceIn(0f, 1f)
 
 /**
  * A checkout's bottom bar with its itemization folded into it — the web's `CheckoutBarSummary`
@@ -177,9 +198,11 @@ private val RubberBandLimit = 60.dp
  * It moves as a sheet does: a finger on the bar or the tray carries it up and down 1:1, and on
  * letting go it springs open or away by where it was headed (past halfway, or flicked); a pull past
  * open gives less and less. While a finger has it, neither the sheet it sits on nor the page under
- * it moves. A downward drag on the bar while the tray is away is left to the sheet. Nothing dims:
- * the [content] above stays as it is, and a tap anywhere on it (unless [busy]), the summary again,
- * Back, or the action (whose handler decides) puts it away. Away and settled, the tray isn't
+ * it moves. A downward drag on the bar while the tray is away is left to the sheet. Nothing dims
+ * and nothing covers the [content] above: it stays as it is and stays live. The summary again, the
+ * tray's grabber (unless [busy]), a drag down, Back, or the action (whose handler decides) puts it
+ * away. The bar's summary crossfades with the tray it raises ([SummaryToggleRow]): its lines fade
+ * as the tray, carrying them in full, rises over it. Away and settled, the tray isn't
  * composed at all, so TalkBack never finds a closed drawer's lines. With animations off a tap only
  * fades it.
  *
@@ -259,7 +282,7 @@ fun SummaryTrayScaffold(
  * The same tray under a bar the caller draws itself — a checkout whose bar carries more than a name
  * and one action (a hold's countdown, a hint under Pay). The bar's own summary calls
  * [onOpenChange]; the itemization ([tray]) rises out of the bar's top edge, a finger on the bar or
- * the tray carries it, and a tap on the [content] above puts it away, exactly as the [SummaryTray]
+ * the tray carries it, and the [content] above stays live under it, exactly as the [SummaryTray]
  * form. [enabled] false (nothing to itemize) keeps it down. [busy] runs the progress line along the
  * bar's top edge (or the tray's): the caller's bar drops its own hairline meanwhile.
  *
@@ -352,8 +375,29 @@ fun SummaryToggleRow(
     val expanded = stringResource(R.string.summary_tray_expanded)
     val collapsed = stringResource(R.string.summary_tray_collapsed)
     val hide = stringResource(R.string.summary_tray_hide)
+    // The lines crossfade with the tray that carries them in full; the chevron stays, the way back.
+    val risen = LocalTrayRisen.current
+    val fades = Modifier.graphicsLayer { alpha = trayBarSummaryAlpha(risen()) }
+    // Where the chevron's middle stands in the unfolded row, so the fold keeps it in view.
+    val rowCoordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    var chevronMiddle by remember { mutableFloatStateOf(Float.NaN) }
     Row(
         modifier
+            // As the tray rises over it, the row folds away, so the order card sits right on the
+            // bar rather than over a blank band where the faded lines were — all but its chevron,
+            // which stays, turned over, the way back, in the room the paddings already leave
+            // between the card and the action (round 2's rule 8). Read at layout time, so a finger
+            // on the tray folds it as it goes without recomposing. Not clipped: the chevron rides
+            // out of the folded row's bounds, and its lines have faded by then.
+            .layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints)
+                val r = risen().coerceIn(0f, 1f)
+                val height = (placeable.height * (1 - r)).roundToInt()
+                val middle = chevronMiddle.takeUnless { it.isNaN() } ?: (placeable.height / 2f)
+                val lift = TrayFoldedChevronLift.toPx()
+                layout(placeable.width, height) { placeable.place(0, (r * (-lift - middle)).roundToInt()) }
+            }
+            .onPlaced { rowCoordinates[0] = it }
             .then(refocusOnClose(open))
             .fillMaxWidth()
             // A pill would cut into a two-line label's first letters; the press only needs soft corners.
@@ -381,7 +425,7 @@ fun SummaryToggleRow(
                     color = brand.surfacePrimaryText,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
+                    modifier = Modifier.weight(1f, fill = false).then(fades),
                 )
                 if (enabled) {
                     Spacer(Modifier.width(Spacing.xs))
@@ -389,7 +433,14 @@ fun SummaryToggleRow(
                         Icons.Filled.KeyboardArrowUp,
                         contentDescription = null,
                         tint = brand.surfacePrimaryTextSubdued,
-                        modifier = Modifier.size(20.dp).rotate(turn),
+                        modifier = Modifier
+                            .onPlaced { chevron ->
+                                rowCoordinates[0]?.takeIf { it.isAttached }?.let { row ->
+                                    chevronMiddle = row.localPositionOf(chevron, Offset.Zero).y + chevron.size.height / 2f
+                                }
+                            }
+                            .size(20.dp)
+                            .rotate(turn),
                     )
                 }
             }
@@ -397,6 +448,7 @@ fun SummaryToggleRow(
             // hold never makes the bar taller than a detail does.
             if (detailLead != null || detail != null) {
                 Row(
+                    fades,
                     horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -420,7 +472,7 @@ fun SummaryToggleRow(
         }
         Spacer(Modifier.width(Spacing.sm))
         // The amount never breaks or truncates; a long label wraps beside it instead.
-        Box {
+        Box(fades) {
             Text(
                 value,
                 style = SessionsType.rowTitleStrong,
@@ -633,7 +685,10 @@ private fun TrayBarFrame(motion: TrayMotion, enabled: Boolean, open: Boolean, bu
             claims = { up -> canClaim && (motion.open || up) },
         ),
     ) {
-        bar()
+        // The bar's summary reads how far the tray stands over it, to fade as it rises.
+        CompositionLocalProvider(
+            LocalTrayRisen provides { if (motion.panelHeight <= 0f) 0f else (motion.risen() / motion.panelHeight).coerceIn(0f, 1f) },
+        ) { bar() }
         RestingGrabber(shown = enabled && !open && motion.drag == null, Modifier.align(Alignment.TopCenter))
         TrayProgress(motion, busy, Modifier.align(Alignment.TopStart))
     }
@@ -730,25 +785,16 @@ private fun TrayLayer(
     modifier: Modifier,
     content: @Composable () -> Unit,
 ) {
-    val isBusy by rememberUpdatedState(busy)
     // The body's height: the tray takes most of it at most, so its grabber always stays in the sheet.
     var room by remember { mutableFloatStateOf(0f) }
     val density = LocalDensity.current
     val maxTray = with(density) { if (room > 0f) max(160.dp.toPx(), room * 0.85f).toDp() else (LocalConfiguration.current.screenHeightDp * 0.6f).dp }
     Box(modifier.onSizeChanged { room = it.height.toFloat() }) {
-        // While the tray stands on it, the sheet under it is out of reach for TalkBack as it is for a
-        // finger.
+        // No dimming and no catcher: the sheet above the tray stays as it is and stays live, so
+        // the seats, the party and the rest of it can still be used with the summary up. The
+        // grabber, the bar's summary, a drag down, Back or the action put it away. TalkBack, which
+        // can't see what the tray covers, reads the tray and the bar until it goes.
         Box(if (shown) Modifier.clearAndSetSemantics {} else Modifier) { content() }
-        if (shown) {
-            // No dimming: an invisible layer that takes a tap anywhere on the sheet as "put the tray
-            // away", as a menu does — never mid-charge: what is being paid for stays up until done.
-            Box(
-                Modifier
-                    .matchParentSize()
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { if (!isBusy) onClose() }
-                    .clearAndSetSemantics {},
-            )
-        }
         // Anchored on the bar's top edge, free to rise past the top of a short body.
         Box(
             Modifier
@@ -772,7 +818,9 @@ private fun TrayLayer(
                         .graphicsLayer { alpha = if (motion.panelHeight <= 0f) 0f else motion.alpha.value }
                         .onSizeChanged { motion.panelHeight = it.height.toFloat() },
                 ) {
-                    TrayPanel(motion, open = shown, trayLabel, tray, surface, horizontalPadding, maxTray)
+                    // A tap on its grabber puts it away — never mid-charge: what is being paid for
+                    // stays up until done.
+                    TrayPanel(motion, open = shown, trayLabel, tray, surface, horizontalPadding, maxTray, onGrabberTap = { if (!busy) onClose() })
                 }
             }
         }
@@ -935,6 +983,7 @@ private fun TrayPanel(
     surface: Color,
     horizontalPadding: Dp,
     maxHeight: Dp,
+    onGrabberTap: () -> Unit,
 ) {
     val brand = LocalBrandTheme.current
     val radius = brand.radii.sheet
@@ -999,6 +1048,7 @@ private fun TrayPanel(
                     layout(placeable.width, drawn) { placeable.place(0, (drawn - placeable.height) / 2) }
                 }
                 .carry(overflows)
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onGrabberTap)
                 .padding(horizontal = Spacing.xl)
                 .clearAndSetSemantics {},
             contentAlignment = Alignment.Center,

@@ -206,7 +206,7 @@
     <string name="session_price_passes_available">Forfaits offerts</string>
     <string name="session_price_drop_in">%1$s à la séance</string>
     <string name="session_price_drop_in_plus_tax">%1$s à la séance + taxes</string>
-    <string name="session_price_use_your">Utilisez votre %1$s</string>
+    <string name="session_price_use">Utilisez votre %1$s</string>
     <plurals name="session_price_credits_left">
         <item quantity="one">Il en reste %1$d</item>
         <item quantity="many">Il en reste %1$d</item>

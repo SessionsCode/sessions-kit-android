@@ -82,6 +82,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheetProperties
+import website.sessions.core.util.localizedFormatter
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.activity.compose.BackHandler
@@ -199,8 +200,6 @@ import website.sessions.buyer.ui.sessions.SeatPicker
 import website.sessions.buyer.ui.sessions.SessionBookingViewModel
 import java.time.Instant
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import java.time.format.TextStyle
 import java.util.Locale
 
@@ -1118,7 +1117,7 @@ private fun UpdateBookingSheet(
             // host's face; a class's staff.
             BookingSummaryCard(
                 title = session.title,
-                whenLine = session.whenLine(formatters),
+                whenLine = session.whenLine(formatters, short = true),
                 place = session.locationName,
                 staff = if (performance) emptyList() else session.staff,
                 posterUrl = session.posterUrl.takeIf { performance },
@@ -1679,8 +1678,8 @@ private fun RescheduleSheet(vm: BookingManagementViewModel, booking: ManagedBook
     var day by remember { mutableStateOf(maxOf(today, booked)) }
     var picked by remember { mutableStateOf<Instant?>(null) }
     val state by vm.reschedule.collectAsState()
-    val timeFormat = remember { DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withZone(zone) }
-    val whenFormat = remember { DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withZone(zone) }
+    val timeFormat = remember { localizedFormatter("jmm").withZone(zone) }
+    val whenFormat = remember { localizedFormatter("yMMMdjmm").withZone(zone) }
 
     LaunchedEffect(weekStart) {
         vm.loadSlots(weekStart.atStartOfDay(zone).toInstant(), weekStart.plusDays(7).atStartOfDay(zone).toInstant())
@@ -1847,7 +1846,7 @@ private fun ChangeSpotSheet(vm: BookingManagementViewModel, booking: ManagedBook
                 if (booking.startAt != null && until >= booking.startAt) stringResource(R.string.change_spot_note_until_start)
                 else stringResource(
                     R.string.change_spot_note_until,
-                    DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withZone(booking.zone).format(until),
+                    localizedFormatter("yMMMdjmm").withZone(booking.zone).format(until),
                 ),
             )
         }

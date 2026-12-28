@@ -37,6 +37,46 @@ class ScheduleCalendarTest {
         assertEquals(LocalDate.of(2026, 11, 30), defaultScheduleDay(next, today, emptySet()))
     }
 
+    // The week list (`ScheduleWeekAgenda`): the web's `weekAgenda.test.ts` cases.
+    private val thisWeek = weekOf(today, DayOfWeek.MONDAY) // Mon Nov 23 – Sun Nov 29
+
+    @Test fun weekListStartsOnTheNearestDayWithSessionsFromToday() {
+        val on = setOf(LocalDate.of(2026, 11, 24), LocalDate.of(2026, 11, 27))
+        val wednesday = LocalDate.of(2026, 11, 25)
+        assertEquals(LocalDate.of(2026, 11, 27), weekAgendaStart(thisWeek, wednesday) { it in on })
+        assertEquals(LocalDate.of(2026, 11, 24), weekAgendaStart(thisWeek, today) { it in on })
+    }
+
+    @Test fun weekListWithNothingOnStartsOnToday() {
+        assertEquals(LocalDate.of(2026, 11, 25), weekAgendaStart(thisWeek, LocalDate.of(2026, 11, 25)) { false })
+    }
+
+    @Test fun anotherWeekListStartsOnItsFirstDayWithSessions() {
+        val next = weekOf(today.plusWeeks(1), DayOfWeek.MONDAY)
+        assertEquals(LocalDate.of(2026, 12, 2), weekAgendaStart(next, today) { it == LocalDate.of(2026, 12, 2) })
+        assertEquals(LocalDate.of(2026, 11, 30), weekAgendaStart(next, today) { false })
+        // A week gone by starts on its first day with something on too.
+        val last = weekOf(today.minusWeeks(1), DayOfWeek.MONDAY)
+        assertEquals(LocalDate.of(2026, 11, 18), weekAgendaStart(last, today) { it == LocalDate.of(2026, 11, 18) })
+    }
+
+    @Test fun weekListRunsFromItsStartAndReachesBackToATappedDay() {
+        val start = LocalDate.of(2026, 11, 26)
+        assertEquals((26..29).map { LocalDate.of(2026, 11, it) }, weekAgendaDays(thisWeek, start, null))
+        assertEquals((24..29).map { LocalDate.of(2026, 11, it) }, weekAgendaDays(thisWeek, start, LocalDate.of(2026, 11, 24)))
+        // A later day, or one outside the week, leaves the start where it is.
+        assertEquals(4, weekAgendaDays(thisWeek, start, LocalDate.of(2026, 11, 28)).size)
+        assertEquals(4, weekAgendaDays(thisWeek, start, LocalDate.of(2026, 11, 10)).size)
+        assertEquals(thisWeek, weekAgendaDays(thisWeek, null, null))
+    }
+
+    @Test fun aTapBeforeTheListLandsOnItsFirstDayUnlessSomethingIsOn() {
+        val start = LocalDate.of(2026, 11, 26)
+        assertEquals(start, weekAgendaTapTarget(LocalDate.of(2026, 11, 24), start, hasEntries = false))
+        assertEquals(LocalDate.of(2026, 11, 24), weekAgendaTapTarget(LocalDate.of(2026, 11, 24), start, hasEntries = true))
+        assertEquals(LocalDate.of(2026, 11, 28), weekAgendaTapTarget(LocalDate.of(2026, 11, 28), start, hasEntries = false))
+    }
+
     @Test fun weekStartsOnTheLocalesFirstDay() {
         assertEquals(LocalDate.of(2026, 11, 22), weekOf(today, DayOfWeek.SUNDAY).first())
         assertEquals(LocalDate.of(2026, 11, 23), weekOf(today, DayOfWeek.MONDAY).first())

@@ -68,6 +68,12 @@ data class ResourceHeader(
      * its heart by its mark.
      */
     val trailing: (@Composable () -> Unit)? = null,
+    /**
+     * The business home's profile shape: a big [media] on its own line, [trailing] beside it
+     * (level with its foot), and the name as the heading under it — a person's sheet that leads
+     * with their face. Otherwise the media sits beside the name.
+     */
+    val stacked: Boolean = false,
 )
 
 /**
@@ -262,6 +268,18 @@ fun ResourceIconTile(icon: ImageVector, modifier: Modifier = Modifier, size: Dp 
 private fun ExpandedResourceTitle(header: ResourceHeader) {
     val brand = LocalBrandTheme.current
     val trailing = header.trailing
+    if (header.stacked) {
+        Column(Modifier.fillMaxWidth().padding(end = Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            // The heart (or any control) beside the big picture, level with its foot, as the
+            // business home keeps its own beside its mark.
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                header.media?.invoke()
+                trailing?.let { Box(Modifier.padding(bottom = 4.dp)) { it() } }
+            }
+            ResourceNameLines(header)
+        }
+        return
+    }
     Row(
         // A trailing control brings its own touch target, so it takes the edge's gutter.
         if (trailing != null) Modifier.fillMaxWidth().padding(end = Spacing.xs) else Modifier.padding(end = Spacing.lg),
@@ -269,30 +287,37 @@ private fun ExpandedResourceTitle(header: ResourceHeader) {
         horizontalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
         header.media?.invoke()
-        Column(Modifier.weight(1f, fill = trailing != null)) {
-            val name = header.name
-            if (name == null) {
-                SkeletonText(characters = 14, style = SessionsType.pageTitle)
-            } else {
-                Text(
-                    name,
-                    style = SessionsType.pageTitle.copy(fontSize = SessionsType.pageTitle.fontSize * 0.85f),
-                    color = brand.surfacePrimaryText,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.semantics { heading() },
-                )
-            }
-            header.identifyingLine?.takeIf { it.isNotBlank() }?.let {
-                Text(
-                    it,
-                    style = SessionsType.rowSubtitle,
-                    color = brand.surfacePrimaryTextSubdued,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
+        Column(Modifier.weight(1f, fill = trailing != null)) { ResourceNameLines(header) }
         trailing?.invoke()
+    }
+}
+
+/** The header's name (the heading, a skeleton while it loads) over its identifying line. */
+@Composable
+private fun ResourceNameLines(header: ResourceHeader) {
+    val brand = LocalBrandTheme.current
+    Column {
+        val name = header.name
+        if (name == null) {
+            SkeletonText(characters = 14, style = SessionsType.pageTitle)
+        } else {
+            Text(
+                name,
+                style = SessionsType.pageTitle.copy(fontSize = SessionsType.pageTitle.fontSize * 0.85f),
+                color = brand.surfacePrimaryText,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.semantics { heading() },
+            )
+        }
+        header.identifyingLine?.takeIf { it.isNotBlank() }?.let {
+            Text(
+                it,
+                style = SessionsType.rowSubtitle,
+                color = brand.surfacePrimaryTextSubdued,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }

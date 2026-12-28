@@ -37,6 +37,7 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.compose.ui.unit.DpSize
+import website.sessions.core.util.localizedFormatter
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -64,7 +65,6 @@ import java.net.URL
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import java.util.Locale
 
 /**
@@ -436,7 +436,7 @@ private fun NextBookingContent(booking: NextBooking?, more: Int, brand: WidgetBr
             today.plusDays(1) -> context.getString(R.string.widget_next_booking_tomorrow)
             else -> DateTimeFormatter.ofPattern("EEE", locale).format(start)
         }
-        val time = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).format(start)
+        val time = localizedFormatter("jmm", locale).format(start)
         Column(GlanceModifier.defaultWeight().fillMaxHeight()) {
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 // The business's icon where the booking or the app has it; else its monogram on its accent.
@@ -770,7 +770,7 @@ private fun dayAndTime(context: Context, startAt: Long): String {
         today.plusDays(1) -> context.getString(R.string.widget_next_booking_tomorrow)
         else -> DateTimeFormatter.ofPattern("EEE", locale).format(start)
     }
-    return "$day, " + DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).format(start)
+    return "$day, " + localizedFormatter("jmm", locale).format(start)
 }
 
 /** "HY" for "Harbour Yoga Downtown". */

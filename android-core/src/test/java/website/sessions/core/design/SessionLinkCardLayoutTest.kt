@@ -73,7 +73,7 @@ class SessionLinkCardLayoutTest {
 
         val morning = Instant.parse("2026-11-27T14:05:00Z")
         assertEquals("vendredi 27 novembre", l.dateLine(morning, "America/Toronto", "fr-CA"))
-        assertEquals("9:05 – 10:00", l.timeRange(morning, Instant.parse("2026-11-27T15:00:00Z"), "America/Toronto", "fr"))
+        assertEquals("9 h 05 – 10 h 00", l.timeRange(morning, Instant.parse("2026-11-27T15:00:00Z"), "America/Toronto", "fr"))
         assertEquals("viernes, 27 de noviembre", l.dateLine(morning, "America/Toronto", "es"))
         assertEquals("9:05", l.timeRange(morning, null, "America/Toronto", "es"))
         assertEquals("", l.dateLine(null, "America/Toronto", "en"))

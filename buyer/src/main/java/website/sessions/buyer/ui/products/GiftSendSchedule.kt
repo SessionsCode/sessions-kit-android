@@ -36,6 +36,7 @@ import website.sessions.core.design.Spacing
 import website.sessions.core.design.sessionsEnter
 import website.sessions.core.design.sessionsExit
 import website.sessions.buyer.R
+import website.sessions.core.util.localizedFormatter
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -71,8 +72,7 @@ object GiftSchedule {
 
     /** "Oct 21, 2026, 9:00 AM": medium date, short time, in the device's zone. */
     fun format(instant: Instant, locale: Locale = Locale.getDefault()): String =
-        DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
-            .withLocale(locale)
+        localizedFormatter("yMMMdjmm", locale)
             .withZone(ZoneId.systemDefault())
             .format(instant)
 
@@ -124,7 +124,7 @@ internal fun GiftSendScheduleField(
                         Text(pick.toLocalDate().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)), color = brand.accentText)
                     }
                     OutlinedButton(onClick = { pickingTime = true }, modifier = Modifier.weight(1f)) {
-                        Text(pick.toLocalTime().format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale)), color = brand.accentText)
+                        Text(pick.toLocalTime().format(localizedFormatter("jmm", locale)), color = brand.accentText)
                     }
                 }
                 Text(

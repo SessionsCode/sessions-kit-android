@@ -242,15 +242,27 @@ private fun SessionFactRow(fact: SessionFact) {
 
 /**
  * "$42.00" over "Per person + tax", "From $25" over "Per ticket", "Included"; or how to pay —
- * the viewer's own pass, led by its tile, over what it has left ("Use your 10-class pass" over
- * "4 left"), or "Passes available" over the drop-in price.
+ * the viewer's own pass, led by its tile, over what it has left ("Use **10-class pass**" over
+ * "4 left", the name in semibold), or "Passes available" over the drop-in price.
+ *
+ * A way to pay is a way in: with [onBook] (whenever the page's Book would book), a tap on either
+ * of those starts booking as Book does, the row ending in a chevron.
  */
 @Composable
-internal fun priceFact(label: SessionPriceLabel): SessionFact {
+internal fun priceFact(label: SessionPriceLabel, onBook: (() -> Unit)? = null): SessionFact {
     val subdued = LocalBrandTheme.current.surfacePrimaryTextSubdued
     val plusTax = stringResource(R.string.session_price_plus_tax)
     val title = buildAnnotatedString {
         append(label.text)
+        // The pass's name in semibold, wherever the locale puts it in the sentence.
+        // The words around it step down to regular, so the name is what stands out.
+        label.emphasis?.let { name ->
+            val at = label.text.indexOf(name)
+            if (at >= 0) {
+                addStyle(SpanStyle(fontWeight = FontWeight.Normal), 0, label.text.length)
+                addStyle(SpanStyle(fontWeight = FontWeight.SemiBold), at, at + name.length)
+            }
+        }
         if (label.plusTax) {
             append(" ")
             withStyle(SpanStyle(color = subdued, fontSize = SessionsType.rowSubtitle.fontSize, fontWeight = FontWeight.Normal)) {
@@ -264,6 +276,8 @@ internal fun priceFact(label: SessionPriceLabel): SessionFact {
         Icons.Outlined.Payments,
         title,
         subtitle = label.subtitle,
+        onClick = onBook?.takeIf { credit != null || label.passesForSale },
+        onClickLabel = if (onBook != null && (credit != null || label.passesForSale)) stringResource(R.string.session_book) else null,
         // The viewer's own pass or membership pays: its small card, at the row icons' size, in
         // the price glyph's place — the web's wallet tile.
         // "Passes available" leads with the business's pass card too: the thing the row offers.

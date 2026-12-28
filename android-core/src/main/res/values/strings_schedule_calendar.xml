@@ -11,6 +11,8 @@
     <string name="design_schedule_nextMonth">Next month</string>
     <string name="design_schedule_week_empty">Nothing booked this week</string>
     <string name="design_schedule_day_empty">Nothing booked this day</string>
+    <string name="design_schedule_agenda_day_empty">Nothing scheduled</string>
+    <string name="design_schedule_agenda_day_no_matches">No matches</string>
     <string name="design_schedule_day_booked">Booked</string>
     <string name="design_schedule_week_this">This week</string>
     <string name="design_schedule_week_next">Next week</string>

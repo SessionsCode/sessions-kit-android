@@ -148,16 +148,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ConfirmationNumber
 import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Chair
-import androidx.compose.material.icons.outlined.ConfirmationNumber
-import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -371,7 +368,12 @@ import website.sessions.buyer.data.TestCard
 import website.sessions.buyer.ui.registration.RegistrationBlocksForm
 import website.sessions.buyer.ui.rememberViewModel
 import java.time.format.DateTimeFormatter
+import java.time.ZoneId
 import java.util.Locale
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import website.sessions.core.util.formatShortDateTime
+import website.sessions.core.util.keepTimeTogether
 import kotlin.math.max
 import kotlin.math.min
 import website.sessions.buyer.ui.showtimes.Poster
@@ -399,6 +401,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.PathEffect
@@ -849,13 +852,6 @@ class SessionBookingViewModel(
          * the guest's place is then paid with. Null for a free class. iPhone's `nextPlaceCost`.
          */
         val nextPlaceCost: PlaceCost? get() = placeCost(maxOf(1, places) + 1)
-
-        /**
-         * What the bottom bar's summary leads with: the pass being bought with this booking, which
-         * is what the amount pays for, as the order summary leads with it — else the class by name.
-         * iPhone's `barTitle`.
-         */
-        val barTitle: String get() = buyingPass?.name ?: detail.title
 
         /** Per-ticket fees the picked pass or membership leaves to money — the web's `passFeeCents`. */
         val passFeeCents: Int get() = if (spendingCreditId == null) 0 else tickets.feeOnEntitlement
@@ -2700,6 +2696,50 @@ internal fun bookingWhat(detail: BookableSession, formatters: DateFormatters): S
         .joinToString(" · ")
 
 /**
+ * "Your booking"'s card of what it books, with — under it, with [tags] — the session's "Few left"
+ * and its door age ("20+"), as iPhone's "Your booking" has.
+ */
+@Composable
+private fun BookingSummaryCardBlock(
+    detail: BookableSession,
+    formatters: DateFormatters,
+    tags: Boolean,
+    onBack: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+        BookingSummaryCard(detail, formatters, onBack)
+        if (tags) {
+            val availability = AvailabilityLabels.label(detail.availability, detail.waitlistEnabled, detail.hasOwnPlace)
+            AdmissionAgeFacts(
+                detail.admissionAge,
+                leading = availability?.let { label ->
+                    { AvailabilityChip(stringResource(label), AvailabilityLabels.isStrong(detail.availability)) }
+                },
+            )
+        }
+    }
+}
+
+/**
+ * "Full Body TREMBLE · Sat, Dec 19 · 9:30 AM": what is being booked, the day the short way and the
+ * start, on one line — the web's `bookingOneLine`. The checkout's subheading, and the booking
+ * sheet's under its heading once its summary card has scrolled away. On [zone]'s clock.
+ */
+internal fun bookingOneLine(
+    title: String,
+    startAt: Instant?,
+    zone: ZoneId,
+    locale: Locale = Locale.getDefault(),
+    bestPattern: (Locale, String) -> String = android.text.format.DateFormat::getBestDateTimePattern,
+): String = keepTimeTogether(
+    listOfNotNull(
+        title.trim().takeIf { it.isNotEmpty() },
+        startAt?.let { formatShortDateTime(it, zone, locale, bestPattern) },
+    ).joinToString(" · "),
+)
+
+/**
  * A step's heading and the line of what it books — led, with [poster], by the session's image
  * (the activity's poster or cover) as iPhone's "Your booking" is.
  */
@@ -2716,15 +2756,37 @@ private fun BookingStepHeading(
     tags: Boolean = false,
     /** The card as the way back to the session beneath: a trailing chevron, and a tap closes the step. */
     onBack: (() -> Unit)? = null,
+    /**
+     * False: the card scrolls with the sheet's body ([BookingSummaryCardBlock]), and only the
+     * heading stands here — with [oneLine] under it once [oneLineShown] (the card scrolled away).
+     */
+    card: Boolean = true,
+    oneLine: String? = null,
+    oneLineShown: Boolean = false,
 ) {
     val brand = LocalBrandTheme.current
     val origin = Deps.current.origin
     if (poster && line == null) {
         // "Your booking" leads with what it books, as one card — who runs it, when start to end,
         // where — so the stacked sheets never read the class twice. Until the session loads, the
-        // card's own shape holds its place, so it lands without moving anything.
-        Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            Text(heading, Modifier.semantics { heading() }, style = SessionsType.sectionTitle, color = brand.surfacePrimaryText)
+        // card's own shape holds its place, so it lands without moving anything. The card has room
+        // above and below it, a filled card standing apart from the heading and the choices.
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            // Once the card has scrolled away, the bar keeps a line of it under the heading:
+            // "Full Body · Sat, Dec 19 · 9:30 AM".
+            Column {
+                Text(heading, Modifier.semantics { heading() }, style = SessionsType.sectionTitle, color = brand.surfacePrimaryText)
+                AnimatedVisibility(visible = oneLineShown && oneLine != null, enter = sessionsEnter(), exit = sessionsExit()) {
+                    Text(
+                        oneLine.orEmpty(),
+                        style = SessionsType.rowSubtitle,
+                        color = brand.surfacePrimaryTextSubdued,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            if (!card) return@Column
             if (detail == null) {
                 SessionsCard(Modifier.fillMaxWidth(), padding = Spacing.md) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2739,16 +2801,7 @@ private fun BookingStepHeading(
                 }
                 return@Column
             }
-            BookingSummaryCard(detail, formatters, onBack)
-            if (tags) {
-                val availability = AvailabilityLabels.label(detail.availability, detail.waitlistEnabled, detail.hasOwnPlace)
-                AdmissionAgeFacts(
-                    detail.admissionAge,
-                    leading = availability?.let { label ->
-                        { AvailabilityChip(stringResource(label), AvailabilityLabels.isStrong(detail.availability)) }
-                    },
-                )
-            }
+            BookingSummaryCardBlock(detail, formatters, tags, onBack)
         }
         return
     }
@@ -2922,20 +2975,37 @@ fun YourBookingSheet(
                 .then(if (standsFullHeight) Modifier.fillMaxHeight() else Modifier)
                 .clearsFocusOnTapOutside(fields),
         ) {
-            // The step names itself; the class, day, time and room are the line under it.
+            // With choices to make, the card scrolls with them (the map gets the room), and once it
+            // has gone under the heading the heading keeps a line of it. Loading, or with Pay on
+            // this sheet, it stands under the heading.
+            val cardScrolls = current != null && current.hasChoices
+            val bodyScroll = rememberScrollState()
+            var cardHeight by remember { mutableIntStateOf(0) }
+            val cardGone by remember(cardScrolls, cardHeight) {
+                // Half gone is gone: its title has passed under the heading, and a short sheet
+                // may never scroll the whole card away.
+                derivedStateOf { cardScrolls && cardHeight > 0 && bodyScroll.value >= cardHeight / 2 }
+            }
+            val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+            val oneLine = current?.detail?.let { remember(it.title, it.startAt, formatters.zone, locale) { bookingOneLine(it.title, it.startAt, formatters.zone, locale) } }
+            val backToSession: () -> Unit = {
+                if (current?.submitting != true) {
+                    scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss(done) }
+                }
+            }
+            // The step names itself; the class, day, time and room are the card under it.
             BookingStepHeading(
                 stringResource(R.string.session_booking_your_booking),
                 current?.detail,
                 formatters,
-                Modifier.padding(horizontal = Spacing.lg).padding(bottom = Spacing.sm),
+                Modifier.padding(horizontal = Spacing.lg).padding(bottom = if (cardScrolls) Spacing.sm else Spacing.lg),
                 poster = true,
                 tags = !done,
                 // The card goes back to the session beneath, as dragging the sheet down does.
-                onBack = {
-                    if (current?.submitting != true) {
-                        scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss(done) }
-                    }
-                },
+                onBack = backToSession,
+                card = !cardScrolls,
+                oneLine = oneLine,
+                oneLineShown = cardGone,
             )
             LoadStateContent(
                 status,
@@ -2985,11 +3055,18 @@ fun YourBookingSheet(
                             Column(
                                 Modifier
                                     .weight(1f, fill = standsFullHeight)
-                                    .verticalScroll(rememberScrollState())
+                                    .verticalScroll(bodyScroll)
                                     .padding(horizontal = Spacing.lg)
-                                    .padding(top = Spacing.sm, bottom = Spacing.lg),
+                                    .padding(top = Spacing.md, bottom = Spacing.lg),
                                 verticalArrangement = Arrangement.spacedBy(Spacing.xl),
                             ) {
+                                BookingSummaryCardBlock(
+                                    s.detail,
+                                    formatters,
+                                    tags = !done,
+                                    onBack = backToSession,
+                                    modifier = Modifier.onSizeChanged { cardHeight = it.height },
+                                )
                                 BookingStatusLines(s, formatters)
                                 BookingChoices(s, vm, hold, checkingOut, signedIn)
                                 PartyList(s, vm, signedIn)
@@ -3163,9 +3240,11 @@ private fun BookingContinueBar(
                 // The chevron sits beside the label; the amount stands alone at the bar's edge.
                 SummaryToggleRow(
                     label = when {
-                        // The class by name, as the web's bar says it, with "3 spots" under it when there
-                        // is more than one — or, buying a pass to book with, the pass, over the class.
-                        detail.ticketTypes.isEmpty() -> s.barTitle
+                        // How many places, "1 place" / "2 places", over what they come to — never the
+                        // class's name, which the summary card above says (round 2's rule 7). In the
+                        // session's own noun, as the payment bar counts the same hold: "2 tickets" at
+                        // a seated show sold without ticket types.
+                        detail.ticketTypes.isEmpty() -> heldPlacesLabel(detail, maxOf(1, s.places))
                         // A show's basket names its bands: "2× Adult, 1× Senior".
                         detail.saysTickets -> ticketBandSummary(s) ?: ticketsLabel(0)
                         // "2 spots" on a class.
@@ -3178,11 +3257,8 @@ private fun BookingContinueBar(
                     onToggle = onSummary,
                     enabled = opens,
                     onClickLabel = stringResource(R.string.session_booking_order_summary),
-                    detail = if (detail.ticketTypes.isEmpty()) {
-                        barDetail(s, if (s.places > 1) pluralStringResource(R.plurals.place_hold_spots, s.places, s.places) else null)
-                    } else {
-                        null
-                    },
+                    // Buying a pass to book with, the pass under the count: it is what the amount buys.
+                    detail = s.buyingPass?.name?.takeIf { detail.ticketTypes.isEmpty() },
                 )
             }
             // Signed out, Continue signs the viewer in first, reloads
@@ -3245,6 +3321,8 @@ private fun PartyList(s: SessionBookingViewModel.State, vm: SessionBookingViewMo
     if (!s.showsPartyList(signedIn)) return
     /** The guest just taken off, for a few seconds' Undo. */
     var removed by remember { mutableStateOf<RemovedPartyGuest?>(null) }
+    /** What their row called them ("Guest 1" when unnamed), so the undo names who went. */
+    var removedWho by remember { mutableStateOf("") }
     val brand = LocalBrandTheme.current
     val haptics = LocalHapticFeedback.current
     val seated = s.seatsParty && s.detail.requiresSeat
@@ -3349,6 +3427,7 @@ private fun PartyList(s: SessionBookingViewModel.State, vm: SessionBookingViewMo
                                 // The same tick as Bring a guest, as the iPhone gives on any change to the party.
                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 removed = it
+                                removedWho = who
                             }
                         },
                         removeLabel = stringResource(R.string.session_booking_party_remove, who),
@@ -3398,20 +3477,27 @@ private fun PartyList(s: SessionBookingViewModel.State, vm: SessionBookingViewMo
             }
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    stringResource(R.string.session_booking_party_removed, gone.guest.name.trim().ifEmpty { stringResource(R.string.session_booking_party_guest_generic) }),
+                    stringResource(R.string.session_booking_party_removed, removedWho.ifEmpty { stringResource(R.string.session_booking_party_guest_generic) }),
                     style = SessionsType.rowSubtitle,
                     color = brand.surfacePrimaryTextSubdued,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = {
-                    removed = null
-                    val before = vm.state.value?.partyGuests?.size
-                    vm.restorePartyGuest(gone, signedIn)
-                    if (vm.state.value?.partyGuests?.size != before) {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    }
-                }) {
-                    Text(stringResource(R.string.session_booking_party_undo), style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText)
+                // The undo arrow alone, quiet beside the message; "Undo" stays its name for TalkBack.
+                IconButton(
+                    onClick = {
+                        removed = null
+                        val before = vm.state.value?.partyGuests?.size
+                        vm.restorePartyGuest(gone, signedIn)
+                        if (vm.state.value?.partyGuests?.size != before) {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                    },
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Outlined.Undo,
+                        contentDescription = stringResource(R.string.session_booking_party_undo),
+                        tint = brand.surfacePrimaryText,
+                    )
                 }
             }
         }
@@ -4243,15 +4329,20 @@ internal fun SeatPicker(
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         if (header) {
             SectionHeader(
-                stringResource(
-                    when {
-                        // A class's places are spots (a bike, a mat), never seats.
-                        detail.requiresSeat && !detail.saysTickets -> R.string.session_booking_choose_spots
-                        s.seatDriven -> R.string.session_booking_choose_seats
-                        detail.requiresSeat -> R.string.session_booking_choose_seat
-                        else -> R.string.session_booking_seating
-                    },
-                ),
+                if (detail.requiresSeat || s.seatDriven) {
+                    // The same heading over the map on every client, "Choose your spot" — "your
+                    // spots" once the party is more than one — and "Choose your seat(s)" where the
+                    // places are a performance's seats, as web and iPhone word it. Counted by the
+                    // places (a seat-driven pick's tickets), so one ticket reads singular.
+                    val count = maxOf(1, s.places)
+                    pluralStringResource(
+                        if (detail.saysTicketsForPlaces) R.plurals.session_booking_choose_your_seat
+                        else R.plurals.session_booking_choose_your_spot,
+                        count,
+                    )
+                } else {
+                    stringResource(R.string.session_booking_seating)
+                },
             )
         }
         val section = s.selectedSection
@@ -4360,12 +4451,14 @@ private fun SeatsCard(
                         .graphicsLayer { alpha = dim }
                         .then(if (kept) Modifier.clearAndSetSemantics { contentDescription = loading } else Modifier),
                 ) {
-                    SeatMap(s, bleed, onTap = { if (enabled && !kept) vm.toggleSeat(it) })
-                    if (legend) {
-                        Box(Modifier.padding(start = Spacing.md, end = Spacing.md, bottom = Spacing.md)) {
-                            SeatLegend(s.seats, stage = s.detail.stage)
-                        }
-                    }
+                    // The key shares one bar under the room with − and +, so the buttons never
+                    // sit over a seat, however far the map is zoomed.
+                    SeatMap(
+                        s,
+                        bleed,
+                        onTap = { if (enabled && !kept) vm.toggleSeat(it) },
+                        footer = if (legend) ({ SeatLegend(s.seats, stage = s.detail.stage) }) else null,
+                    )
                 }
             } else if (s.loadingSeats) {
                 // The map's footprint while the section's seats load.
@@ -4473,7 +4566,7 @@ private class SeatColors(brand: website.sessions.core.design.BrandTheme) {
  * Dense sections scroll sideways rather than shrinking seats past a tap target.
  */
 @Composable
-private fun SeatMap(s: SessionBookingViewModel.State, bleed: Dp, onTap: (Seat) -> Unit) {
+private fun SeatMap(s: SessionBookingViewModel.State, bleed: Dp, onTap: (Seat) -> Unit, footer: (@Composable () -> Unit)? = null) {
     val brand = LocalBrandTheme.current
     val density = LocalDensity.current
     val colors = remember(brand) { SeatColors(brand) }
@@ -4601,6 +4694,7 @@ private fun SeatMap(s: SessionBookingViewModel.State, bleed: Dp, onTap: (Seat) -
             onZoomChange = { zoom = it },
             modifier = Modifier.padding(horizontal = bleed),
             bleed = bleed,
+            footer = footer?.let { key -> { key() } },
         ) {
             Canvas(
                 Modifier
@@ -4781,24 +4875,28 @@ private fun SeatLegend(seats: List<Seat>, stage: SeatMapStage? = null) {
                 )
             }
         }
+        // Each swatch is the tone the map resolves for that state's seat body — the detail tone a
+        // spot icon is drawn in for available and taken, the fill for selected — so the key
+        // matches the seats, ringed with that tone walked 40% toward the text: an outline that
+        // holds on the map bar's tint in light and dark, so Taken, barely off the surface, still
+        // shows as a dot rather than a faint smudge.
+        val outline = { fill: Color -> androidx.compose.ui.graphics.lerp(fill, brand.surfacePrimaryText, 0.4f) }
         listOfNotNull(
-            // The map's own state colours, so the key matches the seats.
-            // Each swatch takes the state's detail tone — the part of a seat the eye reads — and
-            // a ring of it, so the dim states still show on the sheet's own surface (iPhone's
-            // legend rings its Available dot the same way).
-            spotMapColors(SpotMapSpot.State.Available, brand).let { (fill, detail, _) ->
-                Triple(stringResource(R.string.session_booking_legend_available), fill, detail)
+            spotMapColors(SpotMapSpot.State.Available, brand).second.let { fill ->
+                Triple(stringResource(R.string.session_booking_legend_available), fill, outline(fill))
             },
-            Triple(stringResource(R.string.session_booking_legend_selected), spotMapColors(SpotMapSpot.State.Selected, brand).first, null),
-            spotMapColors(SpotMapSpot.State.Unavailable, brand).let { (fill, detail, _) ->
-                Triple(stringResource(R.string.session_booking_legend_taken), fill, detail)
+            spotMapColors(SpotMapSpot.State.Selected, brand).first.let { fill ->
+                Triple(stringResource(R.string.session_booking_legend_selected), fill, outline(fill))
+            },
+            spotMapColors(SpotMapSpot.State.Unavailable, brand).second.let { fill ->
+                Triple(stringResource(R.string.session_booking_legend_taken), fill, outline(fill))
             },
             if (showsWithheld) Triple(stringResource(R.string.session_booking_legend_withheld), spotMapColors(SpotMapSpot.State.Withheld, brand).first, colors.withheldRing) else null,
         ).forEach { (label, fill, ring) ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.size(12.dp).background(fill, brand.radii.roundShape)
-                        .then(if (ring != null) Modifier.border(BorderStroke(1.dp, ring), brand.radii.roundShape) else Modifier),
+                    Modifier.size(14.dp).background(fill, brand.radii.roundShape)
+                        .border(BorderStroke(1.dp, ring), brand.radii.roundShape),
                 )
                 Spacer(Modifier.width(Spacing.xs))
                 Text(label, style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued)
@@ -5181,8 +5279,9 @@ private fun SessionCheckoutContent(
         onOpenChange = { summaryOpen = it },
         // Pay keeps it up: what is being paid for stays in view through Stripe's sheet, the charge
         // and the sheet leaving for the booked page, as iPhone's tray stays; its toggle in the bar
-        // waits meanwhile.
-        enabled = !s.joinsWaitlist,
+        // waits meanwhile. On its own sheet the order summary stands whole right above Pay
+        // instead, so there is nothing to raise.
+        enabled = !s.joinsWaitlist && !summary,
         fillBody = false,
         busy = progress,
         modifier = Modifier.fillMaxWidth().animateContentSize(),
@@ -5206,7 +5305,9 @@ private fun SessionCheckoutContent(
             // the hold is lost, so the sheet changes height once — as the banner opens above Pay — not
             // twice.
             val showsHold = countdown != null || lost
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            // On its own sheet the bar is Pay alone: the order summary sits right above it in the
+            // body, and the hold's ring rides the subheading.
+            if (!summary) Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 if (s.joinsWaitlist) {
                     Text(stringResource(R.string.session_booking_no_charge), style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued)
                     if (showsHold) PlaceHoldBadge(s, countdown, lost, formatters)
@@ -5216,10 +5317,10 @@ private fun SessionCheckoutContent(
                     // stands alone at the bar's edge.
                     val credit = creditTotal(s)
                     SummaryToggleRow(
-                        // The class by name, as the web's bar says it, with "3 spots" under it — or,
-                        // buying a pass to book with, the pass, which is what the amount pays for.
-                        label = s.barTitle,
-                        detail = barDetail(s, if (s.places > 1) heldPlacesLabel(s.detail, s.places) else null),
+                        // How many places over what they come to, never the class's name (round 2's
+                        // rule 7) — with, buying a pass to book with, the pass under it.
+                        label = heldPlacesLabel(s.detail, maxOf(1, s.places)),
+                        detail = s.buyingPass?.name,
                         value = credit ?: money(s.payBarAmount),
                         open = summaryOpen,
                         onToggle = { summaryOpen = !summaryOpen },
@@ -5316,6 +5417,14 @@ private fun SessionCheckoutContent(
         }
         },
     ) {
+        // The web's Payment section: how Pay pays, and in test mode the test card it pays with —
+        // for the session, or for a priced pass bought with it.
+        val chargesCard = !s.joinsWaitlist &&
+            (s.buyingPass?.let { it.effectivePrice > 0 } ?: (s.paysByCard && s.subtotal > 0)) ||
+            // A gift card short of the order leaves the rest to the card.
+            (s.paysWithGiftCard && (s.giftCardSplit?.remainder ?: 0) > 0)
+        val testMode = TestCard.isTestMode(s.buyingPass?.stripePublishableKey ?: s.detail.stripePublishableKey)
+        val testTagPlace = checkoutTestTagPlace(testMode, ownSheet = summary, cardCharged = chargesCard)
         Column(
             Modifier
                 .fillMaxWidth()
@@ -5323,13 +5432,16 @@ private fun SessionCheckoutContent(
                 .padding(scrollPadding),
             verticalArrangement = Arrangement.spacedBy(Spacing.lg),
         ) {
-            // Its own sheet names itself and the class, as iPhone's "Checkout / Full Body"; the
-            // card below says when, how many, which spots and where.
+            // Its own sheet names itself, then what it books on one line.
             if (summary) {
                 // One header row: the close X leading, as iPhone's toolbar X and a Material top
                 // bar's navigation action, then the heading. The X goes back to the picker while
                 // the order is still being chosen; it stays put while Pay runs.
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    // Comfortable room between the heading and what it heads.
+                    Modifier.padding(bottom = Spacing.sm),
+                    verticalAlignment = Alignment.Top,
+                ) {
                     if (onCancel != null) {
                         SessionsCloseButton(
                             onClick = onCancel,
@@ -5339,15 +5451,21 @@ private fun SessionCheckoutContent(
                         )
                         Spacer(Modifier.width(Spacing.xs))
                     }
-                    // A ticket order names itself and the show; a class's heading stands alone, its
-                    // summary below naming the class, when, which spot and who runs it.
-                    val ticketed = s.detail.ticketTypes.isNotEmpty() || s.detail.saysTicketsForPlaces
-                    BookingStepHeading(
-                        stringResource(R.string.session_booking_checkout_heading),
-                        s.detail.takeIf { ticketed },
-                        formatters,
-                        Modifier.weight(1f),
-                        line = s.detail.title.takeIf { ticketed },
+                    val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+                    val oneLine = remember(s.detail.title, s.detail.startAt, formatters.zone, locale) {
+                        bookingOneLine(s.detail.title, s.detail.startAt, formatters.zone, locale)
+                    }
+                    CheckoutHeading(
+                        heading = stringResource(R.string.session_booking_checkout_heading),
+                        // A business taking test payments says so once, here, straight after the
+                        // heading: the whole checkout is a test, not one way to pay.
+                        testMode = testTagPlace == CheckoutTestTagPlace.SheetHeading,
+                        subheading = oneLine,
+                        // The hold's ring and minutes, right after that line in its own size and
+                        // colour: with no summary row on the bar, the heading is where the buyer
+                        // looks for how long the places are theirs.
+                        hold = if (hold.countdown != null || s.holdLost(hold)) ({ PlaceHoldBadge(s, hold.countdown, s.holdLost(hold), formatters, style = SessionsType.rowSubtitle) }) else null,
+                        modifier = Modifier.weight(1f).padding(top = 10.dp),
                     )
                 }
             }
@@ -5371,7 +5489,6 @@ private fun SessionCheckoutContent(
                 verticalArrangement = Arrangement.spacedBy(Spacing.lg),
             ) {
                 lead()
-                if (summary && (s.detail.ticketTypes.isNotEmpty() || s.detail.saysTicketsForPlaces)) CheckoutSummaryCard(s, formatters)
 
                 // With the party list showing, its first row is the You / Guest switch; a family
                 // member to pick still needs the picker.
@@ -5416,14 +5533,10 @@ private fun SessionCheckoutContent(
 
                 // The web's Payment section: how Pay pays, and in test mode the test card it pays
                 // with — for the session, or for a priced pass bought with it.
-                val chargesCard = !s.joinsWaitlist &&
-                    (s.buyingPass?.let { it.effectivePrice > 0 } ?: (s.paysByCard && s.subtotal > 0)) ||
-                    // A gift card short of the order leaves the rest to the card.
-                    (s.paysWithGiftCard && (s.giftCardSplit?.remainder ?: 0) > 0)
-                val testMode = TestCard.isTestMode(s.buyingPass?.stripePublishableKey ?: s.detail.stripePublishableKey)
                 if (s.creditOptions.isNotEmpty() || s.buyablePasses.isNotEmpty() || s.heldGiftCard != null) {
                     CheckoutPaymentSection(
                         testMode = testMode,
+                        headingTag = testTagPlace == CheckoutTestTagPlace.PaymentHeading,
                         testCard = testCard,
                         onTestCardChange = { testCard = it },
                         cardSelected = chargesCard,
@@ -5499,6 +5612,7 @@ private fun SessionCheckoutContent(
                     AnimatedVisibility(visible = chargesCard, enter = sessionsEnter(), exit = sessionsExit()) {
                         CheckoutPaymentSection(
                             testMode = testMode,
+                            headingTag = testTagPlace == CheckoutTestTagPlace.PaymentHeading,
                             testCard = testCard,
                             onTestCardChange = { testCard = it },
                             cardExtra = codes.takeIf { showsCodes },
@@ -5566,6 +5680,13 @@ private fun SessionCheckoutContent(
                     RegistrationBlocksForm(s.form, s.detail.businessName, onChange = vm::updateForm)
                 }
 
+                // On its own sheet, the order summary line by line down to what is due, right
+                // above Pay — the sheet is short enough to show it whole, so the bar no longer
+                // names the class over Pay. The subheading names the class, so its line here is
+                // quiet; what pays for it reads first.
+                // A session that filled while paying joins the waitlist instead: the block then says it charges
+                // nothing, as iPhone's pay bar does, since the bar here is Pay alone.
+                if (summary) OrderSummaryBlock(s, formatters, quietItems = true, showsTotal = true)
             }
 
         }
@@ -5573,36 +5694,92 @@ private fun SessionCheckoutContent(
     }
 }
 
+/** Where a session checkout says the business is taking test payments, if it does. */
+internal enum class CheckoutTestTagPlace { SheetHeading, PaymentHeading, None }
+
 /**
- * What is being paid for, a line each with its icon as iPhone's checkout card: the day and time,
- * the order ("1 spot", "2× Adult"), the spots or seats held, and the place.
+ * The checkout's Test tag goes once: on its own sheet, straight after the sheet's heading, whatever
+ * pays — the whole checkout is a test, so the rows under it don't repeat it. Inline on "Your
+ * booking" (no sheet heading of its own) it stays on the Payment section's heading, while the card
+ * is what Pay charges.
+ */
+internal fun checkoutTestTagPlace(testMode: Boolean, ownSheet: Boolean, cardCharged: Boolean): CheckoutTestTagPlace = when {
+    !testMode -> CheckoutTestTagPlace.None
+    ownSheet -> CheckoutTestTagPlace.SheetHeading
+    cardCharged -> CheckoutTestTagPlace.PaymentHeading
+    else -> CheckoutTestTagPlace.None
+}
+
+/**
+ * The payment sheet's heading ("Payment", the flask Test tag right after it in test mode) over
+ * its subheading — the one-line summary of what it books — with a place hold's ring and minutes
+ * right after it, in the subheading's own size and colour (round 2's rule 11). Too long for one
+ * line together, the hold goes on under the summary, as the web's subheading wraps: neither the
+ * class's time nor the hold's is ever cut off.
  */
 @Composable
-private fun CheckoutSummaryCard(s: SessionBookingViewModel.State, formatters: DateFormatters) {
+private fun CheckoutHeading(
+    heading: String,
+    testMode: Boolean,
+    subheading: String,
+    hold: (@Composable () -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
     val brand = LocalBrandTheme.current
-    val detail = s.detail
-    val order = if (detail.ticketTypes.isNotEmpty()) {
-        s.tickets.types.filter { s.tickets.quantity(it) > 0 }.map { type ->
-            // A rate sold in sets has a number in its own name: "4 × Group of 4" reads as sixteen.
-            if (type.soldInSets) ticketSetLine(s.tickets.quantity(type), type.name) else ticketLine(s.tickets.quantity(type), type.name)
-        }.joinToString().takeIf { it.isNotEmpty() }
-    } else {
-        heldPlacesLabel(detail, maxOf(1, s.places))
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Text(heading, Modifier.semantics { heading() }, style = SessionsType.sectionTitle, color = brand.surfacePrimaryText)
+            if (testMode) website.sessions.buyer.ui.checkout.TestModeTag()
+        }
+        if (subheading.isNotEmpty() && hold != null) {
+            SummaryThenHold(
+                summary = {
+                    Text(
+                        subheading,
+                        style = SessionsType.rowSubtitle,
+                        color = brand.surfacePrimaryTextSubdued,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                dot = { Text("·", style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued, modifier = Modifier.clearAndSetSemantics { }) },
+                hold = hold,
+            )
+        } else if (subheading.isNotEmpty()) {
+            Text(subheading, style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        } else if (hold != null) {
+            hold()
+        }
     }
-    val lines = listOfNotNull(
-        Icons.Outlined.CalendarToday to detail.whenLine(formatters),
-        order?.let { Icons.Outlined.ConfirmationNumber to it },
-        seatsLabel(detail, s.heldSeatLabels)?.let { Icons.Outlined.Chair to it },
-        detail.locationName?.takeIf { it.isNotBlank() }?.let { Icons.Outlined.Place to it },
-    )
-    SessionsCard(Modifier.fillMaxWidth()) {
-        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            lines.forEach { (icon, text) ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(icon, contentDescription = null, tint = brand.surfacePrimaryTextSubdued, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(Spacing.sm))
-                    Text(text, style = SessionsType.rowSubtitle, color = brand.surfacePrimaryText)
-                }
+}
+
+/**
+ * "[summary] · [hold]" on one line when the two fit; otherwise the summary alone on the first line
+ * and the hold under it at the line's start, without the "·" that would lead it.
+ */
+@Composable
+private fun SummaryThenHold(summary: @Composable () -> Unit, dot: @Composable () -> Unit, hold: @Composable () -> Unit) {
+    androidx.compose.ui.layout.Layout(contents = listOf(summary, dot, hold)) { (summaryM, dotM, holdM), constraints ->
+        val gap = Spacing.xs.roundToPx()
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val holdP = holdM.first().measure(loose)
+        val dotP = dotM.first().measure(loose)
+        val natural = summaryM.first().maxIntrinsicWidth(Int.MAX_VALUE)
+        val oneLine = natural + gap + dotP.width + gap + holdP.width <= constraints.maxWidth
+        if (oneLine) {
+            val summaryP = summaryM.first().measure(loose)
+            val height = maxOf(summaryP.height, dotP.height, holdP.height)
+            layout(summaryP.width + gap + dotP.width + gap + holdP.width, height) {
+                summaryP.place(0, (height - summaryP.height) / 2)
+                dotP.place(summaryP.width + gap, (height - dotP.height) / 2)
+                holdP.place(summaryP.width + gap + dotP.width + gap, (height - holdP.height) / 2)
+            }
+        } else {
+            val summaryP = summaryM.first().measure(loose)
+            val rowGap = 2.dp.roundToPx()
+            layout(constraints.maxWidth, summaryP.height + rowGap + holdP.height) {
+                summaryP.place(0, 0)
+                holdP.place(0, summaryP.height + rowGap)
             }
         }
     }
@@ -5685,6 +5862,8 @@ private fun PlaceHoldBadge(
     countdown: PlaceHoldModel.Countdown?,
     lost: Boolean,
     formatters: DateFormatters,
+    /** The words' size: the bar's quiet line's caption, or the payment sheet's subheading's own. */
+    style: TextStyle = SessionsType.caption,
 ) {
     // The countdown keeps its last value while it fades out over the ended one.
     var last by remember { mutableStateOf(countdown) }
@@ -5696,8 +5875,8 @@ private fun PlaceHoldBadge(
     }
     Crossfade(targetState = shown, animationSpec = tween(320), label = "place-hold-badge") { line ->
         when (line) {
-            PlaceHoldLine.Held -> (countdown ?: last)?.let { PlaceHoldHeldBadge(s, it, formatters) }
-            PlaceHoldLine.Ended -> PlaceHoldEndedBadge()
+            PlaceHoldLine.Held -> (countdown ?: last)?.let { PlaceHoldHeldBadge(s, it, formatters, style) }
+            PlaceHoldLine.Ended -> PlaceHoldEndedBadge(style)
             null -> Unit
         }
     }
@@ -5710,6 +5889,7 @@ private fun PlaceHoldHeldBadge(
     s: SessionBookingViewModel.State,
     countdown: PlaceHoldModel.Countdown,
     formatters: DateFormatters,
+    style: TextStyle,
 ) {
     val brand = LocalBrandTheme.current
     val places = heldPlacesLabel(s.detail, countdown.count)
@@ -5723,7 +5903,7 @@ private fun PlaceHoldHeldBadge(
         PlaceHoldRing(countdown, tone)
         Text(
             holdTimeLeft(countdown.remainingMillis, short = true),
-            style = SessionsType.caption.copy(fontFeatureSettings = "tnum"),
+            style = style.copy(fontFeatureSettings = "tnum"),
             color = tone,
             maxLines = 1,
             softWrap = false,
@@ -5732,7 +5912,7 @@ private fun PlaceHoldHeldBadge(
 }
 
 @Composable
-private fun PlaceHoldEndedBadge() {
+private fun PlaceHoldEndedBadge(style: TextStyle) {
     val brand = LocalBrandTheme.current
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
         Canvas(Modifier.size(12.dp)) {
@@ -5741,7 +5921,7 @@ private fun PlaceHoldEndedBadge() {
         }
         Text(
             stringResource(R.string.place_hold_hold_ended),
-            style = SessionsType.caption,
+            style = style,
             color = brand.surfacePrimaryTextSubdued,
             maxLines = 1,
             softWrap = false,
@@ -6399,7 +6579,7 @@ private fun passCoveredLabel(s: SessionBookingViewModel.State, pass: BuyablePass
  * photo.
  */
 @Composable
-private fun SummaryLead(detail: BookableSession, onWidth: ((Dp) -> Unit)? = null) {
+private fun SummaryLead(detail: BookableSession, onWidth: ((Dp) -> Unit)? = null, quiet: Boolean = false) {
     val origin = Deps.current.origin
     val density = LocalDensity.current
     val poster = detail.posterUrl?.takeIf { Vocabulary.activityIsPerformance(detail.activityType) }
@@ -6408,7 +6588,9 @@ private fun SummaryLead(detail: BookableSession, onWidth: ((Dp) -> Unit)? = null
     } else {
         Box(
             Modifier
-                .sizeIn(minWidth = SummaryLeadColumn, minHeight = SummaryLeadColumn)
+                // Quiet, the smaller faces keep the column's width, so the paying pass under them
+                // still starts its name where the class's does.
+                .sizeIn(minWidth = SummaryLeadColumn, minHeight = if (quiet) 28.dp else SummaryLeadColumn)
                 .onSizeChanged { size -> onWidth?.invoke(with(density) { size.width.toDp() }) },
             contentAlignment = Alignment.CenterStart,
         ) {
@@ -6417,6 +6599,7 @@ private fun SummaryLead(detail: BookableSession, onWidth: ((Dp) -> Unit)? = null
                 businessName = detail.businessName,
                 businessIconUrl = detail.businessIconUrl?.let { absoluteAssetUrl(origin, it) },
                 compact = true,
+                quiet = quiet,
             )
         }
     }
@@ -6653,10 +6836,13 @@ private fun AttendeePicker(
 }
 
 /** "Add to calendar" (the .ics) and "Google Calendar", from `Session.calendar`. */
-/** When it is: a one-off's event line, else the long date. */
-internal fun BookableSession.whenLine(formatters: DateFormatters): String =
+/**
+ * When it is: a one-off's event line, else the long date — or, [short], the short day ("ven. 18
+ * déc. · 18 h 30 – 19 h 20") for a summary card's one line, which the long one overruns.
+ */
+internal fun BookableSession.whenLine(formatters: DateFormatters, short: Boolean = false): String =
     EventDateLine.forOneOff(activityType, showtimeCount, startAt, endAt, formatters.zone)
-        ?: formatters.longDateTime(startAt, endAt)
+        ?: if (short) formatters.shortDateTime(startAt, endAt) else formatters.longDateTime(startAt, endAt)
 
 /** "4 tickets · Group of 4". */
 @Composable
@@ -6728,7 +6914,9 @@ private fun BookingSummaryTray(
         onOpenChange = onOpenChange,
         trayLabel = stringResource(R.string.session_booking_order_summary),
         enabled = enabled && s.opensOrderSummary,
-        tray = { OrderSummaryBlock(s, formatters) },
+        // What pays leads: the class line is quiet and undated, the summary card above says when
+        // (round 2's rule 9), as the payment sheet's summary draws it.
+        tray = { OrderSummaryBlock(s, formatters, quietItems = true) },
         bar = bar,
         modifier = modifier,
         fillBody = fillBody,
@@ -6771,7 +6959,17 @@ private fun summaryCreditUse(option: BookingCreditOption, places: Int): String? 
 }
 
 @Composable
-private fun OrderSummaryBlock(s: SessionBookingViewModel.State, formatters: DateFormatters) {
+private fun OrderSummaryBlock(
+    s: SessionBookingViewModel.State,
+    formatters: DateFormatters,
+    /**
+     * The class drawn quietly — a smaller avatar, regular weight, subdued — where the sheet already
+     * names it above (the payment sheet's subheading), so the pass or card that pays reads first.
+     */
+    quietItems: Boolean = false,
+    /** What is due, closing the block: on the payment sheet, where it stands over Pay. */
+    showsTotal: Boolean = false,
+) {
     val brand = LocalBrandTheme.current
     if (s.joinsWaitlist) {
         Text(stringResource(R.string.session_booking_no_charge), style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued)
@@ -6795,6 +6993,7 @@ private fun OrderSummaryBlock(s: SessionBookingViewModel.State, formatters: Date
     val classTitle = if (s.partySize > 1) "${s.detail.title} × ${s.partySize}" else s.detail.title
     // Just the day and time: the spots are the party list's, the people the party's.
     val classDetail = relativeWhen(s.detail, formatters)
+    val heldSeats = seatsLabel(s.detail, s.heldSeatLabels)
     // Once the server has quoted, the class reads at its subtotal, as the web prints it: before tax,
     // so at a business whose prices include tax the class, then the tax inside it, add up to what
     // is charged.
@@ -6875,17 +7074,29 @@ private fun OrderSummaryBlock(s: SessionBookingViewModel.State, formatters: Date
                 SummaryItemLine(
                     title = classTitle,
                     amount = classAmount,
-                    detail = classDetail,
+                    // Quiet, the subheading above already says when; over Pay it carries the seat
+                    // held ("Place A3"), the one fact the payment sheet would otherwise not say.
+                    detail = if (quietItems) heldSeats.takeIf { showsTotal } else classDetail,
                     imageUrl = s.detail.posterUrl?.let { absoluteAssetUrl(origin, it) },
                     poster = showsPoster,
                     amountSubdued = pass != null,
-                    leading = if (showsPoster) null else ({ SummaryLead(s.detail, onWidth = { leadWidth = it }) }),
+                    leading = if (showsPoster) null else ({ SummaryLead(s.detail, onWidth = { leadWidth = it }, quiet = quietItems) }),
+                    quiet = quietItems,
                 )
             }
         },
         adjustmentSection,
         appliedSection,
-        // The total is the bar's, right under the tray: never said twice.
+        // The total is the bar's, right under the tray: never said twice — unless the summary
+        // stands on its own over Pay ([showsTotal]), and then only when money is due: a bill a
+        // pass settles alone ends on the pass's "1 crédit", as on web and iPhone.
+        if (showsTotal && s.amountDue > 0) {
+            {
+                SummaryTotalLine(stringResource(R.string.session_booking_total), creditTotal(s) ?: money(s.payBarAmount))
+            }
+        } else {
+            null
+        },
     )
 }
 
@@ -6905,7 +7116,7 @@ private fun BookingSummaryCard(detail: BookableSession, formatters: DateFormatte
     // android-core's card, from plain values: the staff Booking screen draws the same one.
     website.sessions.core.design.BookingSummaryCard(
         title = detail.title,
-        whenLine = detail.whenLine(formatters),
+        whenLine = detail.whenLine(formatters, short = true),
         detail = listOfNotNull(detail.locationName?.takeIf { it.isNotBlank() }, with).joinToString(" · ").takeIf { it.isNotEmpty() },
         businessName = detail.businessName,
         // A show is the business's own: its poster leads, else the business's mark — never the host's
@@ -7082,15 +7293,6 @@ internal fun apportionCents(amounts: List<Int>, total: Int): List<Int> {
         left -= 1
     }
     return shares
-}
-
-/**
- * The bar's quiet line under [SessionBookingViewModel.State.barTitle]: [places] ("3 spots") — after
- * the class ("Barre · 3 spots") when a pass being bought leads the bar. iPhone's `barDetail`.
- */
-private fun barDetail(s: SessionBookingViewModel.State, places: String?): String? {
-    if (s.buyingPass == null) return places
-    return listOfNotNull(s.detail.title.takeIf { it.isNotBlank() }, places).joinToString(" · ").ifEmpty { null }
 }
 
 /** What one place costs, as the way it is paid counts it: iPhone's `SessionBookingModel.PlaceCost`. */

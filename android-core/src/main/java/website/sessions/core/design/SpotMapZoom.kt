@@ -7,7 +7,9 @@ import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -88,6 +90,12 @@ fun SpotMapZoomScroll(
     onZoomChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
     bleed: Dp = 0.dp,
+    /**
+     * The map's key (its legend), sharing one bar under the map with − and +: the buttons then sit
+     * under the drawing, never over it, so no seat scrolls under them however far it is zoomed —
+     * the web picker's bar. Null: the buttons stand in a strip at the foot of the map itself.
+     */
+    footer: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val brand = LocalBrandTheme.current
@@ -103,7 +111,8 @@ fun SpotMapZoomScroll(
 
     // A strip under the map for the − and + buttons, so they never sit over a row's letter or its
     // last seat.
-    val controlsRoom = 40.dp + 16.dp
+    // With a footer bar they sit in it, so the map needs no strip of its own.
+    val controlsRoom = if (footer == null) 48.dp + 16.dp else 0.dp
     val controlsRoomPx = with(density) { controlsRoom.toPx() }
     var scrolling by remember { mutableStateOf<Job?>(null) }
 
@@ -156,7 +165,21 @@ fun SpotMapZoomScroll(
         zoomTo(next, currentZoom, middle, middle, axes())
     }
 
-    Box(
+    // − and +, side by side, as a map app's zoom.
+    val controls = @Composable { controlsModifier: Modifier ->
+        Row(
+            controlsModifier
+                .clip(brand.radii.roundShape)
+                .background(brand.surfacePrimaryBackground.copy(alpha = 0.92f)),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ZoomButton(Icons.Filled.Remove, stringResource(R.string.spot_map_zoom_out), zoom > 1f) { step(1 / SPOT_MAP_ZOOM_STEP) }
+            androidx.compose.material3.VerticalDivider(Modifier.height(20.dp), color = brand.surfacePrimaryBorder)
+            ZoomButton(Icons.Filled.Add, stringResource(R.string.spot_map_zoom_in), zoom < SPOT_MAP_MAX_ZOOM) { step(SPOT_MAP_ZOOM_STEP) }
+        }
+    }
+
+    androidx.compose.foundation.layout.Column(
         modifier
             // Out over the card's padding, both sides.
             .layout { measurable, constraints ->
@@ -169,6 +192,10 @@ fun SpotMapZoomScroll(
                 )
                 layout(placeable.width - out, placeable.height) { placeable.place(-out / 2, 0) }
             }
+            .fillMaxWidth(),
+    ) {
+    Box(
+        Modifier
             .fillMaxWidth()
             .height(fittedHeight + controlsRoom)
             .onSizeChanged { viewport = it },
@@ -235,20 +262,20 @@ fun SpotMapZoomScroll(
                 .horizontalScroll(horizontal)
                 .verticalScroll(vertical),
         ) { Box(Modifier.padding(start = bleed, end = bleed, bottom = controlsRoom)) { content() } }
-        // Side by side, the strip's own height, as a map app's zoom.
+        // Without a footer, in the strip at the map's own foot.
+        if (footer == null) controls(Modifier.align(Alignment.BottomEnd).padding(end = bleed).padding(8.dp))
+    }
+    // With one, the key and the zoom share a bar under the drawing.
+    if (footer != null) {
         Row(
-            Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = bleed)
-                .padding(8.dp)
-                .clip(brand.radii.roundShape)
-                .background(brand.surfacePrimaryBackground.copy(alpha = 0.92f)),
+            Modifier.fillMaxWidth().padding(start = bleed + Spacing.md, end = bleed + 8.dp, top = 4.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
-            ZoomButton(Icons.Filled.Remove, stringResource(R.string.spot_map_zoom_out), zoom > 1f) { step(1 / SPOT_MAP_ZOOM_STEP) }
-            androidx.compose.material3.VerticalDivider(Modifier.height(20.dp), color = brand.surfacePrimaryBorder)
-            ZoomButton(Icons.Filled.Add, stringResource(R.string.spot_map_zoom_in), zoom < SPOT_MAP_MAX_ZOOM) { step(SPOT_MAP_ZOOM_STEP) }
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) { footer() }
+            controls(Modifier)
         }
+    }
     }
 }
 
@@ -258,7 +285,8 @@ private fun ZoomButton(icon: androidx.compose.ui.graphics.vector.ImageVector, la
     IconButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.size(40.dp),
+        // A full 48dp press (round 2's rule 15): Material's own icon-button target.
+        modifier = Modifier.size(48.dp),
         colors = IconButtonDefaults.iconButtonColors(
             contentColor = brand.surfacePrimaryText,
             disabledContentColor = brand.surfacePrimaryText.copy(alpha = 0.35f),

@@ -431,7 +431,7 @@ data class SessionDetail(
     /** The places the viewer booked for others, live ones only, oldest first. */
     val guests: List<BookedGuest> = emptyList(),
     val paymentOptions: List<PaymentOption>,
-    /** The viewer's own pass or membership that pays, for the price row's "Use your …". */
+    /** The viewer's own pass or membership that pays, for the price row's "Use …". */
     val credit: PaymentCredit? = null,
     /** Whether the business sells a pass for this, for the price row's "Passes available". */
     val passesForSale: Boolean = false,

@@ -12,7 +12,7 @@ class SessionDetailFactsTest {
         val zone = java.time.ZoneId.of("America/Toronto")
         val start = java.time.ZonedDateTime.of(2026, 12, 4, 22, 0, 0, 0, zone).toInstant()
         // Each end's own time, no dates (the length beside it is ICU's, which the JVM can't run).
-        val range = timeRangeText(start, start.plusSeconds(8 * 3600), zone, java.util.Locale.US)
+        val range = timeRangeText(start, start.plusSeconds(8 * 3600), zone, java.util.Locale.US) { _, _ -> "h:mm a" }
         assertTrue(range, range.startsWith("10:00"))
         assertTrue(range, range.contains("6:00"))
         assertFalse(range, range.contains("Dec"))

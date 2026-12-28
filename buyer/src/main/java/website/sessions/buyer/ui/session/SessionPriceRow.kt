@@ -22,6 +22,8 @@ internal data class SessionPriceLabel(
     val credit: PaymentCredit? = null,
     /** "Passes available": the row leads with the business's pass card. */
     val passesForSale: Boolean = false,
+    /** The part of [text] set apart in semibold: the viewer's own pass's name ("Use **Unlimited**"). */
+    val emphasis: String? = null,
 )
 
 /**
@@ -32,8 +34,8 @@ internal data class SessionPriceLabel(
  * free or unpriced session, which has no price row at all.
  *
  * Before the viewer books, a price a pass can pay leads with that instead (the web's
- * `sessionPaymentWaysRow`): their own [credit], led by its tile, over what it has left ("Use your
- * 10-class pass" over "4 left", "Unlimited") — the price isn't theirs to pay, so it isn't said —
+ * `sessionPaymentWaysRow`): their own [credit], led by its tile, over what it has left ("Use
+ * **10-class pass**" over "4 left", "Unlimited", the name in semibold) — the price isn't theirs to pay, so it isn't said —
  * else "Passes available" over the drop-in price when [passesForSale].
  */
 @Composable
@@ -61,8 +63,9 @@ internal fun sessionPriceLabel(
     val amount = Money.format(cents, facts.currency)
     return when {
         credit != null -> SessionPriceLabel(
-            stringResource(R.string.session_price_use_your, credit.name),
+            stringResource(R.string.session_price_use, credit.name),
             plusTax = false,
+            emphasis = credit.name,
             subtitle = credit.remaining?.let { pluralStringResource(R.plurals.session_price_credits_left, it, it) }
                 ?: stringResource(R.string.session_price_unlimited),
             credit = credit,

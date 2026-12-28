@@ -440,7 +440,8 @@ private fun SessionDetailContent(
             // On a confirmed place what paid is the booked step's payment card. Booked, the price
             // is no longer the buyer's to weigh, paid or not, so the row goes.
             val confirmed = booking != null && !onWaitlist
-            val priceRow = if (confirmed) null else priceLabel?.let { priceFact(it) }
+            // Its way to pay books, whenever Book (shown while no place is held) would.
+            val priceRow = if (confirmed) null else priceLabel?.let { priceFact(it, onBook = if (booking == null) ({ startBooking() }) else null) }
             // The booking's own next step, before More like this: Get more tickets on a ticket
             // order that can still grow — the web booked page's card. More from the business is a
             // row of More like this, booked or not.

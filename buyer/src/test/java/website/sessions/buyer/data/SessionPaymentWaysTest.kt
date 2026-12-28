@@ -11,7 +11,7 @@ import website.sessions.core.model.InstantIso8601Serializer
 import java.time.Instant
 
 /**
- * The price row's "Use your 10-class pass (4 left)" and "Passes available" read the session's own
+ * The price row's "Use 10-class pass (4 left)" and "Passes available" read the session's own
  * `paymentResolution`: the viewer's first pass or membership, and whether a pass is for sale.
  */
 class SessionPaymentWaysTest {

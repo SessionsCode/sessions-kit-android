@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.NavController
+import website.sessions.core.util.localizedFormatter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -91,8 +92,6 @@ import website.sessions.buyer.ui.booking.AvailabilityAlertSheet
 import website.sessions.buyer.ui.leagues.LeagueRoutes
 import website.sessions.buyer.ui.rememberViewModel
 import java.time.LocalTime
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import java.util.Locale
 
 /** Navigation for the alerts list. */
@@ -456,7 +455,7 @@ private fun rememberAlertWords(): AlertWords {
     val withStaff = stringResource(R.string.my_alerts_describe_with_staff)
     val and = stringResource(R.string.alerts_list_and)
     return remember(locale, signUps, sessions, and) {
-        val clock = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale)
+        val clock = localizedFormatter("jmm", locale)
         AlertWords(
             signUps = signUps,
             sessions = sessions,

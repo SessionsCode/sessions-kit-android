@@ -51,8 +51,16 @@
     <string name="session_booking_closed">Las reservas están cerradas</string>
 
     <!-- Seats -->
-    <string name="session_booking_choose_seat">Elige un asiento</string>
-    <string name="session_booking_choose_seats">Elige asientos</string>
+    <plurals name="session_booking_choose_your_spot">
+        <item quantity="one">Elige tu lugar</item>
+        <item quantity="many">Elige tus lugares</item>
+        <item quantity="other">Elige tus lugares</item>
+    </plurals>
+    <plurals name="session_booking_choose_your_seat">
+        <item quantity="one">Elige tu asiento</item>
+        <item quantity="many">Elige tus asientos</item>
+        <item quantity="other">Elige tus asientos</item>
+    </plurals>
     <string name="session_booking_nothing_picked">Nada elegido</string>
     <string name="session_booking_clear_selection">Borrar</string>
     <string name="session_booking_remove_seat">Quitar %1$s</string>
@@ -183,7 +191,6 @@
     <string name="session_booking_checkout_heading">Pago</string>
 
     <!-- A class’s places are spots, not tickets: only a performance says tickets. -->
-    <string name="session_booking_choose_spots">Elige los lugares</string>
     <string name="session_booking_spot">Lugar %1$s</string>
     <string name="session_booking_spots">Lugares %1$s</string>
     <string name="session_booking_spot_yours">Lugar %1$s, ya es tuyo</string>

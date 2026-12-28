@@ -63,9 +63,9 @@ import website.sessions.buyer.data.StaffSessionRef
 import website.sessions.core.util.openCustomTab
 
 /**
- * Profile sheet for one instructor. Their photo, name and pronouns open it as
- * a resource header, with the favourite heart level with the name (where a
- * business's page keeps its heart), that folds into the bar as the sheet
+ * Profile sheet for one instructor. Their big photo, with the favourite heart
+ * beside it (where a business's page keeps its heart by its mark), then their
+ * name and pronouns open it as a resource header that folds into the bar as the sheet
  * scrolls, leaving the X, a small photo and the name. Under it, as one block,
  * the bio and a row of round social icons (the web's `InstructorBio`); then
  * upcoming sessions on date tiles, with See all as the card's last row.
@@ -135,8 +135,9 @@ fun StaffSheet(
 }
 
 /**
- * The staff member's photo, name and pronouns as a [ResourceHeader], with the
- * favourite heart level with the name. Shared with any surface that heads
+ * The staff member's photo, name and pronouns as a [ResourceHeader]: the big
+ * avatar with the favourite heart beside it, the name as the heading under it,
+ * as the business home's profile header leads. Shared with any surface that heads
  * itself with the person (a long-press preview of the instructor chip).
  */
 @Composable
@@ -144,13 +145,15 @@ fun staffResourceHeader(staff: StaffDetail, showsFavorite: Boolean = true): Reso
     ResourceHeader(
         name = staff.name,
         identifyingLine = staff.pronouns,
-        // The name beside it says who this is; the initials aren't read twice.
+        // The name under it says who this is; the initials aren't read twice.
         media = {
             Box(Modifier.clearAndSetSemantics {}) {
-                Avatar(imageUrl = staff.imageUrl, initials = staff.initials, diameter = 56.dp, colorSeed = staff.name)
+                Avatar(imageUrl = staff.imageUrl, initials = staff.initials, diameter = website.sessions.buyer.ui.home.blocks.PROFILE_MARK_SIZE, colorSeed = staff.name)
             }
         },
-        trailing = if (showsFavorite) ({ FavoriteInstructorButton(staffId = staff.id, name = staff.name) }) else null,
+        trailing = if (showsFavorite) ({ FavoriteInstructorButton(staffId = staff.id, name = staff.name, onProfile = true) }) else null,
+        // The business home's profile shape: the big face, the heart beside it, the name under it.
+        stacked = true,
     )
 
 /** The bio over a row of round social icons, the web's `InstructorBio`; nothing when both are empty. */

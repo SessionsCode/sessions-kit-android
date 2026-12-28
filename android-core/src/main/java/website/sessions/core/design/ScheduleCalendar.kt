@@ -88,7 +88,6 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.time.format.TextStyle
 import java.time.temporal.TemporalAdjusters
-import java.time.temporal.WeekFields
 import java.util.Locale
 
 // A person's schedule as a list, a week or a month — the web account
@@ -325,6 +324,20 @@ class ScheduleCalendarState internal constructor(picked: LocalDate?, anchor: Loc
         picked = day
     }
 
+    /** The week list's step: a whole week on, the list starting over on its own first day. */
+    internal fun moveWeek(by: Int, today: LocalDate) {
+        direction = by
+        anchor = currentAnchor(today).plusWeeks(by.toLong())
+        picked = null
+    }
+
+    /** The week list's Today: this week, from its own first day. */
+    internal fun showThisWeek(today: LocalDate) {
+        direction = if ((anchor ?: today) > today) -1 else 1
+        anchor = null
+        picked = null
+    }
+
     internal fun showToday(today: LocalDate) {
         direction = if ((anchor ?: today) > today) -1 else 1
         anchor = null
@@ -407,16 +420,23 @@ fun <T> LazyListScope.scheduleCalendar(
 }
 
 /** What both halves of the calendar read: the days on screen, their items and the picked day. */
-private class CalendarModel<T>(
+internal class CalendarModel<T>(
     val state: ScheduleCalendarState,
     val mode: ScheduleViewMode,
     val byDay: Map<LocalDate, List<T>>,
     val today: LocalDate,
     val firstDay: DayOfWeek,
     val locale: Locale,
+    /**
+     * The week list ([ScheduleWeekAgenda]): the day the list is showing, which the strip
+     * highlights, and what a tap on a day does (scrolls to it). Null: the single picked day.
+     */
+    val agenda: Agenda? = null,
 ) {
+    class Agenda(val showing: LocalDate, val onPick: (LocalDate) -> Unit, val onToday: () -> Unit)
+
     val days: List<LocalDate> = state.days(mode, today, firstDay)
-    val selected: LocalDate = state.selectedDay(mode, today, firstDay, byDay.keys)
+    val selected: LocalDate = agenda?.showing ?: state.selectedDay(mode, today, firstDay, byDay.keys)
     val anchor: LocalDate get() = state.currentAnchor(today)
     val isMonth: Boolean get() = mode == ScheduleViewMode.Month
 
@@ -427,10 +447,15 @@ private class CalendarModel<T>(
             } else {
                 weekOf(anchor, firstDay).first() == weekOf(today, firstDay).first()
             }
-            return samePeriod && (isMonth || selected == today || byDay[today] == null)
+            // The week list shows the whole week: being on this week is being on today.
+            return samePeriod && (isMonth || agenda != null || selected == today || byDay[today] == null)
         }
 
-    fun move(by: Int) = state.move(by, mode, selected)
+    fun move(by: Int) = if (agenda != null) state.moveWeek(by, today) else state.move(by, mode, selected)
+
+    fun pick(day: LocalDate) = agenda?.onPick?.invoke(day) ?: state.pick(day)
+
+    fun showToday() = agenda?.onToday?.invoke() ?: state.showToday(today)
 }
 
 @Composable
@@ -447,7 +472,7 @@ private fun <T> rememberCalendarModel(
         items.mapNotNull { item -> date(item)?.let { it.atZone(zone).toLocalDate() to item } }
             .groupBy({ it.first }, { it.second })
     }
-    val firstDay = remember(locale) { WeekFields.of(locale).firstDayOfWeek }
+    val firstDay = remember(locale) { scheduleFirstDayOfWeek(locale) }
     // Read here so a pick or a step recomposes both halves.
     state.picked
     state.anchor
@@ -455,12 +480,15 @@ private fun <T> rememberCalendarModel(
 }
 
 @Composable
-private fun <T> CalendarHeader(model: CalendarModel<T>) {
+internal fun <T> CalendarHeader(model: CalendarModel<T>) {
     val brand = LocalBrandTheme.current
     val reduceMotion = rememberReduceMotion()
     val title = scheduleHeadingCase(
         if (model.isMonth) {
             model.anchor.format(DateTimeFormatter.ofPattern(scheduleBestPattern(model.locale, "MMMMy"), model.locale))
+        } else if (model.agenda != null) {
+            // The week list names its week: "14–20 déc.".
+            scheduleWeekRange(model.days.first(), model.locale)
         } else {
             model.selected.format(DateTimeFormatter.ofPattern(scheduleBestPattern(model.locale, "EEEMMMMd"), model.locale))
         },
@@ -507,7 +535,7 @@ private fun <T> CalendarHeader(model: CalendarModel<T>) {
                             .heightIn(min = 32.dp)
                             .clip(CircleShape)
                             .background(brand.accent.copy(alpha = 0.12f))
-                            .clickable(role = Role.Button) { model.state.showToday(model.today) }
+                            .clickable(role = Role.Button) { model.showToday() }
                             .padding(horizontal = Spacing.md, vertical = Spacing.sm),
                     )
                 }
@@ -537,7 +565,7 @@ private fun <T> CalendarHeader(model: CalendarModel<T>) {
                                 selected = day == model.selected,
                                 today = day == model.today,
                                 locale = model.locale,
-                                onClick = { model.state.pick(day) },
+                                onClick = { model.pick(day) },
                                 modifier = Modifier.weight(1f),
                             )
                         }
@@ -750,7 +778,7 @@ private fun MonthCell(
 
 /** The weeks (or months) either side, as the web's card foot: a capsule each, naming where it goes. */
 @Composable
-private fun <T> CalendarFooter(model: CalendarModel<T>) {
+internal fun <T> CalendarFooter(model: CalendarModel<T>) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         FooterStep(model, -1)
         Spacer(Modifier.weight(1f).widthIn(min = Spacing.sm))

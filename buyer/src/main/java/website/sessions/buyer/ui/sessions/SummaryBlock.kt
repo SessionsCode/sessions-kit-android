@@ -87,6 +87,8 @@ internal fun SummaryItemLine(
     poster: Boolean = false,
     amountSubdued: Boolean = false,
     leading: (@Composable () -> Unit)? = null,
+    /** Stepped back — smaller, regular weight, subdued — where the sheet already names it above. */
+    quiet: Boolean = false,
 ) {
     val brand = LocalBrandTheme.current
     Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
@@ -103,7 +105,11 @@ internal fun SummaryItemLine(
             }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = SessionsType.rowTitle, color = brand.surfacePrimaryText)
+            Text(
+                title,
+                style = if (quiet) SessionsType.rowSubtitle else SessionsType.rowTitle,
+                color = if (quiet) brand.surfacePrimaryTextSubdued else brand.surfacePrimaryText,
+            )
             if (!detail.isNullOrEmpty()) Text(detail, style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued)
         }
         if (!amount.isNullOrEmpty()) {
@@ -111,7 +117,7 @@ internal fun SummaryItemLine(
             Text(
                 amount,
                 style = SessionsType.rowSubtitle.copy(fontFeatureSettings = "tnum"),
-                color = if (amountSubdued) brand.surfacePrimaryTextSubdued else brand.surfacePrimaryText,
+                color = if (amountSubdued || quiet) brand.surfacePrimaryTextSubdued else brand.surfacePrimaryText,
                 maxLines = 1,
             )
         }

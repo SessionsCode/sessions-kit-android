@@ -48,6 +48,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -190,6 +191,11 @@ object CheckoutCodeFormat {
  * Every row and pill comes and goes animated. While a gift card the buyer holds already pays
  * ([besideHeldGiftCard]), the gift card pill offers to use another in its place: an order spends
  * one gift card.
+ *
+ * A code that applies while the checkout is up takes TalkBack's focus through [focus]. A checkout
+ * that draws its codes in more than one place passes one [focus] to each, with [active] true only
+ * where they're showing. The product sheet does this: a code that covers the whole price takes the
+ * card's row away, and the applied code moves to where the card was.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -204,10 +210,12 @@ fun CheckoutCodes(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     besideHeldGiftCard: Boolean = false,
+    focus: CheckoutCodesFocus = rememberCheckoutCodesFocus(discount?.code, giftCard?.code),
+    active: Boolean = true,
 ) {
     Column(modifier.fillMaxWidth()) {
-        AppliedSlot(discount, currency, enabled, onRemove)
-        AppliedSlot(giftCard, currency, enabled, onRemove)
+        AppliedSlot(CheckoutCodeKind.Discount, discount, currency, enabled, onRemove, focus, active)
+        AppliedSlot(CheckoutCodeKind.GiftCard, giftCard, currency, enabled, onRemove, focus, active)
         val pillDiscount = offersDiscount && discount == null
         val pillGiftCard = offersGiftCard && giftCard == null
         AnimatedVisibility(visible = pillDiscount || pillGiftCard, enter = sessionsEnter(), exit = sessionsExit()) {
@@ -225,29 +233,69 @@ fun CheckoutCodes(
     }
 }
 
+/**
+ * The code that just applied and is still to take TalkBack's focus, kept above the checkout's
+ * [CheckoutCodes] so that whichever one is showing the code takes it. A code already applied as
+ * the checkout opens never takes it.
+ */
+@Stable
+class CheckoutCodesFocus internal constructor(discount: String?, giftCard: String?) {
+    internal var pending by mutableStateOf<CheckoutCodeKind?>(null)
+    private val was = mutableMapOf(CheckoutCodeKind.Discount to discount, CheckoutCodeKind.GiftCard to giftCard)
+
+    internal fun observe(kind: CheckoutCodeKind, code: String?) {
+        val arrived = code != null && was[kind] == null
+        was[kind] = code
+        if (arrived) {
+            pending = kind
+        } else if (code == null && pending == kind) {
+            pending = null
+        }
+    }
+}
+
+/** A [CheckoutCodesFocus] that follows the checkout's applied [discount] and [giftCard] codes. */
 @Composable
-private fun AppliedSlot(code: AppliedCheckoutCode?, currency: String, enabled: Boolean, onRemove: (CheckoutCodeKind) -> Unit) {
+fun rememberCheckoutCodesFocus(discount: String?, giftCard: String?): CheckoutCodesFocus {
+    val focus = remember { CheckoutCodesFocus(discount, giftCard) }
+    LaunchedEffect(discount) { focus.observe(CheckoutCodeKind.Discount, discount) }
+    LaunchedEffect(giftCard) { focus.observe(CheckoutCodeKind.GiftCard, giftCard) }
+    return focus
+}
+
+@Composable
+private fun AppliedSlot(
+    kind: CheckoutCodeKind,
+    code: AppliedCheckoutCode?,
+    currency: String,
+    enabled: Boolean,
+    onRemove: (CheckoutCodeKind) -> Unit,
+    codesFocus: CheckoutCodesFocus,
+    active: Boolean,
+) {
     // Keep the last code while the row leaves, so it doesn't blank before it folds.
     var shown by remember { mutableStateOf(code) }
     if (code != null) shown = code
     // A code that applies while the checkout is up (never one already on as it opens) takes
-    // TalkBack's focus once its sheet has gone — iOS's `.accessibilityFocused`, the web's focus on
-    // Remove — rather than leaving it to fall back to the top of the screen.
+    // TalkBack's focus once its sheet has gone, as iOS's `.accessibilityFocused` and the web's focus
+    // on Remove do, so focus doesn't fall back to the top of the screen. Only the codes that are
+    // showing take it: the card's row may be folding away under a code that covered the price.
     val focus = remember { FocusRequester() }
     val context = LocalContext.current
     val window = LocalWindowInfo.current
-    val appliedCode = code?.code
-    val was = remember { arrayOf(appliedCode) }
-    LaunchedEffect(appliedCode) {
-        val arrived = appliedCode != null && was[0] == null
-        was[0] = appliedCode
-        if (!arrived) return@LaunchedEffect
-        val talkBack = context.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
-        if (!talkBack) return@LaunchedEffect
-        // The code's sheet is its own window: wait for it to go, and this one to have focus again.
-        delay(100)
-        snapshotFlow { window.isWindowFocused }.first { it }
-        runCatching { focus.requestFocus() }
+    LaunchedEffect(codesFocus, active) {
+        if (!active) return@LaunchedEffect
+        while (true) {
+            snapshotFlow { codesFocus.pending == kind }.first { it }
+            val talkBack = context.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
+            if (talkBack) {
+                // The code's sheet is its own window: wait for it to go, and this one to have focus again.
+                delay(100)
+                snapshotFlow { window.isWindowFocused }.first { it }
+                runCatching { focus.requestFocus() }
+            }
+            if (codesFocus.pending == kind) codesFocus.pending = null
+        }
     }
     AnimatedVisibility(visible = code != null, enter = sessionsEnter(), exit = sessionsExit()) {
         shown?.let { applied ->

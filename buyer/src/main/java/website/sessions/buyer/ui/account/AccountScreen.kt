@@ -42,6 +42,16 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.EventAvailable
 import androidx.compose.material.icons.outlined.ShoppingBag
 import androidx.compose.material.icons.outlined.QrCode2
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material3.IconButton
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.ui.text.font.FontFamily
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.ClipDescription
+import android.os.PersistableBundle
+import androidx.compose.ui.semantics.semantics
+import website.sessions.core.design.spelledOutCode
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -937,6 +947,61 @@ private fun LinksCard(
     }
 }
 
+/**
+ * A gift card's whole code on its purchase sheet: a "Gift card code" caption over the code in
+ * monospace, selectable, with a copy button that puts it on the clipboard and says so. iPhone's
+ * `PurchaseDetailView.giftCard`.
+ */
+@Composable
+private fun GiftCardCodeRow(code: String) {
+    val brand = LocalBrandTheme.current
+    val context = LocalContext.current
+    val toasts = LocalToastCenter.current
+    val label = stringResource(R.string.checkout_gift_card_code)
+    val copied = stringResource(R.string.acct_common_copied)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(brand.surfaceTertiaryBackground, brand.radii.mdShape)
+            .padding(start = Spacing.md, top = Spacing.sm, bottom = Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // Read out a character at a time ("0 1 M A C …"), as it is read to the desk — never as a word.
+        val spelled = remember(code) { spelledOutCode(code) }
+        Column(
+            Modifier
+                .weight(1f)
+                .semantics(mergeDescendants = true) { contentDescription = "$label, $spelled" },
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(label, style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued)
+            SelectionContainer {
+                Text(
+                    code,
+                    style = SessionsType.rowTitleStrong.copy(fontFamily = FontFamily.Monospace),
+                    color = brand.surfacePrimaryText,
+                )
+            }
+        }
+        IconButton(onClick = {
+            // Whoever holds the code can spend it: marked sensitive, so Android 13+ hides it from the
+            // clipboard preview and the keyboard's clipboard suggestions.
+            val clip = ClipData.newPlainText(label, code).apply {
+                description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
+            }
+            context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(clip)
+            toasts.show(copied)
+        }) {
+            Icon(
+                Icons.Outlined.ContentCopy,
+                contentDescription = stringResource(R.string.account_gift_card_copy_code),
+                tint = brand.accentText,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
 /** Bottom sheet with the purchase summary and membership actions. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -1051,6 +1116,12 @@ private fun PurchaseDetailSheet(
             }
 
             Spacer(Modifier.height(Spacing.xs))
+
+            // The whole code, to read out or copy: the card face shows only its last four.
+            // iPhone's "Gift card code" row, above Show QR code.
+            purchase.giftCardCode?.trim()?.takeIf { it.isNotEmpty() && purchase.cardKind == ProductCardKind.GiftCard }?.let { code ->
+                GiftCardCodeRow(code)
+            }
 
             if (qrCode != null) {
                 SessionsButton(

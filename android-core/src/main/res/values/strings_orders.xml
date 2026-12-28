@@ -29,9 +29,9 @@
     <string name="orders_view_receipt">View receipt</string>
     <string name="orders_receipt_failed">Couldn\'t open the receipt</string>
     <string name="orders_paid_with">Paid with %1$s</string>
-    <string name="orders_card">%1$s ending %2$s</string>
+    <string name="orders_card">%1$s ending in %2$s</string>
     <string name="orders_card_unknown">a card</string>
-    <string name="orders_gift_card">gift card ending %1$s</string>
+    <string name="orders_gift_card">gift card ending in %1$s</string>
     <string name="orders_gift_card_unknown">a gift card</string>
     <string name="orders_in_person">Paid in person</string>
     <string name="orders_in_person_short">In person</string>

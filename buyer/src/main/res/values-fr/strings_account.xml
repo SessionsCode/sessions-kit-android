@@ -74,6 +74,8 @@
     <string name="account_about_open_website">Ouvrir le site Web</string>
     <!-- Sessions Go: Settings → Purchases, every business's. -->
     <string name="purchases_title">Achats</string>
+    <!-- The copy button beside a gift card's whole code on its purchase sheet (iPhone purchases.copyCode). -->
+    <string name="account_gift_card_copy_code">Copier le code</string>
     <!-- A gift card's own QR code, on its purchase sheet: its redeem link, for another phone to scan. %1$s is the business. -->
     <string name="account_gift_card_show_qr">Afficher le code QR</string>
     <string name="account_gift_card_qr_title">Code QR de la carte-cadeau</string>

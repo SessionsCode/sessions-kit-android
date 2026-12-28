@@ -1,5 +1,6 @@
 package website.sessions.core.design
 
+import android.util.Log
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -18,6 +19,7 @@ import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,6 +71,12 @@ fun <T> LoadStateContent(
     val latest = remember { mutableMapOf<Int, LoadStatus<T>>() }
     val phase = phaseOf(status)
     latest[phase] = status
+    // What the model kept of the failure goes to Logcat, since the screen shows only the
+    // standard copy (#5513).
+    val failure = (status as? LoadStatus.Failed)?.message
+    LaunchedEffect(failure) {
+        if (failure != null) Log.w("SessionsLoad", "Showing the load error state: $failure")
+    }
     Crossfade(
         targetState = phase,
         modifier = modifier.fillMaxSize(),

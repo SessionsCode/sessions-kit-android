@@ -265,7 +265,7 @@ private fun OrderMedia(order: PurchaseOrder, issuer: ProductCardIssuer?, resolve
 /**
  * How an order was paid, as small marks set in the caption's own colour: a card's brand glyph and
  * "•••• 4242", a gift card's glyph and its last four, the pass or membership that covered it by
- * name, "In person" for the desk. Read aloud as one sentence ("Paid with Visa ending 4242").
+ * name, "In person" for the desk. Read aloud as one sentence ("Paid with Visa ending in 4242").
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -326,7 +326,7 @@ fun maskedLastFour(lastFour: String): AnnotatedString = buildAnnotatedString {
     append(lastFour)
 }
 
-/** "Paid with Visa ending 4242 and gift card ending 1234 · Paid in person": the web's `orderPaymentLabel`. */
+/** "Paid with Visa ending in 4242 and gift card ending in 1234 · Paid in person": the web's `orderPaymentLabel`. */
 @Composable
 fun orderPaymentSentence(methods: List<OrderPaymentMethod>): String {
     val copy = rememberOrderTitleCopy()

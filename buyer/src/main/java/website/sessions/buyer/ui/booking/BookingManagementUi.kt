@@ -1634,7 +1634,7 @@ private fun ReleaseLines(release: SeatReleaseQuote, booking: ManagedBooking, rem
     if (alone) Note(stringResource(if (booking.status == "waitlisted") R.string.manage_update_keeps_queued else R.string.manage_update_keeps))
 }
 
-/** A refund line read aloud, the card's brand in words since its picture says nothing: "Refund to Visa ending 4242". */
+/** A refund line read aloud, the card's brand in words since its picture says nothing: "Refund to Visa ending in 4242". */
 @Composable
 private fun refundSpoken(share: RefundShare): String {
     val last4 = share.cardLast4

@@ -167,6 +167,7 @@ import website.sessions.buyer.ui.checkout.AppliedCheckoutCode
 import website.sessions.buyer.ui.checkout.CheckoutCodeKind
 import website.sessions.buyer.ui.checkout.CheckoutCodeSheet
 import website.sessions.buyer.ui.checkout.CheckoutCodes
+import website.sessions.buyer.ui.checkout.rememberCheckoutCodesFocus
 import website.sessions.buyer.ui.checkout.addLabel
 import website.sessions.buyer.data.TestCard
 
@@ -590,7 +591,10 @@ fun ProductDetailSheet(
         // what the card pays: a Discount and a Gift card pill, each opening its own sheet, and an
         // applied code always shows, with what it took off.
         val showsCodeEntry = !needsSignIn && showsCodes
-        val codes: @Composable () -> Unit = {
+        // The codes are drawn in the card's row, or in its place once a code covers the whole price:
+        // one focus for both, so a code that applies takes TalkBack's focus wherever it lands.
+        val codesFocus = rememberCheckoutCodesFocus(appliedDiscountCode, appliedGiftCardCode)
+        val codes: @Composable (active: Boolean) -> Unit = { active ->
             CheckoutCodes(
                 discount = appliedDiscountCode?.let { AppliedCheckoutCode(CheckoutCodeKind.Discount, it, preview?.discount) },
                 giftCard = appliedGiftCardCode?.let { code ->
@@ -606,6 +610,8 @@ fun ProductDetailSheet(
                 onRemove = { kind ->
                     if (kind == CheckoutCodeKind.GiftCard) appliedGiftCardCode = null else appliedDiscountCode = null
                 },
+                focus = codesFocus,
+                active = active,
             )
         }
         val cardShown = !needsSignIn && showsCardPayment(unavailable, preview?.amountDue)
@@ -637,7 +643,7 @@ fun ProductDetailSheet(
                     if (!paysWithHeldGiftCard || cardShown) {
                         CardPaymentDetails(testMode, testCard, { testCard = it }, enabled = !working)
                     }
-                    if (showsCodeEntry) codes()
+                    if (showsCodeEntry) codes(true)
                 }
             }
             PayWithList(
@@ -688,7 +694,7 @@ fun ProductDetailSheet(
                 testCard = testCard,
                 onTestCardChange = { testCard = it },
                 enabled = !working,
-                cardExtra = codes.takeIf { showsCodeEntry },
+                cardExtra = if (showsCodeEntry) ({ codes(cardShown) }) else null,
             )
         }
         // A code that covers the whole price takes the card away with it, so then an applied one
@@ -697,7 +703,7 @@ fun ProductDetailSheet(
             visible = showsCodeEntry && !cardShown && heldGiftCard == null && (appliedDiscountCode != null || appliedGiftCardCode != null),
             enter = sessionsEnter(),
             exit = sessionsExit(),
-        ) { codes() }
+        ) { codes(!cardShown) }
 
         if (!needsSignIn && isMembership && needsConsent && !blocksCarryConsent) {
             // One toggleable row, so TalkBack reads the authorization as the

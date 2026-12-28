@@ -38,21 +38,38 @@ import website.sessions.core.design.SessionsType
  * nothing; pass null for a section that is absent so no rule is drawn for it.
  */
 @Composable
-internal fun SummaryBlock(vararg sections: (@Composable ColumnScope.() -> Unit)?, modifier: Modifier = Modifier) {
-    val brand = LocalBrandTheme.current
+internal fun SummaryBlock(
+    vararg sections: (@Composable ColumnScope.() -> Unit)?,
+    modifier: Modifier = Modifier,
+    /** Off for a block that stands inside a [SummaryFrame] with others: its sections and rules alone. */
+    framed: Boolean = true,
+) {
     val present = sections.filterNotNull()
-    Column(
-        modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(brand.surfacePrimaryText.copy(alpha = 0.05f))
-            .padding(horizontal = 14.dp, vertical = 2.dp),
-    ) {
+    Column(if (framed) modifier.summaryFrame(vertical = 2.dp) else modifier.fillMaxWidth()) {
         present.forEachIndexed { index, section ->
-            if (index > 0) HorizontalDivider(color = brand.surfacePrimaryText.copy(alpha = 0.09f))
+            if (index > 0) SummaryRule()
             Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp), content = section)
         }
     }
+}
+
+/** A stepper button that can't be pressed, faint as iPhone draws it (Material's disabled 38%). */
+internal const val DISABLED_ALPHA = 0.38f
+
+/** The summary's tinted card, as [SummaryBlock] draws it. */
+@Composable
+internal fun Modifier.summaryFrame(vertical: Dp = 12.dp): Modifier {
+    val brand = LocalBrandTheme.current
+    return fillMaxWidth()
+        .clip(RoundedCornerShape(16.dp))
+        .background(brand.surfacePrimaryText.copy(alpha = 0.05f))
+        .padding(horizontal = 14.dp, vertical = vertical)
+}
+
+/** The rule [SummaryBlock] parts its sections with. */
+@Composable
+internal fun SummaryRule() {
+    HorizontalDivider(color = LocalBrandTheme.current.surfacePrimaryText.copy(alpha = 0.09f))
 }
 
 /**

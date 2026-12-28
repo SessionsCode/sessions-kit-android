@@ -4164,7 +4164,7 @@ private fun TicketPicker(s: SessionBookingViewModel.State, vm: SessionBookingVie
                                     } else {
                                         stringResource(R.string.session_booking_remove_ticket, type.name)
                                     },
-                                    tint = if (quantity > 0) brand.accent else brand.surfacePrimaryTextSubdued,
+                                    tint = if (quantity > 0 && !holding) brand.accent else brand.surfacePrimaryText.copy(alpha = DISABLED_ALPHA),
                                 )
                             }
                             Text("$quantity", style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText, modifier = Modifier.width(24.dp))
@@ -4178,7 +4178,7 @@ private fun TicketPicker(s: SessionBookingViewModel.State, vm: SessionBookingVie
                                     } else {
                                         stringResource(R.string.session_booking_add_ticket, type.name)
                                     },
-                                    tint = if (canAdd) brand.accent else brand.surfacePrimaryTextSubdued,
+                                    tint = if (canAdd && !holding) brand.accent else brand.surfacePrimaryText.copy(alpha = DISABLED_ALPHA),
                                 )
                             }
                         }

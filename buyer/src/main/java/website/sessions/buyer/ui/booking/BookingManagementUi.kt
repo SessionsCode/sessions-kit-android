@@ -13,10 +13,12 @@ import website.sessions.buyer.data.SeatReleaseQuote
 import website.sessions.buyer.ui.sessions.TICKET_BAND_SUMMARY_LIMIT
 import website.sessions.buyer.ui.sessions.SummaryAdjustmentLine
 import website.sessions.buyer.ui.sessions.SummaryBlock
+import website.sessions.buyer.ui.sessions.SummaryRule
+import website.sessions.buyer.ui.sessions.DISABLED_ALPHA
+import website.sessions.buyer.ui.sessions.summaryFrame
 import website.sessions.buyer.ui.sessions.whenLine
 import website.sessions.buyer.ui.LocalBusiness
 import website.sessions.core.design.resourceCard
-import website.sessions.core.design.PaymentCardLabel
 import website.sessions.core.util.DateFormatters
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ButtonDefaults
@@ -861,8 +863,9 @@ private fun UpdateBookingSheet(
         val removes = s.removing.isNotEmpty()
         val adds = s.addedCount > 0
         // What giving places back returns, then what the new places cost — either, or both
-        // one after the other — each quoted on its own.
-        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        // one after the other — each quoted on its own — in one tinted card with its notes, as
+        // iPhone's tray draws it.
+        Column(Modifier.summaryFrame(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             if (removes) {
                 val release = s.release
                 if (release != null) {
@@ -876,7 +879,7 @@ private fun UpdateBookingSheet(
                     QuoteFailed { vm.requoteRelease() }
                 }
             }
-            if (removes && adds) HorizontalDivider(color = brand.surfacePrimaryBorder)
+            if (removes && adds) SummaryRule()
             if (adds) {
                 val addition = s.addition
                 if (addition != null) {
@@ -932,23 +935,29 @@ private fun UpdateBookingSheet(
                 adjustmentSection,
                 if (addition.charged) {
                     {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        val dueLabel = bill?.due?.label ?: stringResource(R.string.manage_update_money_due_now)
+                        // The brand is art on screen, so it is said aloud.
+                        val dueSpoken = if (testMode) "$dueLabel, ${stringResource(CoreR.string.orders_card, cardBrandLabel(testCard.brand), testCard.last4)}" else dueLabel
+                        Row(Modifier.clearAndSetSemantics { contentDescription = dueSpoken }, verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.width(40.dp), contentAlignment = Alignment.Center) { CardBrandTile(if (testMode) testCard.brand else null) }
                             Spacer(Modifier.width(Spacing.sm))
                             Column(Modifier.weight(1f)) {
                                 // The card that pays; what it comes to is the bar's.
                                 Text(
-                                    bill?.due?.label ?: stringResource(R.string.manage_update_money_due_now),
+                                    dueLabel,
                                     style = SessionsType.rowTitleStrong,
                                     color = brand.surfacePrimaryText,
                                 )
-                                if (testMode) PaymentCardLabel(testCard.brand, testCard.last4, style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued)
+                                // The card's brand is its art beside it: under it, only its last four, as
+                                // the refund line says where money goes back.
+                                if (testMode) Text("•••• ${testCard.last4}", style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued)
                             }
                         }
                     }
                 } else {
                     null
                 },
+                framed = false,
             )
             // A charge's bill stands alone: that the confirmation is emailed is said once it
             // is paid, in the toast, as the booked screen says it of a new booking.
@@ -1494,7 +1503,7 @@ private fun StepperRow(name: String, price: String?, value: Int, canDecrease: Bo
             Icon(
                 Icons.Filled.Remove,
                 contentDescription = stringResource(R.string.manage_update_one_fewer, name),
-                tint = if (canDecrease) brand.accent else brand.surfacePrimaryTextSubdued,
+                tint = if (canDecrease) brand.accent else brand.surfacePrimaryText.copy(alpha = DISABLED_ALPHA),
             )
         }
         Text("$value", style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText, modifier = Modifier.width(24.dp), textAlign = TextAlign.Center)
@@ -1502,7 +1511,7 @@ private fun StepperRow(name: String, price: String?, value: Int, canDecrease: Bo
             Icon(
                 Icons.Filled.Add,
                 contentDescription = stringResource(R.string.manage_update_one_more, name),
-                tint = if (canIncrease) brand.accent else brand.surfacePrimaryTextSubdued,
+                tint = if (canIncrease) brand.accent else brand.surfacePrimaryText.copy(alpha = DISABLED_ALPHA),
             )
         }
     }
@@ -1613,6 +1622,7 @@ private fun ReleaseLines(release: SeatReleaseQuote, booking: ManagedBooking, rem
         } else {
             null
         },
+        framed = false,
     )
     if (release.collectedAmount > 0) {
         when {

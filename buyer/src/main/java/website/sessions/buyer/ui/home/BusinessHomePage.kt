@@ -1,6 +1,5 @@
 package website.sessions.buyer.ui.home
 
-import android.net.Uri
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -383,7 +382,7 @@ fun BusinessHomePage(navController: NavController, host: BusinessHomeHost) {
                                 onOpenMaps = { location ->
                                     openMaps(androidContext, location.latitude, location.longitude, location.address.ifBlank { location.name })
                                 },
-                                onOpenChallenge = { id -> navController.navigate(Routes.challenge(Uri.encode(id))) },
+                                onOpenChallenge = { id -> navController.navigate(Routes.challenge(id)) },
                                 onOpenLeague = { id -> navController.navigate(LeagueRoutes.league(Id(id))) },
                                 onOpenSession = { id -> navController.navigate(Routes.session(id)) },
                                 onOpenProduction = { id -> navController.navigate(ShowtimeRoutes.production(Id(id))) },
@@ -448,7 +447,7 @@ fun BusinessHomePage(navController: NavController, host: BusinessHomeHost) {
                                                 onOpenSession = { booking -> navController.navigate(Routes.session(booking.sessionId.raw, title = booking.title)) },
                                                 onOpenPurchases = { navController.navigate(PurchasesRoutes.PURCHASES) },
                                                 onOpenProducts = ::openProducts,
-                                                onOpenChallenge = { id -> navController.navigate(Routes.challenge(Uri.encode(id.raw))) },
+                                                onOpenChallenge = { id -> navController.navigate(Routes.challenge(id.raw)) },
                                                 // "N booked": their own bookings here.
                                                 onOpenBookings = host.openBookings,
                                                 onOpenSettings = { navController.navigate(Routes.ACCOUNT_SETTINGS) },

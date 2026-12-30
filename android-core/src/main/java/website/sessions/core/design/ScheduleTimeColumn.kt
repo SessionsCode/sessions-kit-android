@@ -17,9 +17,14 @@ import androidx.compose.ui.unit.sp
  * `ScheduleTimeColumn` and `ScheduleTimeLayoutMetrics` on iPhone: 68 at the
  * default text size, growing with it, and the start and end times each held
  * to one line ("12:00 PM" never wraps).
+ *
+ * It grows by the start time's own text size, not by `68.sp`: Android scales
+ * fonts non-linearly (a large size grows less than a small one), so at 200%
+ * a 68sp width grew about half as much as the 15sp time inside it and cut
+ * "6:00 PM" to "6:00 P".
  */
 @Composable
-fun scheduleTimeColumnWidth(): Dp = 68.sp.toDp()
+fun scheduleTimeColumnWidth(): Dp = ScheduleTimeStart.fontSize.toDp() * (68f / 15f)
 
 /** The start time in the subheadline's bold, the end time as a caption. */
 @Composable

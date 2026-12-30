@@ -668,12 +668,22 @@ fun ScheduleRowSkeleton() {
             .padding(horizontal = Spacing.lg, vertical = Spacing.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.width(scheduleTimeColumnWidth())) {
-            SkeletonText(5, SessionsType.rowSubtitle)
-            SkeletonText(5, SessionsType.caption)
+        val timeAbove = LocalDensity.current.fontScale >= TimeAboveDetailsFontScale
+        val time = @Composable {
+            Column(Modifier.width(scheduleTimeColumnWidth())) {
+                SkeletonText(5, SessionsType.rowSubtitle)
+                SkeletonText(5, SessionsType.caption)
+            }
         }
-        Spacer(Modifier.width(Spacing.md))
+        if (!timeAbove) {
+            time()
+            Spacer(Modifier.width(Spacing.md))
+        }
         Column(Modifier.weight(1f)) {
+            if (timeAbove) {
+                time()
+                Spacer(Modifier.height(Spacing.xs))
+            }
             SkeletonText(16, SessionsType.rowTitleStrong)
             Spacer(Modifier.height(Spacing.xs))
             SkeletonText(14, SessionsType.caption)
@@ -738,8 +748,9 @@ fun ScheduleRow(
  * one tag at the end of its line, the instructors with their photos, the place's dot under them,
  * and a chevron. Only the title shares its width with the tag, which is held to [TagMaxWidth] and
  * shortens past it; the lines under the title run the row's full width, under the tag. At a large
- * font scale the tag goes under the title instead. [booked] washes the row in the accent with a
- * bar at its leading edge; the card clips both to its corners.
+ * font scale the tag goes under the title instead, and at the largest the time goes above the
+ * title. [booked] washes the row in the accent with a bar at its leading edge; the card clips both
+ * to its corners.
  */
 @Composable
 internal fun ScheduleRowLayout(
@@ -794,12 +805,20 @@ internal fun ScheduleRowLayout(
                 .padding(horizontal = Spacing.lg, vertical = Spacing.md),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Left time column: the shared metrics iOS and Go use, one line each.
-            ScheduleTimeColumn(start = start, end = end)
-            Spacer(Modifier.width(Spacing.md))
+            // Left time column: the shared metrics iOS and Go use, one line each. At the largest
+            // font scales it goes above the details instead, so the title keeps the row's width.
+            val timeAbove = LocalDensity.current.fontScale >= TimeAboveDetailsFontScale
+            if (!timeAbove) {
+                ScheduleTimeColumn(start = start, end = end)
+                Spacer(Modifier.width(Spacing.md))
+            }
 
             // Center column: the title and the row's tag, instructors, location.
             Column(Modifier.weight(1f)) {
+                if (timeAbove) {
+                    ScheduleTimeColumn(start = start, end = end)
+                    Spacer(Modifier.height(Spacing.xs))
+                }
                 // The tag only ever takes width from the title's first line: beside the title when
                 // the whole title fits on that one line, else under it, with the title on the full
                 // width and held to two lines. Every line below runs the full width either way.
@@ -956,6 +975,13 @@ private val BookedBarWidth = 3.dp
  * the system's 1.3 step, about iOS's `.xxxLarge`.
  */
 private const val TagUnderTitleFontScale = 1.3f
+
+/**
+ * The font scale from which a row's time goes above its details rather than beside them: the
+ * system's two largest steps (1.8 and 2.0), as iPhone's `ScheduleTimeLayout` does at the
+ * accessibility sizes. Beside them there, the grown time column leaves the title a sliver.
+ */
+private const val TimeAboveDetailsFontScale = 1.8f
 
 /**
  * The widest the tag grows beside the title — room for the longest label the spot rule makes

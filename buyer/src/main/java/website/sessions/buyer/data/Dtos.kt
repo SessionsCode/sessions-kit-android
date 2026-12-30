@@ -15,7 +15,9 @@ import website.sessions.core.design.PurchaseGift
 import website.sessions.core.design.BrandToken
 import website.sessions.core.graphql.OperationError
 import website.sessions.core.model.AdmissionAge
+import website.sessions.core.model.BookingBill
 import website.sessions.core.model.Id
+import website.sessions.core.model.SeatAdditionBill
 import website.sessions.core.model.MembershipHold
 import website.sessions.core.social.SocialLink
 import website.sessions.core.social.SocialLinks
@@ -661,11 +663,32 @@ fun CancellationPreviewDto.toModel() = CancellationPreview(
     val cards: List<PaidCardDto> = emptyList(),
     /** Its receipt, host-relative; asked only on the held place. */
     val receipt: ReceiptUrlDto? = null,
+    /** The bill, asked only on the held place; null lines where it wasn't asked. */
+    val discountTotal: Int = 0,
+    val taxTotal: Int = 0,
+    val tipTotal: Int = 0,
+    val donationTotal: Int = 0,
+    val taxBreakdown: List<BillTaxLineDto> = emptyList(),
+    val items: List<BillItemDto>? = null,
 )
 @Serializable internal data class ReceiptUrlDto(val url: String)
+@Serializable internal data class BillTaxLineDto(val jurisdiction: String, val amount: Int = 0, val ratePartsPerMillion: Int = 0)
+@Serializable internal data class BillItemPriceDto(val quantityStep: Int? = null)
+@Serializable internal data class BillItemSessionDto(val id: String)
+@Serializable internal data class BillItemDto(
+    val id: String,
+    val name: String = "",
+    val quantity: Int = 1,
+    val unitAmount: Int = 0,
+    val feeAmount: Int = 0,
+    val feeName: String? = null,
+    val entitlementCreditAmount: Int = 0,
+    val price: BillItemPriceDto? = null,
+    val session: BillItemSessionDto? = null,
+)
 
 /** What paid for the booking: every order's money, and the pass or membership a line was settled with. */
-internal fun MyBookingDto.payment(): BookingPayment = BookingPayment.of(
+internal fun MyBookingDto.payment(sessionId: String? = null): BookingPayment = BookingPayment.of(
     orders = (listOfNotNull(purchase) + laterPurchases).map { order ->
         BookingPayment.Order(
             total = order.total,
@@ -687,6 +710,33 @@ internal fun MyBookingDto.payment(): BookingPayment = BookingPayment.of(
     // The receipt to open beside "Paid $X": the booking's own order's, else the first later one's.
     // A pending checkout has nothing to receipt.
     receiptUrl = (listOfNotNull(purchase) + laterPurchases).firstOrNull { it.status != "pending" && it.receipt != null }?.receipt?.url,
+    // The bill, only for the viewer's own booking ([sessionId]): the web's account booking page
+    // draws it, a guest's place doesn't. An order read without its lines has none to draw.
+    billOrders = if (sessionId == null) emptyList() else (listOfNotNull(purchase) + laterPurchases).mapNotNull { order ->
+        val lines = order.items ?: return@mapNotNull null
+        BookingBill.Order(
+            total = order.total,
+            discountTotal = order.discountTotal,
+            taxTotal = order.taxTotal,
+            tipTotal = order.tipTotal,
+            donationTotal = order.donationTotal,
+            taxBreakdown = order.taxBreakdown.map { SeatAdditionBill.TaxLine(it.jurisdiction, it.amount, it.ratePartsPerMillion) },
+            items = lines.map {
+                BookingBill.Order.Item(
+                    id = it.id,
+                    name = it.name,
+                    quantity = it.quantity,
+                    unitAmount = it.unitAmount,
+                    feeAmount = it.feeAmount,
+                    feeName = it.feeName,
+                    entitlementCreditAmount = it.entitlementCreditAmount,
+                    quantityStep = it.price?.quantityStep ?: 1,
+                    sessionId = it.session?.id,
+                )
+            },
+        )
+    },
+    sessionId = sessionId,
     paid = paidAmount,
     refunded = refundedAmount,
 )
@@ -803,7 +853,7 @@ internal fun SessionDetailDto.toDetail(): SessionDetail {
                 cancellationPreview = it.cancellationPreview?.toModel(),
                 purchaseTotal = it.purchase?.total,
                 fundedByMembership = it.items.any { item -> item.fundedBy?.kind == "membership" },
-                payment = it.payment(),
+                payment = it.payment(sessionId = id.toString()),
                 confirmationCode = it.confirmationCode?.takeIf { code -> code.isNotBlank() },
                 spotLabel = it.spot?.label?.takeIf { label -> label.isNotBlank() },
             )

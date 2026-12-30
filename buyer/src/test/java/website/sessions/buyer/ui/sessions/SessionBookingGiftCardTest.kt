@@ -46,6 +46,8 @@ class SessionBookingGiftCardTest {
         paymentCollection: String = "automatic",
         waitlist: Boolean = false,
         soldOut: Boolean = false,
+        /** The card pays part: checkout hands back a payment to confirm, then completes. */
+        cardPaysPart: Boolean = false,
     ) = HeldGiftCardTestServer { name, variables ->
         when (name) {
             "SessionBooking" -> """
@@ -77,7 +79,13 @@ class SessionBookingGiftCardTest {
                 """{"previewCheckout":{"subtotal":$subtotal,"discountTotal":$discount,"taxTotal":0,"taxBreakdown":[],"tipTotal":0,"donationTotal":0,"total":${subtotal - discount},"taxCalculationId":"tax_1","applied":[$applied],"errors":[]}}"""
             }
             "RegisterForActivity" ->
-                """{"checkout":{"purchase":{"id":"p-seat","status":"complete","bookings":[{"id":"bk1","status":"confirmed"}]},"checkoutSession":null,"errors":[],"refusal":null,"placesLeft":null}}"""
+                if (cardPaysPart) {
+                    """{"checkout":{"purchase":{"id":"p-seat","status":"pending","bookings":[]},"checkoutSession":{"clientSecret":"pi_rest_secret","stripeAccountId":"acct_1"},"errors":[],"refusal":null,"placesLeft":null}}"""
+                } else {
+                    """{"checkout":{"purchase":{"id":"p-seat","status":"complete","bookings":[{"id":"bk1","status":"confirmed"}]},"checkoutSession":null,"errors":[],"refusal":null,"placesLeft":null}}"""
+                }
+            "CompleteCheckout" ->
+                """{"completePurchase":{"purchase":{"id":"p-seat","status":"complete","bookings":[{"id":"bk1","status":"confirmed"}]},"errors":[]}}"""
             else -> null
         }
     }
@@ -171,6 +179,31 @@ class SessionBookingGiftCardTest {
             // Short of the order, the card is still charged the rest.
             assertFalse(vm.s.giftCardPaysInFull)
         }
+    }
+
+    @Test fun aGiftCardShortOfOnePlacePaysWhatItCanAndTheCardTheRest() {
+        val short = giftCard.replace("\"balanceRemaining\":5000", "\"balanceRemaining\":1000")
+        val server = server(listOf(short, card), cardPaysPart = true)
+        val vm = model(server)
+        main.on {
+            assertEquals(1, vm.s.places)
+            assertTrue(vm.s.paysWithGiftCard)
+            // $42 against a $10 card: it pays $10, the card $32, and the bar says what the card is charged.
+            assertEquals(HeldGiftCardSplit(covered = 1000, remainder = 3200), vm.s.giftCardSplit)
+            assertEquals(3200, vm.s.amountDue)
+            assertEquals(3200, vm.s.barAmount)
+        }
+        val presented = mutableListOf<String>()
+        main.on {
+            vm.submit { secret, _, _ ->
+                presented += secret
+                CheckoutOutcome.Completed
+            }
+        }
+        main.eventually("booked") { vm.s.booked }
+        // Spent by its code, and the card is asked for what it leaves.
+        assertEquals("TL3F-73JH-R4N2-32J4", server.calls("RegisterForActivity").single()["giftCardCode"]?.jsonPrimitive?.content)
+        assertEquals(listOf("pi_rest_secret"), presented)
     }
 
     @Test fun neverWhenPaymentIsCollectedLaterOrBesideADiscountCode() {

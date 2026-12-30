@@ -42,6 +42,7 @@ import website.sessions.core.model.Id
 import java.time.ZoneId
 import website.sessions.core.util.rethrowIfCancellation
 import website.sessions.core.util.formatShortDateTime
+import website.sessions.core.util.stringsLocale
 
 /**
  * Opens a session's page by its id, with its title for the bar before it loads: what a purchase
@@ -115,7 +116,8 @@ internal fun PurchaseBookingsSection(entitlementId: Id) {
                         val guest = booking.guestName?.let { name ->
                             if (name.isBlank()) stringResource(R.string.purchase_bookings_guest) else stringResource(R.string.purchase_bookings_guest_named, name)
                         }
-                        val line = listOfNotNull(booking.startAt?.let { formatShortDateTime(it, zone) }, guest).joinToString(" · ")
+                        val locale = stringsLocale()
+                        val line = listOfNotNull(booking.startAt?.let { formatShortDateTime(it, zone, locale) }, guest).joinToString(" · ")
                         if (line.isNotEmpty()) {
                             Text(line, style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }

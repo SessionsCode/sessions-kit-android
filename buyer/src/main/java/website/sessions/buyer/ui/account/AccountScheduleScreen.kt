@@ -69,7 +69,7 @@ import website.sessions.core.design.LocalBrandTheme
 import website.sessions.core.design.SessionsButton
 import website.sessions.core.design.Spacing
 import website.sessions.core.orders.OrderSearchField
-import website.sessions.core.util.DateFormatters
+import website.sessions.core.util.rememberDateFormatters
 import website.sessions.core.util.LoadStatus
 import website.sessions.core.util.suspendRunCatching
 import website.sessions.core.vocabulary.vocabularyText
@@ -105,7 +105,7 @@ fun AccountScheduleScreen(
     val account = rememberViewModel { AccountViewModel(container.repository) }
     val status by account.state.collectAsState()
     val refreshing by account.refreshing.collectAsState()
-    val zone = remember(chrome?.timezone) { DateFormatters(chrome?.timezone) }
+    val zone = rememberDateFormatters(chrome?.timezone)
 
     var search by rememberSaveable { mutableStateOf("") }
     var past by rememberSaveable { mutableStateOf(false) }

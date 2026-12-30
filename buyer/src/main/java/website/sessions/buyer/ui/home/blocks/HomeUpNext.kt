@@ -43,7 +43,7 @@ import website.sessions.core.design.SessionsCard
 import website.sessions.core.design.SessionsType
 import website.sessions.core.design.SkeletonText
 import website.sessions.core.design.Spacing
-import website.sessions.core.util.DateFormatters
+import website.sessions.core.util.rememberDateFormatters
 import website.sessions.core.util.LoadStatus
 import website.sessions.core.util.loadCachedThenFresh
 import website.sessions.core.vocabulary.vocabularyText
@@ -161,7 +161,7 @@ private fun UpNextDays(
     onOpen: (ScheduleSession) -> Unit,
 ) {
     val brand = LocalBrandTheme.current
-    val formatters = remember(timezone) { DateFormatters(timezone) }
+    val formatters = rememberDateFormatters(timezone)
     val days = remember(rows, timezone) { rows.groupBy { formatters.dayKey(it.startAt) }.values.toList() }
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
         days.forEach { day ->

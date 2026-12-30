@@ -71,7 +71,7 @@ import website.sessions.core.design.SessionsType
 import website.sessions.core.design.Spacing
 import website.sessions.core.design.brandFieldShape
 import website.sessions.core.design.brandSheetShape
-import website.sessions.core.util.DateFormatters
+import website.sessions.core.util.rememberDateFormatters
 import website.sessions.buyer.data.FixtureCardCenter
 import website.sessions.buyer.data.FixtureDetail
 import website.sessions.buyer.data.FixtureLineup
@@ -108,7 +108,7 @@ fun FixtureScreen(fixtureId: String, navController: NavController) {
     val confirm = rememberConfirmationState()
     val working by vm.working.collectAsState()
     val feedback by vm.feedback.collectAsState()
-    val formatters = remember(chrome?.timezone) { DateFormatters(chrome?.timezone) }
+    val formatters = rememberDateFormatters(chrome?.timezone)
 
     LaunchedEffect(fixtureId) { vm.load(fixtureId) }
 

@@ -136,6 +136,8 @@ import website.sessions.core.design.Spacing
 import website.sessions.core.model.Id
 import website.sessions.core.util.Money
 import website.sessions.core.util.DateFormatters
+import website.sessions.core.util.rememberDateFormatters
+import website.sessions.core.util.stringsLocale
 import website.sessions.core.util.LoadStatus
 import website.sessions.buyer.data.AppointmentCheckoutResult
 import website.sessions.buyer.data.PerformanceFacts
@@ -156,7 +158,6 @@ import website.sessions.buyer.data.EventDateLine
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import website.sessions.buyer.ui.session.DateTile
@@ -176,7 +177,6 @@ import website.sessions.buyer.ui.checkout.rememberStripeCheckout
 import website.sessions.buyer.ui.registration.RegistrationBlocksForm
 import website.sessions.buyer.ui.rememberViewModel
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlin.math.hypot
 import kotlin.math.max
 
@@ -251,7 +251,7 @@ private fun PerformanceListTerm.localizedHeading(): String = stringResource(
 fun ShowtimesList(blocks: List<ShowtimesBlock>, navController: NavController, modifier: Modifier = Modifier) {
     if (blocks.isEmpty()) return
     val timezone = LocalBusiness.current.chrome?.timezone
-    val formatters = remember(timezone) { DateFormatters(timezone) }
+    val formatters = rememberDateFormatters(timezone)
     val currency = businessCurrency()
     val openSession: (Id) -> Unit = { navController.navigate(Routes.session(it.raw)) }
     val seeDates: (Id) -> Unit = { navController.navigate(ShowtimeRoutes.production(it)) }
@@ -342,7 +342,7 @@ private fun ProductionCard(
 /** A date in the person's locale's own order, from a skeleton such as `MMMMd`. */
 @Composable
 private fun rememberDatePattern(skeleton: String): DateTimeFormatter {
-    val locale = Locale.getDefault()
+    val locale = stringsLocale()
     return remember(locale, skeleton) {
         DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, skeleton), locale)
     }
@@ -548,7 +548,7 @@ fun ProductionScreen(productionId: String, navController: NavController) {
     val chrome = LocalBusiness.current.chrome
     val vm = rememberViewModel { ShowtimesSectionViewModel(container.showtimes) }
     val status by vm.status.collectAsState()
-    val formatters = remember(chrome?.timezone) { DateFormatters(chrome?.timezone) }
+    val formatters = rememberDateFormatters(chrome?.timezone)
     LaunchedEffect(handle) { vm.load(handle) }
     fun find(page: ShowtimesPage): Production? = page.production(productionId)
     val production = status.valueOrNull?.let(::find)
@@ -752,7 +752,7 @@ private fun ProductionShowtimes(shown: Production, formatters: DateFormatters, n
 @Composable
 private fun PerformanceSchedule(showtimes: List<ShowtimeSummary>, zone: ZoneId, onOpen: (ShowtimeSummary) -> Unit) {
     val brand = LocalBrandTheme.current
-    val locale = LocalConfiguration.current.locales[0]
+    val locale = stringsLocale()
     val months = remember(showtimes, zone) {
         showtimes
             .groupBy { it.startAt.atZone(zone).toLocalDate() }
@@ -801,7 +801,8 @@ private val ScheduleTimeStyle @Composable get() = SessionsType.rowTitleStrong.co
 @Composable
 private fun PerformanceDayRow(showtime: ShowtimeSummary, zone: ZoneId, onOpen: (ShowtimeSummary) -> Unit) {
     val brand = LocalBrandTheme.current
-    val time = remember(showtime.startAt, zone) { DateFormatters(zone.id).time(showtime.startAt) }
+    val formatters = rememberDateFormatters(zone.id)
+    val time = remember(showtime.startAt, formatters) { formatters.time(showtime.startAt) }
     val note = availabilityLabel(showtime)
     val access = showtime.accessibility.map { accessibilityLabel(it) }
     Row(
@@ -841,7 +842,7 @@ private fun PerformanceDayRow(showtime: ShowtimeSummary, zone: ZoneId, onOpen: (
 @Composable
 private fun PerformanceDayChips(performances: List<ShowtimeSummary>, zone: ZoneId, onOpen: (ShowtimeSummary) -> Unit) {
     val brand = LocalBrandTheme.current
-    val formatters = remember(zone) { DateFormatters(zone.id) }
+    val formatters = rememberDateFormatters(zone.id)
     Row(
         Modifier.fillMaxWidth().padding(vertical = Spacing.sm),
         horizontalArrangement = Arrangement.spacedBy(Spacing.md),

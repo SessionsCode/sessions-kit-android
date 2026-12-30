@@ -106,6 +106,14 @@
     <string name="session_booking_refunded_amount">%1$s reembolsado</string>
     <string name="session_booking_pay_later">Pagar después</string>
     <string name="session_booking_payment_actions">Acciones del pago</string>
+    <!-- The payment card's ⋮ item and the sheet it opens: the booking's bill, then what paid it. -->
+    <string name="session_booking_payment_details">Detalles del pago</string>
+    <!-- "4 tickets" under a bill line sold in sets ("Table of 4"), whose name already has a number. -->
+    <plurals name="session_booking_bill_ticket_count">
+        <item quantity="one">%1$d entrada</item>
+        <item quantity="many">%1$d entradas</item>
+        <item quantity="other">%1$d entradas</item>
+    </plurals>
     <!-- TalkBack reads these after "Double-tap to". -->
     <string name="session_booking_payment_open_action">abrir %1$s</string>
     <string name="session_booking_payment_open_receipt_action">abrir el recibo</string>

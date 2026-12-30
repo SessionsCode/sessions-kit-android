@@ -1,6 +1,8 @@
 package website.sessions.core.util
 
 import android.text.format.DateFormat
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -73,6 +75,18 @@ class DateFormatters(
         val e = end?.let { businessMonthDay.format(it) }
         return listOfNotNull(s, e).joinToString(" – ")
     }
+}
+
+/**
+ * [DateFormatters] in the language the app's strings are drawn in ([stringsLocale]), with the
+ * phone's region. A screen takes its formatters here, never from `Locale.getDefault()`: on a phone
+ * set to a language the apps don't ship (German), that is the device's language, and English copy
+ * would sit around "Donnerstag, 24. Dezember".
+ */
+@Composable
+fun rememberDateFormatters(timezone: String?): DateFormatters {
+    val locale = stringsLocale()
+    return remember(timezone, locale) { DateFormatters(timezone, locale) }
 }
 
 /**

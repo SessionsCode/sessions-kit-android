@@ -19,7 +19,8 @@ import website.sessions.buyer.ui.sessions.summaryFrame
 import website.sessions.buyer.ui.sessions.whenLine
 import website.sessions.buyer.ui.LocalBusiness
 import website.sessions.core.design.resourceCard
-import website.sessions.core.util.DateFormatters
+import website.sessions.core.util.rememberDateFormatters
+import website.sessions.core.util.stringsLocale
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.foundation.BorderStroke
@@ -202,7 +203,6 @@ import website.sessions.buyer.ui.sessions.SessionBookingViewModel
 import java.time.Instant
 import java.time.LocalDate
 import java.time.format.TextStyle
-import java.util.Locale
 
 /**
  * The viewer's own booking actions, held for the session screen's booking
@@ -1109,7 +1109,7 @@ private fun UpdateBookingSheet(
         // The same step as a new booking: what it is for, the room's map, who's coming, then
         // what it comes to.
         val chrome = LocalBusiness.current.chrome
-        val formatters = remember(chrome?.timezone) { DateFormatters(chrome?.timezone) }
+        val formatters = rememberDateFormatters(chrome?.timezone)
         val session = s.session
         if (session == null) {
             // Nothing of the session kept yet: the booking's own card, and the map's loading
@@ -1701,8 +1701,9 @@ private fun RescheduleSheet(vm: BookingManagementViewModel, booking: ManagedBook
     var day by remember { mutableStateOf(maxOf(today, booked)) }
     var picked by remember { mutableStateOf<Instant?>(null) }
     val state by vm.reschedule.collectAsState()
-    val timeFormat = remember { localizedFormatter("jmm").withZone(zone) }
-    val whenFormat = remember { localizedFormatter("yMMMdjmm").withZone(zone) }
+    val locale = stringsLocale()
+    val timeFormat = remember(locale) { localizedFormatter("jmm", zone, locale) }
+    val whenFormat = remember(locale) { localizedFormatter("yMMMdjmm", zone, locale) }
 
     LaunchedEffect(weekStart) {
         vm.loadSlots(weekStart.atStartOfDay(zone).toInstant(), weekStart.plusDays(7).atStartOfDay(zone).toInstant())
@@ -1736,7 +1737,7 @@ private fun RescheduleSheet(vm: BookingManagementViewModel, booking: ManagedBook
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     val color = if (selected) brand.accentOn else brand.surfacePrimaryText
-                    Text(date.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()), style = SessionsType.caption, color = color)
+                    Text(date.dayOfWeek.getDisplayName(TextStyle.NARROW, locale), style = SessionsType.caption, color = color)
                     Text("${date.dayOfMonth}", style = SessionsType.rowTitleStrong, color = color)
                 }
             }
@@ -1870,7 +1871,7 @@ private fun ChangeSpotSheet(vm: BookingManagementViewModel, booking: ManagedBook
                 if (booking.startAt != null && until >= booking.startAt) stringResource(R.string.change_spot_note_until_start)
                 else stringResource(
                     R.string.change_spot_note_until,
-                    localizedFormatter("yMMMdjmm").withZone(java.time.ZoneId.systemDefault()).format(until),
+                    localizedFormatter("yMMMdjmm", java.time.ZoneId.systemDefault(), stringsLocale()).format(until),
                 ),
             )
         }

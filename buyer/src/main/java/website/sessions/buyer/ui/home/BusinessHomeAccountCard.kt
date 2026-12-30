@@ -127,6 +127,7 @@ import website.sessions.core.model.MembershipHold
 import website.sessions.core.util.LoadStatus
 import website.sessions.core.util.Money
 import website.sessions.core.util.localizedFormatter
+import website.sessions.core.util.stringsLocale
 import website.sessions.core.vocabulary.vocabularyText
 
 /** Where the card's rows lead; each app's nav host owns navigation. */
@@ -636,7 +637,7 @@ private class CardBands(
     @Composable
     private fun NextRow(booking: HomeAccountBooking, modifier: Modifier) {
         val brand = LocalBrandTheme.current
-        val locale = LocalConfiguration.current.locales[0]
+        val locale = stringsLocale()
         val time = remember(booking.startAt, zone, locale) { localizedFormatter("EEEjmm", zone, locale).format(booking.startAt) }
         val chips = booking.chips.map { chipLabel(it) }
         val spoken = booking.chips.map { chip ->
@@ -720,7 +721,7 @@ private class CardBands(
     @Composable
     private fun DateTile(startAt: Instant, modifier: Modifier) {
         val brand = LocalBrandTheme.current
-        val locale = LocalConfiguration.current.locales[0]
+        val locale = stringsLocale()
         val weekday = remember(startAt, zone, locale) {
             localizedFormatter("EEE", zone, locale).format(startAt).trimEnd('.').uppercase(locale)
         }
@@ -905,7 +906,7 @@ private class CardBands(
 
     @Composable
     private fun holdingDetail(entitlement: HomeAccountEntitlement): String? {
-        val locale = LocalConfiguration.current.locales[0]
+        val locale = stringsLocale()
         fun date(at: Instant) = localizedFormatter("MMMd", zone, locale).format(at)
         return when (entitlement.kind) {
             HomeEntitlementKind.GiftCard -> entitlement.balanceRemaining?.let {

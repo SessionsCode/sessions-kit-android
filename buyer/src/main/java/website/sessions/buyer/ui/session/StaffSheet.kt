@@ -28,7 +28,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -56,6 +55,8 @@ import website.sessions.core.design.SessionsType
 import website.sessions.core.design.Spacing
 import website.sessions.core.design.brandSheetShape
 import website.sessions.core.util.DateFormatters
+import website.sessions.core.util.rememberDateFormatters
+import website.sessions.core.util.stringsLocale
 import website.sessions.core.util.formatClockRange
 import website.sessions.core.util.localizedFormatter
 import website.sessions.buyer.data.StaffDetail
@@ -85,7 +86,7 @@ fun StaffSheet(
     val context = LocalContext.current
     val origin = Deps.current.origin
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val formatters = remember(timezone) { DateFormatters(timezone) }
+    val formatters = rememberDateFormatters(timezone)
     // The header folds first as the list scrolls up, and opens again before the
     // sheet itself is dragged down.
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -206,7 +207,7 @@ private val DividerInset = Spacing.lg + TileSize + Spacing.md
 @Composable
 private fun UpcomingStaffRow(ref: StaffSessionRef, formatters: DateFormatters, onClick: () -> Unit) {
     val brand = LocalBrandTheme.current
-    val locale = LocalConfiguration.current.locales[0]
+    val locale = stringsLocale()
     // The locale's own clock ("18:00–19:00" in French, the web's "6:00–7:00 pm"
     // in English), and its own day order for the spoken date.
     val times = remember(ref.startAt, ref.endAt, formatters.zone, locale) {
@@ -254,7 +255,7 @@ private fun UpcomingStaffRow(ref: StaffSessionRef, formatters: DateFormatters, o
 @Composable
 internal fun DateTile(startAt: Instant, zone: ZoneId) {
     val brand = LocalBrandTheme.current
-    val locale = LocalConfiguration.current.locales[0]
+    val locale = stringsLocale()
     val weekday = remember(startAt, zone, locale) {
         localizedFormatter("EEE", zone, locale).format(startAt).trimEnd('.').uppercase(locale)
     }

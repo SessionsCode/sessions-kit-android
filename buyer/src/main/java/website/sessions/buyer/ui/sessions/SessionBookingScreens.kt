@@ -285,6 +285,8 @@ import website.sessions.core.design.brandSheetShape
 import website.sessions.core.model.Id
 import website.sessions.core.util.Money
 import website.sessions.core.util.DateFormatters
+import website.sessions.core.util.rememberDateFormatters
+import website.sessions.core.util.stringsLocale
 import website.sessions.core.util.LoadStatus
 import website.sessions.core.design.ErrorState
 import website.sessions.buyer.data.AppointmentCheckoutResult
@@ -2585,7 +2587,7 @@ fun SessionBookingScreen(sessionId: String, navController: NavController) {
     val state by vm.state.collectAsState()
     val hold by vm.placeHold.state.collectAsState()
     var checkingOut by remember { mutableStateOf(false) }
-    val formatters = remember(chrome?.timezone) { DateFormatters(chrome?.timezone) }
+    val formatters = rememberDateFormatters(chrome?.timezone)
     val signedIn = phase is AppPhase.SignedIn
 
     LaunchedEffect(sessionId) { vm.load(sessionId) }
@@ -2886,7 +2888,7 @@ fun YourBookingSheet(
     val brand = LocalBrandTheme.current
     val phase by container.session.phase.collectAsState()
     val chrome = LocalBusiness.current.chrome
-    val formatters = remember(chrome?.timezone) { DateFormatters(chrome?.timezone) }
+    val formatters = rememberDateFormatters(chrome?.timezone)
     val owner = remember { SheetViewModelOwner() }
     DisposableEffect(owner) { onDispose { owner.viewModelStore.clear() } }
     val vm: SessionBookingViewModel = viewModel(
@@ -3007,7 +3009,7 @@ fun YourBookingSheet(
                 // may never scroll the whole card away.
                 derivedStateOf { cardScrolls && cardHeight > 0 && bodyScroll.value >= cardHeight / 2 }
             }
-            val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+            val locale = stringsLocale()
             val oneLine = current?.detail?.let { remember(it.title, it.startAt, formatters.zone, locale) { bookingOneLine(it.title, it.startAt, formatters.zone, locale) } }
             val backToSession: () -> Unit = {
                 if (current?.submitting != true) {
@@ -5472,7 +5474,7 @@ private fun SessionCheckoutContent(
                         )
                         Spacer(Modifier.width(Spacing.xs))
                     }
-                    val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+                    val locale = stringsLocale()
                     val oneLine = remember(s.detail.title, s.detail.startAt, formatters.zone, locale) {
                         bookingOneLine(s.detail.title, s.detail.startAt, formatters.zone, locale)
                     }
@@ -6569,7 +6571,7 @@ private fun ClassLines(s: SessionBookingViewModel.State, formatters: DateFormatt
     val origin = Deps.current.origin
     // When — the short way — then who runs it with their photo, a line each. The spots are the party
     // list's, never said again here.
-    val whenLine = relativeWhen(s.detail, formatters)
+    val whenLine = relativeWhen(s.detail, formatters, locale = stringsLocale())
     Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.Top) {
         SummaryLead(s.detail)
         Spacer(Modifier.width(Spacing.sm))
@@ -7026,7 +7028,7 @@ private fun OrderSummaryBlock(
     val lines = summaryLines(s)
     val classTitle = if (s.partySize > 1) "${s.detail.title} × ${s.partySize}" else s.detail.title
     // Just the day and time: the spots are the party list's, the people the party's.
-    val classDetail = relativeWhen(s.detail, formatters)
+    val classDetail = relativeWhen(s.detail, formatters, locale = stringsLocale())
     val heldSeats = seatsLabel(s.detail, s.heldSeatLabels)
     // Once the server has quoted, the class reads at its subtotal, as the web prints it: before tax,
     // so at a business whose prices include tax the class, then the tax inside it, add up to what

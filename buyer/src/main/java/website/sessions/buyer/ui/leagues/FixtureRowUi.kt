@@ -65,6 +65,7 @@ import website.sessions.core.design.StatusBadge
 import website.sessions.core.design.StatusTone
 import website.sessions.core.util.DateFormatters
 import website.sessions.core.util.localizedFormatter
+import website.sessions.core.util.stringsLocale
 import website.sessions.buyer.R
 import website.sessions.buyer.data.FixtureOutcome
 import website.sessions.buyer.data.ForfeitMark
@@ -446,8 +447,9 @@ private fun FixtureMeta(fixture: LeagueFixture, formatters: DateFormatters, unde
  */
 @Composable
 internal fun fixtureWhen(startAt: Instant?, formatters: DateFormatters, underDayHeader: Boolean): String? {
-    val time = remember(formatters.zone) { localizedFormatter("jmm", formatters.zone) }
-    val dateTime = remember(formatters.zone) { localizedFormatter("EEEMMMdjmm", formatters.zone) }
+    val locale = stringsLocale()
+    val time = remember(formatters.zone, locale) { localizedFormatter("jmm", formatters.zone, locale) }
+    val dateTime = remember(formatters.zone, locale) { localizedFormatter("EEEMMMdjmm", formatters.zone, locale) }
     return startAt?.let { (if (underDayHeader) time else dateTime).format(it) }
 }
 
@@ -552,7 +554,8 @@ internal fun fixtureAccessibilityLabel(fixture: LeagueFixture, formatters: DateF
             ?: fixtureStatusTag(outcome)?.first
         else -> fixtureStatusTag(outcome)?.first
     }
-    val dateTime = remember(formatters.zone) { localizedFormatter("EEEMMMdjmm", formatters.zone) }
+    val locale = stringsLocale()
+    val dateTime = remember(formatters.zone, locale) { localizedFormatter("EEEMMMdjmm", formatters.zone, locale) }
     return listOfNotNull(
         matchup,
         result,

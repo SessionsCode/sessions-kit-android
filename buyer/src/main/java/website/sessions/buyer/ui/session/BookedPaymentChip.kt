@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.padding
@@ -17,16 +19,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.CreditCard
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,7 +55,18 @@ import website.sessions.buyer.data.BookedPayment
 import website.sessions.buyer.data.BookedPaymentChipLine
 import website.sessions.buyer.ui.account.PurchaseSheetFor
 import website.sessions.buyer.ui.account.rememberReceiptOpener
+import website.sessions.core.model.BookingBill
 import website.sessions.core.model.Id
+import website.sessions.core.model.SeatAdditionBill
+import website.sessions.core.design.ButtonVariant
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
+import kotlinx.coroutines.launch
+import website.sessions.core.design.SessionsCloseButton
+import website.sessions.core.design.SessionsButton
+import website.sessions.core.design.SessionsModalBottomSheet
+import website.sessions.core.design.brandSheetShape
 import website.sessions.core.design.CardBrandIcon
 import website.sessions.core.design.PaymentWalletMark
 import website.sessions.core.design.walletHasMark
@@ -117,7 +133,8 @@ internal fun landedChipLines(payment: BookedPayment?, currency: String): List<Bo
  * name and what it has left or owes, and the amount tight beside a ⋮ on the first line's trailing
  * edge; the booking's confirmation code once, under the first line (on a split payment, on its own
  * row after the last method, so it never reads as one pass's code); and an inset hairline between a
- * split payment's methods. The ⋮ holds View receipt and Copy confirmation code (the code under it).
+ * split payment's methods. The ⋮ holds Payment details (the bill, in its own sheet), View receipt
+ * and Copy confirmation code (the code under it).
  *
  * Each line opens what paid: a pass or membership its purchase sheet (the account's own, with every
  * booking made with it), a card the order's receipt. The web's `BookedPaymentCard`. Nothing when
@@ -129,11 +146,15 @@ fun BookedPaymentChip(
     code: String?,
     receiptUrl: String?,
     modifier: Modifier = Modifier,
+    /** What the order was made of, for the ⋮'s Payment details; null where there is no bill. */
+    bill: BookingBill? = null,
+    /** An amount in the booking's currency, for the bill. */
+    money: (Int) -> String = { it.toString() },
 ) {
     if (lines.isEmpty() && code == null) return
     // A press and hold shows it whole: the full pass name and the code, large.
     Peekable(preview = { BookedPaymentPeek(lines, code) }, modifier = modifier) {
-        BookedPaymentCard(lines, code, receiptUrl)
+        BookedPaymentCard(lines, code, receiptUrl, bill, money)
     }
 }
 
@@ -142,6 +163,8 @@ private fun BookedPaymentCard(
     lines: List<BookedPaymentChipLine>,
     code: String?,
     receiptUrl: String?,
+    bill: BookingBill?,
+    money: (Int) -> String,
     modifier: Modifier = Modifier,
 ) {
     val brand = LocalBrandTheme.current
@@ -151,12 +174,16 @@ private fun BookedPaymentCard(
     val eyebrow = stringResource(R.string.booking_confirmation_code_eyebrow)
     val copied = stringResource(R.string.booking_confirmation_code_copied)
     var menuOpen by remember { mutableStateOf(false) }
+    var showsDetails by remember { mutableStateOf(false) }
+    if (showsDetails && bill != null) {
+        BookedPaymentDetailsSheet(bill, lines, receiptUrl, money) { showsDetails = false }
+    }
     // The pass or membership a tapped line opens, in the account's own purchase sheet.
     var opening by remember { mutableStateOf<Id?>(null) }
     opening?.let { id -> PurchaseSheetFor(id) { opening = null } }
     // With nothing that paid to name, the code is the card's one line.
     val shown = lines.ifEmpty { listOf(BookedPaymentChipLine(id = "code", method = null, label = UiText.Raw(eyebrow))) }
-    val hasMenu = receiptUrl != null || code != null
+    val hasMenu = bill != null || receiptUrl != null || code != null
     // A split payment's code belongs to the booking, not to the first method: its own row after the
     // last one.
     val split = lines.size > 1
@@ -278,6 +305,17 @@ private fun BookedPaymentCard(
                     onDismissRequest = { menuOpen = false },
                     containerColor = brand.surfacePrimaryBackground,
                 ) {
+                    // Payment details first, then the receipt: the web's `PaymentRowMenuItems`.
+                    if (bill != null) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.session_booking_payment_details), color = brand.surfacePrimaryText) },
+                            leadingIcon = { Icon(Icons.Outlined.CreditCard, contentDescription = null, tint = brand.surfacePrimaryText) },
+                            onClick = {
+                                menuOpen = false
+                                showsDetails = true
+                            },
+                        )
+                    }
                     receiptUrl?.let { url ->
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.purchases_orders_view_receipt), color = brand.surfacePrimaryText) },
@@ -387,4 +425,147 @@ private fun ConfirmationCodeLine(eyebrow: String, code: String, modifier: Modifi
         )
         Text(code, style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued, maxLines = 1, softWrap = false)
     }
+}
+
+/**
+ * The booked session's Payment details, opened from the payment card's ⋮: the bill the order was
+ * made of (each line before its fee, the subtotal, the booking fee by its name, what came off, each
+ * tax by name with its rate, the tip and donation, to the total), then what paid it, the card's own
+ * lines, so the payments read as what settled that total, and the receipt under it. The web's
+ * account booking page `PaymentSheet` over `buildBookingBill`; iPhone's `BookedPaymentDetailsSheet`.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BookedPaymentDetailsSheet(
+    bill: BookingBill,
+    lines: List<BookedPaymentChipLine>,
+    receiptUrl: String?,
+    money: (Int) -> String,
+    onDismiss: () -> Unit,
+) {
+    val brand = LocalBrandTheme.current
+    val receipts = rememberReceiptOpener()
+    val sheetState = rememberModalBottomSheetState()
+    val scope = rememberCoroutineScope()
+    val title = stringResource(R.string.session_booking_payment_details)
+    SessionsModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = brand.surfacePrimaryBackground,
+        shape = brandSheetShape(),
+    ) {
+        // The header: the X at the start, then the heading, as every sheet has a visible way out
+        // (AGENTS.md, "Close where the platform puts it"); the gift card's code sheet's.
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = Spacing.xs).semantics { paneTitle = title },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SessionsCloseButton(onClick = { scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() } })
+            Text(
+                title,
+                style = SessionsType.sectionTitle,
+                color = brand.surfacePrimaryText,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(horizontal = Spacing.xs).semantics { heading() },
+            )
+        }
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = Spacing.lg)
+                .padding(top = Spacing.sm, bottom = Spacing.xl),
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+        ) {
+            bill.items.forEach { BillLine(it, money, SessionsType.rowTitle) }
+            if (bill.showsSubtotal) {
+                HorizontalDivider(color = brand.surfacePrimaryText.copy(alpha = 0.08f))
+                BillLine(bill.subtotal, money, SessionsType.rowSubtitle)
+            }
+            bill.adjustments.forEach { BillLine(it, money, SessionsType.rowSubtitle) }
+            HorizontalDivider(color = brand.surfacePrimaryText.copy(alpha = 0.08f))
+            BillLine(bill.total, money, SessionsType.rowTitleStrong)
+            // What settled the total: each way it was paid, as the payment card lists them.
+            lines.forEach { line ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = Spacing.xs)
+                        .semantics(mergeDescendants = true) {},
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                ) {
+                    Box(Modifier.size(ResourceCard.LeadingColumn, ResourceCard.LineHeight), contentAlignment = Alignment.Center) { Tile(line) }
+                    Column(Modifier.weight(1f)) {
+                        val spoken = line.spokenLabel?.resolve()
+                        Text(
+                            line.label.resolve(),
+                            style = SessionsType.rowSubtitle.copy(fontWeight = FontWeight.SemiBold),
+                            color = brand.surfacePrimaryText,
+                            modifier = if (spoken != null) Modifier.clearAndSetSemantics { contentDescription = spoken } else Modifier,
+                        )
+                        if (line.detail.isNotEmpty()) {
+                            Text(line.detail.map { it.resolve() }.joinToString(" · "), style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued)
+                        }
+                    }
+                    line.amount?.let {
+                        Text(it, style = SessionsType.rowSubtitle.copy(fontWeight = FontWeight.SemiBold), color = brand.surfacePrimaryText, maxLines = 1, softWrap = false)
+                    }
+                }
+            }
+            receiptUrl?.let { url ->
+                SessionsButton(
+                    text = stringResource(R.string.purchases_orders_view_receipt),
+                    variant = ButtonVariant.Secondary,
+                    loading = receipts.opening == url,
+                    onClick = { receipts.open(url) },
+                    modifier = Modifier.fillMaxWidth().padding(top = Spacing.sm),
+                )
+            }
+        }
+    }
+}
+
+/** One row of the bill: its label, with "2 × $45.00" under it, and its amount; a discount in the positive colour. */
+@Composable
+private fun BillLine(row: SeatAdditionBill.Row, money: (Int) -> String, style: androidx.compose.ui.text.TextStyle) {
+    val brand = LocalBrandTheme.current
+    Row(
+        Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(row.label, style = style, color = brand.surfacePrimaryText)
+            row.detail?.let { Text(it, style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued) }
+        }
+        Text(money(row.cents), style = style, color = if (row.cents < 0) brand.positive else brand.surfacePrimaryText, maxLines = 1, softWrap = false)
+    }
+}
+
+/** The booking's bill as the Payment details sheet draws it, or null where there is none. */
+@Composable
+fun rememberBookingBill(payment: website.sessions.buyer.data.BookingPayment?, money: (Int) -> String): BookingBill? {
+    val orders = payment?.billOrders.orEmpty()
+    val quantityFormat = stringResource(R.string.manage_update_money_quantity)
+    val taxWithRateFormat = stringResource(R.string.manage_update_money_tax_with_rate)
+    val resources = LocalContext.current.resources
+    val labels = BookingBill.Labels(
+        subtotal = stringResource(R.string.acct_receipt_subtotal),
+        total = stringResource(R.string.acct_receipt_total),
+        discount = stringResource(R.string.manage_update_money_discount),
+        fee = stringResource(R.string.manage_update_money_fee),
+        tax = stringResource(R.string.manage_update_money_tax),
+        otherTax = stringResource(R.string.manage_update_money_other_tax),
+        tip = stringResource(R.string.acct_receipt_tip),
+        donation = stringResource(R.string.acct_receipt_donation),
+        quantity = { quantity, amount -> String.format(quantityFormat, quantity, amount) },
+        ticketCount = { count -> resources.getQuantityString(R.plurals.session_booking_bill_ticket_count, count, count) },
+        taxWithRate = { name, rate -> String.format(taxWithRateFormat, name, rate) },
+    )
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    // Built on every pass rather than remembered: `money` carries the business's currency, which
+    // can arrive after the first composition, and a remembered bill would keep its "2 × $34.00"
+    // details in the old one. It is a few rows of arithmetic.
+    return BookingBill.of(orders, payment?.sessionId, labels, money) { SeatAdditionBill.formatRate(it, locale) }
 }

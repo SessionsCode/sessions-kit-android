@@ -111,6 +111,8 @@ import website.sessions.core.design.sessionsExit
 import website.sessions.core.model.Id
 import website.sessions.core.util.Money
 import website.sessions.core.util.DateFormatters
+import website.sessions.core.util.rememberDateFormatters
+import website.sessions.core.util.stringsLocale
 import website.sessions.core.util.LoadStatus
 import website.sessions.buyer.data.FixtureOutcome
 import website.sessions.buyer.data.LeagueDetail
@@ -127,7 +129,6 @@ import website.sessions.buyer.ui.rememberViewModel
 import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 object LeagueRoutes {
     const val LEAGUE = "league/{id}"
@@ -202,7 +203,7 @@ private fun LeagueCard(league: LeagueSummary, onClick: () -> Unit) {
 /** `Sep 1 – Nov 30, 2026`, or "Starts Sep 1, 2026" with no end, in the person's locale. */
 @Composable
 internal fun seasonLabel(start: LocalDate?, end: LocalDate?): String? {
-    val locale = Locale.getDefault()
+    val locale = stringsLocale()
     val monthDay = remember(locale) { localizedFormatter("MMMd", ZoneId.systemDefault(), locale) }
     val monthDayYear = remember(locale) { localizedFormatter("yMMMd", ZoneId.systemDefault(), locale) }
     val startsTemplate = stringResource(R.string.leagues_season_starts)
@@ -224,7 +225,7 @@ internal fun LeagueStateBadge(state: LeagueRegistrationState, opensLater: Instan
 
 @Composable
 private fun OpensLaterBadge(opensAt: Instant) {
-    val locale = LocalConfiguration.current.locales[0]
+    val locale = stringsLocale()
     StatusBadge(stringResource(R.string.leagues_state_opens, monthDay(opensAt, locale)), StatusTone.Neutral)
 }
 
@@ -278,7 +279,7 @@ fun LeagueScreen(leagueId: String, navController: NavController) {
     var signingUp by remember { mutableStateOf(false) }
     var showingDetails by remember { mutableStateOf(false) }
     var showingLegend by remember { mutableStateOf(false) }
-    val formatters = remember(chrome?.timezone) { DateFormatters(chrome?.timezone) }
+    val formatters = rememberDateFormatters(chrome?.timezone)
 
     LaunchedEffect(leagueId, phase) { vm.load(leagueId) }
 
@@ -813,7 +814,8 @@ private fun LeagueSchedule(
         // own site lists them; the list always runs in date order.
         val runs = remember(fixtures) { LeagueFixtureLabel.roundRuns(fixtures.map { it.name }).associateBy { it.indices.first } }
         // A round's nights are the league's, on the business's clock; the rows read on the device's.
-        val night = remember(formatters.businessZone) { localizedFormatter("EEEMMMd", formatters.businessZone) }
+        val locale = stringsLocale()
+        val night = remember(formatters.businessZone, locale) { localizedFormatter("EEEMMMd", formatters.businessZone, locale) }
         fixtures.forEachIndexed { index, fixture ->
             key(fixture.id.raw) {
                 val day = fixture.startAt?.let(formatters::dayKey)

@@ -102,6 +102,8 @@ import website.sessions.core.design.sessionsExit
 import website.sessions.core.model.Id
 import website.sessions.core.util.Money
 import website.sessions.core.util.DateFormatters
+import website.sessions.core.util.rememberDateFormatters
+import website.sessions.core.util.stringsLocale
 import website.sessions.core.util.LoadStatus
 import website.sessions.core.util.UiText
 import website.sessions.core.util.orUiText
@@ -143,7 +145,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import android.text.format.DateFormat
-import java.util.Locale
 
 object BookingRoutes {
     const val BOOKING = "booking/{id}"
@@ -582,7 +583,7 @@ internal fun creditBalance(option: BookingCreditOption, units: Int): String? {
 /** A date in the person's locale's own order, from a skeleton such as `EEEMMMd`. */
 @Composable
 private fun rememberDatePattern(skeleton: String): DateTimeFormatter {
-    val locale = Locale.getDefault()
+    val locale = stringsLocale()
     return remember(locale, skeleton) {
         DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, skeleton), locale)
     }
@@ -604,7 +605,7 @@ fun AppointmentBookingScreen(
     val status by vm.status.collectAsState()
     val state by vm.state.collectAsState()
     var checkingOut by remember { mutableStateOf(false) }
-    val formatters = remember(chrome?.timezone) { DateFormatters(chrome?.timezone) }
+    val formatters = rememberDateFormatters(chrome?.timezone)
     val weekday = rememberDatePattern("EEE")
     val dayTitle = rememberDatePattern("EEEEMMMMd")
     val shortDay = rememberDatePattern("EEEMMMd")

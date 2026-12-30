@@ -205,9 +205,12 @@ internal object GraphQlDocuments {
               # owes and what came back — this booking's own share of it on a basket of classes.
               paidAmount refundedAmount
               items { id fundedBy { id kind product { id name featuredImage { id url } } } }
-              # The receipt the booked page opens beside what was paid.
-              purchase { id status total balanceDue fundings { id source amount } cards { id brand last4 wallet amount } refunds { id amount } receipt { url } }
-              laterPurchases { id status total balanceDue fundings { id source amount } cards { id brand last4 wallet amount } refunds { id amount } receipt { url } }
+              # The receipt the booked page opens beside what was paid, and the bill its Payment
+              # details sheet draws (the web's `AccountBookingBill`): each line before its fee, the
+              # fees, what came off, each tax by name, the tip and donation, to the total. An order
+              # for several dates bills them all, so its lines name their session.
+              purchase { id status total balanceDue fundings { id source amount } cards { id brand last4 wallet amount } refunds { id amount } receipt { url } discountTotal taxTotal tipTotal donationTotal taxBreakdown { jurisdiction amount ratePartsPerMillion } items { id name quantity unitAmount feeAmount feeName entitlementCreditAmount price { id quantityStep } session { id } } }
+              laterPurchases { id status total balanceDue fundings { id source amount } cards { id brand last4 wallet amount } refunds { id amount } receipt { url } discountTotal taxTotal tipTotal donationTotal taxBreakdown { jurisdiction amount ratePartsPerMillion } items { id name quantity unitAmount feeAmount feeName entitlementCreditAmount price { id quantityStep } session { id } } }
             }
             # The places the viewer booked for somebody else, each its own booking and order: the
             # booked card's guest steps, their spots on the map and their receipts.

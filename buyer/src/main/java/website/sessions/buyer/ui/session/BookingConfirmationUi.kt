@@ -632,7 +632,7 @@ fun WhatHappensNextTimeline(
                 is NextStep.FreeCancellationCloses -> TimelineRow(
                     icon = Icons.AutoMirrored.Outlined.Undo,
                     title = stringResource(R.string.booking_next_free_cancellation),
-                    time = remember(step.at, zone) { formatShortDateTime(step.at, zone) },
+                    time = stringsLocale().let { locale -> remember(step.at, zone, locale) { formatShortDateTime(step.at, zone, locale) } },
                     detail = if (cancelsFromMenu) stringResource(R.string.booking_next_free_cancellation_detail) else null,
                     last = index == steps.lastIndex,
                 )
@@ -640,7 +640,7 @@ fun WhatHappensNextTimeline(
                     icon = Icons.Outlined.MeetingRoom,
                     title = step.place?.let { stringResource(R.string.booking_next_check_in, it) }
                         ?: stringResource(R.string.booking_next_check_in_no_place),
-                    time = remember(step.at, zone) { formatShortDateTime(step.at, zone) },
+                    time = stringsLocale().let { locale -> remember(step.at, zone, locale) { formatShortDateTime(step.at, zone, locale) } },
                     detail = testBookingDetail(step.testBooking),
                     last = index == steps.lastIndex,
                     strong = !ringsDoor,
@@ -653,7 +653,7 @@ fun WhatHappensNextTimeline(
                     icon = Icons.Outlined.ConfirmationNumber,
                     title = step.place?.let { stringResource(R.string.booking_next_show_tickets_at, it) }
                         ?: stringResource(R.string.booking_next_show_tickets),
-                    time = remember(step.at, zone) { formatShortDateTime(step.at, zone) },
+                    time = stringsLocale().let { locale -> remember(step.at, zone, locale) { formatShortDateTime(step.at, zone, locale) } },
                     detail = testBookingDetail(step.testBooking),
                     last = index == steps.lastIndex,
                     ringed = ringsDoor,

@@ -4,6 +4,7 @@ import website.sessions.buyer.R
 import website.sessions.core.design.cardBrandArt
 import website.sessions.core.design.cardBrandLabel
 import website.sessions.core.design.walletHasMark
+import website.sessions.core.model.BookingBill
 import website.sessions.core.model.Id
 import website.sessions.core.util.UiText
 
@@ -31,6 +32,10 @@ data class BookingPayment(
     val receiptUrl: String? = null,
     /** The cards that paid (`Purchase.cards`), the same card on several orders as one. */
     val cards: List<PaidCard> = emptyList(),
+    /** What the orders were made of, for the Payment details sheet's bill ([BookingBill]). */
+    val billOrders: List<BookingBill.Order> = emptyList(),
+    /** The booked session, so an order that also bought other dates draws no bill here. */
+    val sessionId: String? = null,
 ) {
     /** One order behind the booking. */
     data class Order(
@@ -140,6 +145,8 @@ data class BookingPayment(
             credit: Credit?,
             hasItems: Boolean,
             receiptUrl: String? = null,
+            billOrders: List<BookingBill.Order> = emptyList(),
+            sessionId: String? = null,
             paid: Int? = null,
             refunded: Int? = null,
         ): BookingPayment {
@@ -154,6 +161,8 @@ data class BookingPayment(
                         (orders.isNotEmpty() && orders.all { it.total == 0 && it.balanceDue <= 0 && it.fundings.isEmpty() })
                     ),
                 receiptUrl = receiptUrl,
+                billOrders = billOrders,
+                sessionId = sessionId,
                 cards = orders.flatMap { it.cards }.fold(mutableListOf<PaidCard>()) { merged, card ->
                     val same = merged.indexOfFirst { it.brand == card.brand && it.last4 == card.last4 && it.wallet == card.wallet }
                     if (same < 0) merged += card.copy(amount = card.amount.coerceAtLeast(0))

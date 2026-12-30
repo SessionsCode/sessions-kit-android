@@ -228,7 +228,7 @@ class SessionBookingBuyPassTest {
         val server = FakeServer(unlimitedPass = true)
         val vm = model(server)
         // Asked for the party the sheet opens with, or the server leaves unlimited passes out.
-        assertTrue(server.documents["SessionBooking"].orEmpty().contains("paymentResolution(forGuest: \$forGuest, places: 1)"))
+        assertTrue(server.documents["SessionBooking"].orEmpty().contains("paymentResolution(forGuest: \$forGuest, places: 1, partialGiftCards: true)"))
         onMain {
             val month = vm.s.buyablePasses.single { it.id.raw == "month" }
             assertEquals(ShopValidity(30, "days"), month.validity)

@@ -71,6 +71,7 @@ import website.sessions.core.design.StatusTone
 import website.sessions.core.design.teamVersusBrush
 import website.sessions.core.util.DateFormatters
 import website.sessions.core.util.localizedFormatter
+import website.sessions.core.util.stringsLocale
 
 /** Each side's badge on the match card: ScoreKeep's summary hero size. */
 private val HeroBadge: Dp = 52.dp
@@ -334,8 +335,9 @@ private fun Center(center: FixtureCardCenter, fixture: LeagueFixture, formatters
         FixtureCardCenter.Postponed -> StatusBadge(stringResource(R.string.leagues_fixture_postponed), StatusTone.Warning)
         FixtureCardCenter.Cancelled -> StatusBadge(stringResource(R.string.leagues_fixture_cancelled), StatusTone.Critical)
         is FixtureCardCenter.Upcoming -> {
-            val day = remember(formatters.zone) { localizedFormatter("EEEMMMd", formatters.zone) }
-            val time = remember(formatters.zone) { localizedFormatter("jmm", formatters.zone) }
+            val locale = stringsLocale()
+            val day = remember(formatters.zone, locale) { localizedFormatter("EEEMMMd", formatters.zone, locale) }
+            val time = remember(formatters.zone, locale) { localizedFormatter("jmm", formatters.zone, locale) }
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(day.format(center.startAt), style = SessionsType.caption, color = inkSubdued(), textAlign = TextAlign.Center)
                 Text(

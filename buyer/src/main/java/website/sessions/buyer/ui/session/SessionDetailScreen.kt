@@ -110,7 +110,8 @@ import website.sessions.core.design.rememberConfirmationState
 import website.sessions.core.design.sessionsEnter
 import website.sessions.core.design.sessionsExit
 import website.sessions.core.util.Money
-import website.sessions.core.util.DateFormatters
+import website.sessions.core.util.rememberDateFormatters
+import website.sessions.core.util.stringsLocale
 import website.sessions.core.util.DetailPreviews
 import website.sessions.core.util.rememberPreviewWhileShown
 import website.sessions.core.util.UiText
@@ -164,7 +165,6 @@ import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.MoreHoriz
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import website.sessions.core.design.LocalToastCenter
 import website.sessions.core.util.LoadStatus
@@ -280,7 +280,8 @@ private fun SessionDetailContent(
     val barZone = ZoneId.systemDefault()
     // The pill's lines: the session's title, and "Thu, Dec 10 · 7:00 PM" on the device's clock.
     val barTitle = loadedNow?.title ?: preview?.title ?: title.orEmpty()
-    val barWhen = (loadedNow?.startAt ?: preview?.startAt)?.let { formatShortDateTime(it, barZone) }
+    val barLocale = stringsLocale()
+    val barWhen = (loadedNow?.startAt ?: preview?.startAt)?.let { formatShortDateTime(it, barZone, barLocale) }
     // "More from <business>": a host that pushes business pages (Go) opens the business's page,
     // as iPhone does; one with the business's schedule in its graph (Blueprint) opens that from
     // today; a host with neither (Sessions Kit) has no row.
@@ -338,7 +339,7 @@ private fun SessionDetailContent(
             },
             modifier = pageModifier,
         ) { detail ->
-            val formatters = remember(chrome?.timezone) { DateFormatters(chrome?.timezone) }
+            val formatters = rememberDateFormatters(chrome?.timezone)
             val brand = LocalBrandTheme.current
             val booking = detail.myBooking?.takeIf { it.status.lowercase() != "cancelled" }
             val onWaitlist = booking != null && booking.status.lowercase() != "confirmed"
@@ -430,7 +431,7 @@ private fun SessionDetailContent(
             val openMapsLabel = stringResource(R.string.homeblocks_location_open_in_maps)
             val copiedMessage = stringResource(R.string.session_address_copied)
             val toasts = LocalToastCenter.current
-            val locale = LocalConfiguration.current.locales[0]
+            val locale = stringsLocale()
             val priceLabel = sessionPriceLabel(
                 detail.price,
                 covered = detail.covered,
@@ -1097,7 +1098,7 @@ private fun BookingStatusCard(
                 }
             }
             if (confirmed) {
-                val locale = LocalConfiguration.current.locales[0]
+                val locale = stringsLocale()
                 val bookedOn = booking.bookedAt?.let { at ->
                     val day = remember(at, zone, locale) {
                         java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM)
@@ -1106,15 +1107,18 @@ private fun BookingStatusCard(
                     stringResource(R.string.session_booked_on, day)
                 }
                 // The whole width under the title: what paid and the code, on one card with its
-                // own ⋮ (View receipt, Copy confirmation code).
+                // own ⋮ (Payment details, View receipt, Copy confirmation code).
                 val currency = businessCurrency()
                 val money = { cents: Int -> Money.format(cents, currency) }
+                val bill = rememberBookingBill(booking.payment, money)
                 val resource: (@Composable () -> Unit)? = if (booking.confirmationCode != null || booking.payment != null) {
                     {
                         BookedPaymentChip(
                             lines = booking.payment?.chipLines(money).orEmpty(),
                             code = booking.confirmationCode,
                             receiptUrl = booking.payment?.receiptUrl,
+                            bill = bill,
+                            money = money,
                         )
                     }
                 } else {
@@ -1187,8 +1191,8 @@ private fun SessionDetailPreview(
     modifier: Modifier = Modifier,
 ) {
     val brand = LocalBrandTheme.current
-    val formatters = remember(timezone) { DateFormatters(timezone) }
-    val locale = LocalConfiguration.current.locales[0]
+    val formatters = rememberDateFormatters(timezone)
+    val locale = stringsLocale()
     Column(modifier.fillMaxSize()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             SessionPageColumn(

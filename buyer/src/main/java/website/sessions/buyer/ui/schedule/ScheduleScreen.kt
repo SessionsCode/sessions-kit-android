@@ -107,6 +107,7 @@ import website.sessions.core.design.SessionsType
 import website.sessions.core.design.SkeletonText
 import website.sessions.core.design.Spacing
 import website.sessions.core.util.DateFormatters
+import website.sessions.core.util.rememberDateFormatters
 import website.sessions.buyer.data.ScheduleSession
 import website.sessions.buyer.data.StaffRef
 import website.sessions.buyer.ui.Routes
@@ -284,7 +285,7 @@ fun ScheduleScreen(
         )
     }
 
-    val formatters = remember(chrome?.timezone) { DateFormatters(chrome?.timezone) }
+    val formatters = rememberDateFormatters(chrome?.timezone)
 
     // The web lists a business's leagues in its schedule section, and a
     // league-only business has no class schedule beside them.

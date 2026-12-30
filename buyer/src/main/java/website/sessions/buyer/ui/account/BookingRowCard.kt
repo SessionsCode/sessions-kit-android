@@ -26,6 +26,7 @@ import website.sessions.core.design.StatusBadge
 import website.sessions.core.design.StatusTone
 import website.sessions.core.design.initials
 import website.sessions.core.util.localizedFormatter
+import website.sessions.core.util.stringsLocale
 import java.time.Instant
 import java.time.ZoneId
 
@@ -64,7 +65,8 @@ fun BookingRowCard(
     zone: ZoneId = ZoneId.systemDefault(),
 ) {
     val brand = LocalBrandTheme.current
-    val format = remember(zone) { localizedFormatter("MMMEdjmm", zone) }
+    val locale = stringsLocale()
+    val format = remember(zone, locale) { localizedFormatter("MMMEdjmm", zone, locale) }
     SessionsCard(modifier.fillMaxWidth().clip(brand.radii.cardShape).clickable(onClick = onClick), padding = Spacing.md) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
             Leading(staff, mark)

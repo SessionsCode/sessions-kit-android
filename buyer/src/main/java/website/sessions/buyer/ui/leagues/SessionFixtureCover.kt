@@ -32,7 +32,7 @@ import website.sessions.core.design.SessionCoverChip
 import website.sessions.core.design.SessionsButton
 import website.sessions.core.design.Spacing
 import website.sessions.core.design.teamVersusBrush
-import website.sessions.core.util.DateFormatters
+import website.sessions.core.util.rememberDateFormatters
 import website.sessions.core.util.LoadStatus
 
 /**
@@ -51,7 +51,7 @@ fun SessionFixtureCover(sessionId: String, navController: NavController) {
     val chrome = LocalBusiness.current.chrome
     val vm = rememberViewModel { FixtureViewModel(container.leagues) }
     val state by vm.state.collectAsState()
-    val formatters = remember(chrome?.timezone) { DateFormatters(chrome?.timezone) }
+    val formatters = rememberDateFormatters(chrome?.timezone)
 
     LaunchedEffect(sessionId) { vm.load(sessionId) }
 

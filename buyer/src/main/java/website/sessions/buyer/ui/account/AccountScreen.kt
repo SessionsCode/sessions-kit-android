@@ -170,6 +170,8 @@ import website.sessions.core.design.Toast
 import website.sessions.core.design.brandSheetShape
 import website.sessions.core.design.rememberConfirmationState
 import website.sessions.core.util.DateFormatters
+import website.sessions.core.util.rememberDateFormatters
+import website.sessions.core.util.stringsLocale
 import website.sessions.buyer.data.AccountBooking
 import website.sessions.buyer.ui.session.SessionPreview
 import website.sessions.core.vocabulary.vocabularyText
@@ -285,7 +287,7 @@ fun AccountScreen(
             onRetry = { vm.load(handle) },
             skeleton = { AccountSkeleton(padding) },
         ) { summary ->
-            val zone = remember(chrome?.timezone) { DateFormatters(chrome?.timezone) }
+            val zone = rememberDateFormatters(chrome?.timezone)
             val pullState = rememberPullToRefreshState()
             PullToRefreshBox(
                 isRefreshing = refreshing,
@@ -421,7 +423,7 @@ fun AccountScreen(
 
     val merchantName = chrome?.name ?: stringResource(R.string.merchant_name_fallback)
     CompositionLocalProvider(LocalOpenSession provides navController.sessionOpener()) {
-        purchases.Host(status, remember(chrome?.timezone) { DateFormatters(chrome?.timezone) }, handle) { merchantName }
+        purchases.Host(status, rememberDateFormatters(chrome?.timezone), handle) { merchantName }
     }
 }
 
@@ -483,7 +485,7 @@ internal fun PurchaseSheetFor(id: Id, onDismiss: () -> Unit) {
     val vm = rememberViewModel { AccountViewModel(container.repository) }
     val status by vm.state.collectAsState()
     val sheets = rememberPurchaseSheets(vm)
-    val zone = remember(chrome?.timezone) { DateFormatters(chrome?.timezone) }
+    val zone = rememberDateFormatters(chrome?.timezone)
     val merchantName = chrome?.name ?: stringResource(R.string.merchant_name_fallback)
     var opened by remember { mutableStateOf(false) }
     var fresh by remember { mutableStateOf(false) }
@@ -843,11 +845,12 @@ internal fun Purchase.cardIssuer(): ProductCardIssuer {
 @Composable
 private fun PurchaseWalletCard(purchase: Purchase, zone: DateFormatters, currency: String) {
     val kind = purchase.cardKind
+    val locale = stringsLocale()
     val total = purchase.totalSessions
     val punches = if (kind == ProductCardKind.Pass) total?.takeIf { it in 2..20 } else null
     val used = punches?.let { (it - (purchase.sessionsRemaining ?: it).coerceAtLeast(0)).coerceAtLeast(0) } ?: 0
     val expires = (purchase.expiresAt ?: if (kind == ProductCardKind.Membership) null else purchase.currentPeriodEnd)
-        ?.let { java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).format(it.atZone(zone.businessZone)) }
+        ?.let { java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(locale).format(it.atZone(zone.businessZone)) }
     val shopCopy = website.sessions.buyer.ui.products.rememberShopBoardCopy()
     ProductCardFace(
         name = purchase.name,
@@ -1351,7 +1354,7 @@ fun PurchasesScreen(navController: NavController) {
     val status by vm.state.collectAsState()
     val purchases = rememberPurchaseSheets(vm)
     val checkout = purchases.checkout
-    val zone = remember(chrome?.timezone) { DateFormatters(chrome?.timezone) }
+    val zone = rememberDateFormatters(chrome?.timezone)
     val merchantName = chrome?.name ?: stringResource(R.string.merchant_name_fallback)
     val spansBusinesses = handle == null
     val origin = container.origin
@@ -1511,7 +1514,7 @@ fun AccountPart(
     val vm = rememberViewModel { AccountViewModel(container.repository) }
     val status by vm.state.collectAsState()
     LaunchedEffect(handle) { vm.load(handle) }
-    val zone = remember(chrome?.timezone) { DateFormatters(chrome?.timezone) }
+    val zone = rememberDateFormatters(chrome?.timezone)
     val purchases = rememberPurchaseSheets(vm)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         LoadStateContent(

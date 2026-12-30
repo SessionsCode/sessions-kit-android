@@ -132,7 +132,9 @@ internal object SessionBookingDocuments {
             }
             # places: the party the sheet opens with. Without it the server leaves unlimited passes
             # out of "Buy a pass"; the model drops one again once the party grows past one.
-            paymentResolution(forGuest: ${'$'}forGuest, places: 1) {
+            # partialGiftCards: a held gift card short of the order is offered too, since the
+            # sheet takes a card for the rest (giftCardSplit).
+            paymentResolution(forGuest: ${'$'}forGuest, places: 1, partialGiftCards: true) {
               covered
               price
               options {

@@ -14,6 +14,7 @@ import website.sessions.core.auth.AuthClient
 import website.sessions.core.push.PushConfig
 import website.sessions.core.push.PushRegistrar
 import website.sessions.buyer.data.AccountRepository
+import website.sessions.buyer.data.KeepYourMembershipRepository
 import website.sessions.core.auth.TokenStore
 import website.sessions.buyer.core.env.AppEnvironment
 import website.sessions.core.graphql.AcceptLanguageInterceptor
@@ -171,6 +172,8 @@ class AppContainer(
     )
     val about = AboutRepository(rootClient)
     val reviews = ReviewsRepository(rootClient)
+    /** A studio's move to Sessions: the member's Keep your membership step. */
+    val keepYourMembership = KeepYourMembershipRepository(rootClient)
 
     /**
      * The home page blocks. Its lead-capture mutation is business-scoped on the

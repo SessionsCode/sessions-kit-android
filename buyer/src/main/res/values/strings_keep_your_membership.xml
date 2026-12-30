@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A studio's move to Sessions: the member's Keep your membership step. The web's pages.businessPublic.keepYourMembership, word for word. -->
+<resources>
+    <string name="keep_your_membership_title">Your membership is moving</string>
+    <string name="keep_your_membership_subheading">From %1$s to Sessions</string>
+    <string name="keep_your_membership_subheading_fallback">%1$s is bringing it over to Sessions.</string>
+    <string name="keep_your_membership_platform_mindbody">Mindbody</string>
+    <string name="keep_your_membership_platform_marianatek">Mariana Tek</string>
+    <string name="keep_your_membership_signed_out_message">Sign in to see your membership</string>
+    <string name="keep_your_membership_signed_out_description">See the memberships moving with %1$s and confirm the card that pays for them.</string>
+    <string name="keep_your_membership_not_found_heading">No membership to move</string>
+    <string name="keep_your_membership_not_found_body">Nothing on this account is moving with %1$s. If the studio has you under a different email, sign in with that one.</string>
+    <string name="keep_your_membership_not_found_action">Go to the studio’s page</string>
+    <string name="keep_your_membership_memberships_heading">Your memberships</string>
+    <string name="keep_your_membership_billing_on_sessions">Billing on Sessions</string>
+    <string name="keep_your_membership_first_charge">First Sessions charge %1$s · %2$s</string>
+    <string name="keep_your_membership_first_charge_date">First Sessions charge %1$s</string>
+    <string name="keep_your_membership_first_charge_unknown">The studio will confirm your first charge date</string>
+    <string name="keep_your_membership_keep_heading">Keep your card</string>
+    <string name="keep_your_membership_keep_description">This card moved over from %1$s’s old platform. Keep it, or use a different one.</string>
+    <string name="keep_your_membership_update_heading">Please update your card</string>
+    <string name="keep_your_membership_update_description">Your card was declined when it was checked. Add one that works so your membership carries on.</string>
+    <string name="keep_your_membership_add_heading">Add your card</string>
+    <string name="keep_your_membership_add_description">No card moved over with your membership. Add one so it carries on.</string>
+    <string name="keep_your_membership_card_expiry">Expires %1$s/%2$s</string>
+    <string name="keep_your_membership_refused_tag">Declined</string>
+    <string name="keep_your_membership_verified_tag">Verified</string>
+    <string name="keep_your_membership_keep_button">Keep this card</string>
+    <string name="keep_your_membership_different_button">Use a different card</string>
+    <string name="keep_your_membership_update_button">Update card</string>
+    <string name="keep_your_membership_add_button">Add card</string>
+    <string name="keep_your_membership_save_failed">Couldn’t save your card. Try again.</string>
+    <string name="keep_your_membership_prepare_failed">Couldn’t open the card form</string>
+    <string name="keep_your_membership_kept_heading">You’re all set</string>
+    <string name="keep_your_membership_saved_heading">Card saved</string>
+    <string name="keep_your_membership_done_body">%1$s charges this card from %2$s. There’s nothing else to do.</string>
+    <string name="keep_your_membership_done_body_no_date">%1$s charges this card for your membership. There’s nothing else to do.</string>
+    <string name="keep_your_membership_saved_toast">Card saved</string>
+</resources>

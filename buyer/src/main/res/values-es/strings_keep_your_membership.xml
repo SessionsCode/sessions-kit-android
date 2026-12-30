@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- pages.businessPublic.keepYourMembership -->
+<resources>
+    <string name="keep_your_membership_title">Tu membresía se cambia de plataforma</string>
+    <string name="keep_your_membership_subheading">De %1$s a Sessions</string>
+    <string name="keep_your_membership_subheading_fallback">%1$s la trae a Sessions.</string>
+    <string name="keep_your_membership_platform_mindbody">Mindbody</string>
+    <string name="keep_your_membership_platform_marianatek">Mariana Tek</string>
+    <string name="keep_your_membership_signed_out_message">Inicia sesión para ver tu membresía</string>
+    <string name="keep_your_membership_signed_out_description">Mira las membresías que se trasladan con %1$s y confirma la tarjeta que las paga.</string>
+    <string name="keep_your_membership_not_found_heading">No hay membresía que trasladar</string>
+    <string name="keep_your_membership_not_found_body">Nada en esta cuenta se traslada con %1$s. Si el estudio te tiene con otro correo, inicia sesión con ese.</string>
+    <string name="keep_your_membership_not_found_action">Ir a la página del estudio</string>
+    <string name="keep_your_membership_memberships_heading">Tus membresías</string>
+    <string name="keep_your_membership_billing_on_sessions">Se cobra en Sessions</string>
+    <string name="keep_your_membership_first_charge">Primer cobro en Sessions el %1$s · %2$s</string>
+    <string name="keep_your_membership_first_charge_date">Primer cobro en Sessions el %1$s</string>
+    <string name="keep_your_membership_first_charge_unknown">El estudio confirmará la fecha de tu primer cobro</string>
+    <string name="keep_your_membership_keep_heading">Conserva tu tarjeta</string>
+    <string name="keep_your_membership_keep_description">Esta tarjeta viene de la plataforma anterior de %1$s. Consérvala o usa otra.</string>
+    <string name="keep_your_membership_update_heading">Actualiza tu tarjeta, por favor</string>
+    <string name="keep_your_membership_update_description">Tu tarjeta fue rechazada al comprobarla. Agrega una que funcione para que tu membresía continúe.</string>
+    <string name="keep_your_membership_add_heading">Agrega tu tarjeta</string>
+    <string name="keep_your_membership_add_description">Ninguna tarjeta se trasladó con tu membresía. Agrega una para que continúe.</string>
+    <string name="keep_your_membership_card_expiry">Vence %1$s/%2$s</string>
+    <string name="keep_your_membership_refused_tag">Rechazada</string>
+    <string name="keep_your_membership_verified_tag">Verificada</string>
+    <string name="keep_your_membership_keep_button">Conservar esta tarjeta</string>
+    <string name="keep_your_membership_different_button">Usar otra tarjeta</string>
+    <string name="keep_your_membership_update_button">Actualizar tarjeta</string>
+    <string name="keep_your_membership_add_button">Agregar tarjeta</string>
+    <string name="keep_your_membership_save_failed">No se pudo guardar tu tarjeta. Inténtalo de nuevo.</string>
+    <string name="keep_your_membership_prepare_failed">No se pudo abrir el formulario de tarjeta</string>
+    <string name="keep_your_membership_kept_heading">Todo listo</string>
+    <string name="keep_your_membership_saved_heading">Tarjeta guardada</string>
+    <string name="keep_your_membership_done_body">%1$s cobra esta tarjeta a partir del %2$s. No tienes que hacer nada más.</string>
+    <string name="keep_your_membership_done_body_no_date">%1$s cobra esta tarjeta por tu membresía. No tienes que hacer nada más.</string>
+    <string name="keep_your_membership_saved_toast">Tarjeta guardada</string>
+</resources>

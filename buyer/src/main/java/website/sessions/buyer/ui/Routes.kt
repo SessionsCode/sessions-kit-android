@@ -20,6 +20,8 @@ object Routes {
      */
     const val SESSION = "session/{id}?book={book}&title={title}"
     const val ACCOUNT_SETTINGS = "account_settings"
+    /** A studio's move to Sessions (`/@handle/keep-your-membership`): the member's Keep your membership step, inside that business. */
+    const val KEEP_YOUR_MEMBERSHIP = "keep_your_membership"
     const val CHALLENGE = "challenge/{id}"
     /** A list's sessions as pages to swipe through, opened on one (`SessionPagesScreen`). */
     const val SESSION_PAGES = "session_pages/{id}"

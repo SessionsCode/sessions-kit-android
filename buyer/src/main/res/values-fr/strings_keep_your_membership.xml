@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- pages.businessPublic.keepYourMembership -->
+<resources>
+    <string name="keep_your_membership_title">Votre abonnement change de plateforme</string>
+    <string name="keep_your_membership_subheading">De %1$s à Sessions</string>
+    <string name="keep_your_membership_subheading_fallback">%1$s le transfère sur Sessions.</string>
+    <string name="keep_your_membership_platform_mindbody">Mindbody</string>
+    <string name="keep_your_membership_platform_marianatek">Mariana Tek</string>
+    <string name="keep_your_membership_signed_out_message">Connectez-vous pour voir votre abonnement</string>
+    <string name="keep_your_membership_signed_out_description">Voyez les abonnements qui suivent %1$s et confirmez la carte qui les paie.</string>
+    <string name="keep_your_membership_not_found_heading">Aucun abonnement à transférer</string>
+    <string name="keep_your_membership_not_found_body">Rien sur ce compte ne suit %1$s. Si le studio vous connaît sous un autre courriel, connectez-vous avec celui-ci.</string>
+    <string name="keep_your_membership_not_found_action">Aller à la page du studio</string>
+    <string name="keep_your_membership_memberships_heading">Vos abonnements</string>
+    <string name="keep_your_membership_billing_on_sessions">Facturé sur Sessions</string>
+    <string name="keep_your_membership_first_charge">Premier prélèvement Sessions le %1$s · %2$s</string>
+    <string name="keep_your_membership_first_charge_date">Premier prélèvement Sessions le %1$s</string>
+    <string name="keep_your_membership_first_charge_unknown">Le studio confirmera la date de votre premier prélèvement</string>
+    <string name="keep_your_membership_keep_heading">Gardez votre carte</string>
+    <string name="keep_your_membership_keep_description">Cette carte vient de l’ancienne plateforme de %1$s. Gardez-la, ou utilisez-en une autre.</string>
+    <string name="keep_your_membership_update_heading">Veuillez mettre à jour votre carte</string>
+    <string name="keep_your_membership_update_description">Votre carte a été refusée lors de sa vérification. Ajoutez-en une qui fonctionne pour que votre abonnement continue.</string>
+    <string name="keep_your_membership_add_heading">Ajoutez votre carte</string>
+    <string name="keep_your_membership_add_description">Aucune carte n’a suivi votre abonnement. Ajoutez-en une pour qu’il continue.</string>
+    <string name="keep_your_membership_card_expiry">Expire le %1$s/%2$s</string>
+    <string name="keep_your_membership_refused_tag">Refusée</string>
+    <string name="keep_your_membership_verified_tag">Vérifiée</string>
+    <string name="keep_your_membership_keep_button">Garder cette carte</string>
+    <string name="keep_your_membership_different_button">Utiliser une autre carte</string>
+    <string name="keep_your_membership_update_button">Mettre à jour la carte</string>
+    <string name="keep_your_membership_add_button">Ajouter une carte</string>
+    <string name="keep_your_membership_save_failed">Impossible d’enregistrer votre carte. Réessayez.</string>
+    <string name="keep_your_membership_prepare_failed">Impossible d’ouvrir le formulaire de carte</string>
+    <string name="keep_your_membership_kept_heading">Tout est en ordre</string>
+    <string name="keep_your_membership_saved_heading">Carte enregistrée</string>
+    <string name="keep_your_membership_done_body">%1$s débite cette carte à partir du %2$s. Vous n’avez rien d’autre à faire.</string>
+    <string name="keep_your_membership_done_body_no_date">%1$s débite cette carte pour votre abonnement. Vous n’avez rien d’autre à faire.</string>
+    <string name="keep_your_membership_saved_toast">Carte enregistrée</string>
+</resources>

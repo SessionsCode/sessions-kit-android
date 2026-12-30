@@ -14,6 +14,7 @@ import website.sessions.buyer.ui.account.AccountRoutes
 import website.sessions.buyer.ui.account.AccountSettingsScreen
 import website.sessions.buyer.ui.account.FamilyInviteRoutes
 import website.sessions.buyer.ui.account.FamilyInviteScreen
+import website.sessions.buyer.ui.account.KeepYourMembershipScreen
 import website.sessions.buyer.ui.account.PolicyScreen
 import website.sessions.buyer.ui.account.PurchasesRoutes
 import website.sessions.buyer.ui.account.PurchasesScreen
@@ -55,7 +56,7 @@ class BuyerDestination(
 /**
  * The screens a buyer app pushes on its nav host: a session and its booking,
  * appointments, showtimes, leagues and teams, challenges, the account
- * settings, reviews, alerts, policies and invites. The white label registers
+ * settings, reviews, alerts, policies, invites and a studio's Keep your membership step. The white label registers
  * them beside its tabs; Sessions Go beside each business page. Screens that
  * are about a business read it from [LocalBusiness].
  *
@@ -119,6 +120,7 @@ val buyerDestinationList: List<BuyerDestination> = listOf(
     BuyerDestination(AccountRoutes.SIGN_INS) { _, nav -> SignInsScreen(nav) },
     BuyerDestination(AccountRoutes.COMMUNICATION) { _, nav -> CommunicationScreen(nav) },
     BuyerDestination(FamilyInviteRoutes.ACCEPT) { args, nav -> FamilyInviteScreen(args?.getString("token").orEmpty(), nav) },
+    BuyerDestination(Routes.KEEP_YOUR_MEMBERSHIP) { _, nav -> KeepYourMembershipScreen(nav) },
 )
 
 /** Wraps one buyer screen (see [buyerDestinations]). */

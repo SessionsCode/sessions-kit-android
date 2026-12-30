@@ -199,6 +199,7 @@
     <string name="leagues_team_invite_message">Join my team on Sessions: %1$s</string>
     <string name="leagues_team_invite_error">Couldn’t create an invite link</string>
     <string name="leagues_signup_division">Division</string>
+    <string name="leagues_signup_pick_different_division">Pick a different one</string>
     <string name="leagues_signup_joining_as">Signing up</string>
     <string name="leagues_signup_mode_team">Team</string>
     <string name="leagues_signup_mode_individual">Individual</string>

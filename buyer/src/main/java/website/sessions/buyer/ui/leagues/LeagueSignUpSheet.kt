@@ -47,8 +47,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.draw.alpha
 import android.content.Intent
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.minimumInteractiveComponentSize
 import website.sessions.buyer.R
 import website.sessions.buyer.app.Deps
 import website.sessions.core.design.InlineError
@@ -68,6 +74,7 @@ import website.sessions.core.design.brandSheetShape
 import website.sessions.core.design.sessionsEnter
 import website.sessions.core.design.sessionsExit
 import website.sessions.buyer.data.LeagueDetail
+import website.sessions.buyer.data.LeagueRegistrationState
 import website.sessions.buyer.ui.checkout.CheckoutOutcome
 import website.sessions.buyer.ui.checkout.rememberStripeCheckout
 import website.sessions.buyer.ui.checkout.CheckoutPaymentSection
@@ -187,10 +194,12 @@ fun LeagueSignUpSheet(detail: LeagueDetail, onDismiss: () -> Unit, onFinished: (
                 }
             },
         ) {
+        val scroll = rememberScrollState()
+        val scope = rememberCoroutineScope()
         Column(
             Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .padding(horizontal = Spacing.lg)
                 .padding(bottom = Spacing.xl)
                 .animateContentSize(),
@@ -198,10 +207,18 @@ fun LeagueSignUpSheet(detail: LeagueDetail, onDismiss: () -> Unit, onFinished: (
         ) {
             Text(detail.name, style = SessionsType.sectionTitle, color = brand.surfacePrimaryText)
 
-            if (vm.openDivisions.size > 1) {
+            if (vm.showsDivisionPicker(state)) {
                 Section(stringResource(R.string.leagues_signup_division)) {
-                    vm.openDivisions.forEach { division ->
-                        ChoiceRow(division.name, teamCount(division.teamIds.size), state.divisionId == division.id) {
+                    // Every division, as on the web: one that can't take this entry stays in
+                    // place, disabled and tagged.
+                    vm.pickerDivisions(state).forEach { division ->
+                        val unavailability = vm.unavailability(division, state)
+                        ChoiceRow(
+                            division.name,
+                            teamCount(division.teamIds.size),
+                            selected = unavailability == null && state.divisionId == division.id,
+                            unavailability = unavailability,
+                        ) {
                             vm.selectDivision(division.id)
                         }
                     }
@@ -334,7 +351,26 @@ fun LeagueSignUpSheet(detail: LeagueDetail, onDismiss: () -> Unit, onFinished: (
                 )
             }
 
-            InlineError(state.error?.resolve())
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                InlineError(state.error?.resolve())
+                // The division was full or closed and another can take the entry: the web
+                // sheet's inline link, read in the brand's accent as ink.
+                if (vm.offersOtherDivision(state)) {
+                    Text(
+                        stringResource(R.string.leagues_signup_pick_different_division),
+                        style = SessionsType.rowSubtitle,
+                        fontWeight = FontWeight.SemiBold,
+                        color = brand.accentText,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clickable(role = Role.Button) {
+                                vm.pickDifferentDivision()
+                                // The division picker is at the top of the form.
+                                scope.launch { scroll.animateScrollTo(0) }
+                            },
+                    )
+                }
+            }
         }
         }
     }
@@ -384,8 +420,15 @@ private fun Section(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun ChoiceRow(title: String, detail: String?, selected: Boolean, onClick: () -> Unit) {
+private fun ChoiceRow(
+    title: String,
+    detail: String?,
+    selected: Boolean,
+    unavailability: LeagueRegistrationState? = null,
+    onClick: () -> Unit,
+) {
     val brand = LocalBrandTheme.current
+    val enabled = unavailability == null
     Row(
         Modifier
             .fillMaxWidth()
@@ -395,20 +438,26 @@ private fun ChoiceRow(title: String, detail: String?, selected: Boolean, onClick
                 BorderStroke(if (selected) 1.5.dp else 0.5.dp, if (selected) brand.accent else brand.surfacePrimaryBorder),
                 brand.radii.mdShape,
             )
-            .clickable(onClick = onClick)
+            .clickable(enabled = enabled, onClick = onClick)
             .padding(Spacing.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).alpha(if (enabled) 1f else 0.6f)) {
             Text(title, style = SessionsType.rowTitle, color = brand.surfacePrimaryText)
             detail?.let { Text(it, style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued) }
         }
-        Icon(
-            if (selected) Icons.Filled.CheckCircle else Icons.Outlined.Circle,
-            contentDescription = null,
-            tint = if (selected) brand.accent else brand.surfacePrimaryTextSubdued,
-            modifier = Modifier.size(24.dp),
-        )
+        if (unavailability != null) {
+            // "Full" / "Closed" in place of the radio, drawn with the league page's badge: the web
+            // sheet's disabled, tagged row.
+            LeagueStateBadge(unavailability)
+        } else {
+            Icon(
+                if (selected) Icons.Filled.CheckCircle else Icons.Outlined.Circle,
+                contentDescription = null,
+                tint = if (selected) brand.accent else brand.surfacePrimaryTextSubdued,
+                modifier = Modifier.size(24.dp),
+            )
+        }
     }
 }
 

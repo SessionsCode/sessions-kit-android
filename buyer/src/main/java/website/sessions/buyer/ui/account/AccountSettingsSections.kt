@@ -55,6 +55,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -77,6 +78,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import website.sessions.buyer.R
+import website.sessions.buyer.app.AppPhase
 import website.sessions.buyer.app.Deps
 import website.sessions.buyer.core.auth.PasskeyCreator
 import androidx.compose.material.icons.outlined.Key
@@ -98,6 +100,8 @@ import website.sessions.core.design.SkeletonView
 import website.sessions.core.design.Spacing
 import website.sessions.core.design.brandSheetShape
 import website.sessions.core.util.LoadStatus
+import website.sessions.core.graphql.cachingResponses
+import website.sessions.core.graphql.fromResponseCache
 import website.sessions.buyer.data.AccountPasskey
 import website.sessions.buyer.data.AccountProfile
 import website.sessions.buyer.data.ProfileDraft
@@ -132,6 +136,10 @@ fun AccountSettingsSections(
     val confirm = rememberConfirmationState()
 
     LaunchedEffect(Unit) { vm.load() }
+    // A card's "Add" that never reached the passkeys section (the settings
+    // failed to load, or they left first) is dropped on the way out, so a
+    // later visit doesn't start a passkey nobody asked for.
+    DisposableEffect(Unit) { onDispose { PendingPasskey.requested.value = false } }
 
     Box {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.xl)) {
@@ -575,12 +583,42 @@ private fun EmailChangeSheet(current: String, vm: AccountProfileViewModel, onDis
 // region Passkeys
 
 /**
- * Set by an account card's "Add" (Go's Account tab) just before it opens
- * Account settings: the passkeys section starts adding one as soon as it
- * loads, once, and clears the flag. iPhone's `accountSettingsStartsPasskey`.
+ * Set by an account card's "Add" (Go's Account tab, the white label's
+ * Account) just before it opens Account settings: the passkeys section starts
+ * adding one as soon as it loads, once, and clears the flag. iPhone's
+ * `accountSettingsStartsPasskey`.
  */
 object PendingPasskey {
     val requested = kotlinx.coroutines.flow.MutableStateFlow(false)
+}
+
+/**
+ * Whether the signed-in person has no passkey yet — an account card offers
+ * one only then. False while unknown (signed out, or nothing kept and still
+ * reading), so the offer never flashes up for someone who has one. The answer
+ * kept from the last read draws at once, so coming back to the page doesn't
+ * drop the offer and pop it in again; the fresh read follows each time the
+ * caller comes back into composition, so adding one in Account settings puts
+ * the offer away.
+ */
+@Composable
+fun rememberNeedsPasskey(): Boolean {
+    val container = Deps.current
+    val phase by container.session.phase.collectAsState()
+    val user = (phase as? AppPhase.SignedIn)?.user
+    var needs by remember(user?.id) {
+        mutableStateOf(user != null && fromResponseCache { container.account.profile() }?.passkeys?.isEmpty() == true)
+    }
+    LaunchedEffect(user?.id) {
+        needs = if (user == null) {
+            false
+        } else {
+            // A failed read keeps what was shown rather than hiding the offer.
+            runCatching { cachingResponses { container.account.profile() } }
+                .getOrNull()?.passkeys?.isEmpty() ?: needs
+        }
+    }
+    return needs
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

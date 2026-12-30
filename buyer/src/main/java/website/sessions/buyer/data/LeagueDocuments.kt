@@ -246,7 +246,7 @@ internal object LeagueDocuments {
           checkout(items: ${'$'}items, formData: ${'$'}formData, giftCardCode: ${'$'}giftCardCode, attribution: ${'$'}attribution) {
             purchase { id status bookings { id status division { id name } } }
             checkoutSession { clientSecret paymentId stripeAccountId }
-            errors { field message }
+            errors { field message formattedMessage }
           }
         }
     """

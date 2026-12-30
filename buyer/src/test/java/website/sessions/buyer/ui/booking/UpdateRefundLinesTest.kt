@@ -29,6 +29,13 @@ class UpdateRefundLinesTest {
     }
 
     @Test
+    fun aCardNobodyNamedKeepsItsOwnLine() {
+        // Two unnamed cards are not one destination, as on the web.
+        val merged = mergedRefunds(listOf(RefundShare(1100, "stripe", null, null), RefundShare(1400, "stripe", null, null)))
+        assertEquals(listOf(1100, 1400), merged.map { it.amount })
+    }
+
+    @Test
     fun emptySharesAreLeftOut() {
         assertEquals(emptyList<RefundShare>(), mergedRefunds(listOf(card(0, "4242"))))
     }

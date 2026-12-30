@@ -191,6 +191,7 @@
     <string name="leagues_team_invite_message">Únete a mi equipo en Sessions: %1$s</string>
     <string name="leagues_team_invite_error">No se pudo crear un enlace de invitación</string>
     <string name="leagues_signup_division">División</string>
+    <string name="leagues_signup_pick_different_division">Elige otra división</string>
     <string name="leagues_signup_joining_as">Inscripción</string>
     <string name="leagues_signup_mode_team">Equipo</string>
     <string name="leagues_signup_mode_individual">Individual</string>

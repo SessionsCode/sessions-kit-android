@@ -551,7 +551,11 @@ sealed interface LeagueEntryResult {
      * the business's account), then call [LeaguesRepository.completeEntry].
      */
     data class NeedsPayment(val clientSecret: String, val stripeAccountId: String?, val purchaseId: Id) : LeagueEntryResult
-    data class Failed(val message: String) : LeagueEntryResult
+    /**
+     * Refused before any charge. [offersOtherDivisions]: the division couldn't take the entry but
+     * another of the league's can — the sheet offers "Pick a different one".
+     */
+    data class Failed(val message: String, val offersOtherDivisions: Boolean = false) : LeagueEntryResult
 }
 
 internal object LeagueFormat {
@@ -1176,7 +1180,9 @@ class LeaguesRepository(
             ),
         )
         val payload = data.checkout
-        payload.errors.firstOrNull()?.let { return LeagueEntryResult.Failed(it.message) }
+        payload.errors.firstOrNull()?.let { error ->
+            return LeagueEntryResult.Failed(error.message, payload.errors.any { it.offersOtherDivisions })
+        }
         // No server message: the view model shows its localized fallback.
         val purchaseId = payload.purchase?.id ?: return LeagueEntryResult.Failed("")
         val session = payload.checkoutSession ?: return LeagueEntryResult.Completed

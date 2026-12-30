@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -335,7 +334,7 @@ private fun ProfileStatusTag(
     Row(
         modifier
             // Compose widens a small clickable's touch area to 48dp in hit testing, so the pill keeps its size.
-            .clip(CircleShape)
+            .clip(brand.radii.roundShape)
             .clickable(role = Role.Button) { explaining = true }
             .semantics(mergeDescendants = true) { contentDescription = description }
             .background(brand.accent.copy(alpha = tint))

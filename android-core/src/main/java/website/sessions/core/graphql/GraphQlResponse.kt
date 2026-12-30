@@ -28,7 +28,21 @@ data class OperationError(
     @Serializable(with = JsonPathSerializer::class)
     val field: List<String>? = null,
     val message: String,
-)
+    /**
+     * [message] with an inline Markdown link to the way out, when the server has one to offer.
+     * Only documents that select it carry it.
+     */
+    val formattedMessage: String? = null,
+) {
+    /**
+     * A league division turned the entry away — full, closed, or not taking this kind of entry —
+     * and the server found another of the league's divisions that could still take it: its
+     * formatted message links to the league's division list
+     * ("[Pick a different one](sessions://activity/…?view=divisions)").
+     */
+    val offersOtherDivisions: Boolean
+        get() = formattedMessage?.let { "sessions://activity/" in it && "view=divisions" in it } == true
+}
 
 /**
  * The schema's `field: JSONPath` is a string — `"$.token"`, or a bare

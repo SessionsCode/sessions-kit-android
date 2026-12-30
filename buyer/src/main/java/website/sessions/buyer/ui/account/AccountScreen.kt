@@ -191,6 +191,14 @@ import website.sessions.core.model.MembershipHold
  * screen there (the business, then "Your account") rather than the white label's tab, and
  * [listsUpcoming] lists the upcoming bookings under the card, as iPhone Go and the web do —
  * Go has no Schedule tab to hold them.
+ *
+ * [offersPasskey] lets the card offer a passkey while the person has none (a strip at its
+ * foot and "Add a passkey" in its ⋯ menu; Add opens Account settings with the passkey
+ * started), as the web's account card does. The white label sets it: it has no Sessions-wide
+ * account page to carry the offer, so the top card does (the Sessions account card at the
+ * page's foot stays without it, so the page offers it once). Go offers it on its own Account
+ * tab instead, and Sessions Kit, inside a business's own app, can't hold a passkey
+ * ([website.sessions.buyer.app.BuyerBuild.passkeys]).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -202,6 +210,7 @@ fun AccountScreen(
     title: String = stringResource(R.string.account_title),
     subtitle: String? = null,
     listsUpcoming: Boolean = false,
+    offersPasskey: Boolean = false,
 ) {
     val developerSettings: @Composable () -> Unit = {
         if (showsDeveloperSettings) DeveloperSettingsAction { navController.navigate(Routes.SETTINGS) }
@@ -238,6 +247,7 @@ fun AccountScreen(
     val status by vm.state.collectAsState()
     val refreshing by vm.refreshing.collectAsState()
     val brand = LocalBrandTheme.current
+    val needsPasskey = offersPasskey && container.build.passkeys && rememberNeedsPasskey()
 
     LaunchedEffect(handle) { vm.load(handle) }
     // The same "You at <business>" summary Home opens on leads the page.
@@ -328,6 +338,16 @@ fun AccountScreen(
                             onOpenBookings = onShowMySchedule,
                             onOpenSettings = { navController.navigate(Routes.ACCOUNT_SETTINGS) },
                             onSignOut = { session.signOut() },
+                            // No passkey yet: Add opens Account settings, which starts
+                            // adding it once it has loaded.
+                            onAddPasskey = if (needsPasskey) {
+                                {
+                                    PendingPasskey.requested.value = true
+                                    navController.navigate(Routes.ACCOUNT_SETTINGS)
+                                }
+                            } else {
+                                null
+                            },
                         ),
                     )
 

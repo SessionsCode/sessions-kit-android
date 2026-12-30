@@ -607,7 +607,14 @@ internal fun BillingLineupDto.toBillingLineup() = Lineup(
 @Serializable internal data class GuestParticipantDto(val id: Id, val name: String? = null, val avatar: GuestAvatarDto? = null)
 @Serializable internal data class GuestAvatarDto(val url: String? = null, val thumbhash: String? = null)
 
-@Serializable data class RefundRowDto(val amount: Int = 0, val source: String = "")
+@Serializable data class RefundCardDto(val brand: String? = null, val last4: String? = null)
+/** One `refundBreakdown` share; the card and gift card say which one, so two charges to one card read as one refund. */
+@Serializable data class RefundRowDto(
+    val amount: Int = 0,
+    val source: String = "",
+    val card: RefundCardDto? = null,
+    val giftCardCode: String? = null,
+)
 @Serializable data class CancellationPreviewDto(
     val refundAmount: Int = 0,
     val penaltyAmount: Int = 0,
@@ -630,7 +637,9 @@ fun CancellationPreviewDto.toModel() = CancellationPreview(
     withinWindow = withinWindow,
     restoredCredits = restoredCredits,
     restoresGiftCard = refundBreakdown.any { row -> row.source == "giftCard" && row.amount > 0 },
-    refundSources = refundBreakdown.filter { row -> row.amount > 0 }.map { row -> row.source },
+    refundSources = CancellationPreview.refundSources(
+        refundBreakdown.map { row -> RefundShare(row.amount, row.source, row.card?.brand, row.card?.last4, row.giftCardCode) },
+    ),
 )
 @Serializable internal data class FundedProductDto(val name: String? = null, val featuredImage: FundedProductImageDto? = null)
 @Serializable internal data class FundedProductImageDto(val url: String? = null)

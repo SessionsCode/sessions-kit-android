@@ -198,7 +198,7 @@ internal object GraphQlDocuments {
               spot { id label }
               cancellationPreview {
                 refundAmount penaltyAmount billedFeeAmount forfeitedCredits withinWindow restoredCredits
-                refundBreakdown { amount source }
+                refundBreakdown { amount source card { brand last4 } giftCardCode }
               }
               # What paid for the place, for the money row in place of the list price: the pass
               # or membership a line was settled with, and every order's money, what it still
@@ -223,7 +223,7 @@ internal object GraphQlDocuments {
               id admissions status waitlistPosition offeredAt confirmationCode
               cancellationPreview {
                 refundAmount penaltyAmount billedFeeAmount forfeitedCredits withinWindow restoredCredits
-                refundBreakdown { amount source }
+                refundBreakdown { amount source card { brand last4 } giftCardCode }
               }
               items { id fundedBy { id kind } }
               purchase { id total }

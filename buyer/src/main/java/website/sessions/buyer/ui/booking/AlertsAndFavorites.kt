@@ -7,7 +7,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
@@ -671,14 +670,14 @@ private fun ProfileHeart(on: Boolean, description: String, onClick: () -> Unit) 
     Box(
         Modifier
             .size(48.dp)
-            .clip(CircleShape)
+            .clip(brand.radii.roundShape)
             .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Box(
             Modifier
                 .size(30.dp)
-                .clip(CircleShape)
+                .clip(brand.radii.roundShape)
                 .background(brand.accent.copy(alpha = tint)),
             contentAlignment = Alignment.Center,
         ) {

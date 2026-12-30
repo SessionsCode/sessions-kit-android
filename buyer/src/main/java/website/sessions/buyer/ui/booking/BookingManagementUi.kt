@@ -176,6 +176,7 @@ import website.sessions.buyer.data.ManagedBooking
 import website.sessions.buyer.data.ManagedTicket
 import website.sessions.buyer.data.PickedSeat
 import website.sessions.buyer.data.RefundShare
+import website.sessions.buyer.data.refundDestinationKey
 import website.sessions.buyer.data.RemainingCount
 import website.sessions.buyer.data.of
 import website.sessions.core.model.SeatAdditionBill
@@ -1565,8 +1566,10 @@ internal fun goingByType(tickets: List<ManagedTicket>, guest: String): List<Pair
 
 internal fun mergedRefunds(shares: List<RefundShare>): List<RefundShare> =
     shares.filter { it.amount > 0 }
-        .groupBy { listOf(it.source, it.cardBrand, it.cardLast4, it.giftCardCode) }
-        .values.map { same -> same.first().copy(amount = same.sumOf { it.amount }) }
+        .withIndex()
+        // A share that names no card or gift card keeps a line of its own.
+        .groupBy { (index, share) -> refundDestinationKey(share) ?: "unnamed:$index" }
+        .values.map { same -> same.first().value.copy(amount = same.sumOf { it.value.amount }) }
 
 /**
  * Giving places back, in as few lines as it takes: one line for the places that go, with their

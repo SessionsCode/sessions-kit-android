@@ -19,6 +19,20 @@ data class CancellationPreview(
 ) {
     internal enum class Decision { FullRefund, PartialRefund, NoRefund }
 
+    companion object {
+        /**
+         * [refundSources] for a breakdown: one source per place the money goes back to, the web's
+         * `mergeRefundDestinations`. A party bought in two charges to the same card comes back as
+         * one share per charge, which to the buyer is one refund to that card, not a split.
+         */
+        fun refundSources(shares: List<RefundShare>): List<String> {
+            val seen = mutableSetOf<String>()
+            return shares.filter { it.amount > 0 }
+                .filter { share -> refundDestinationKey(share)?.let(seen::add) ?: true }
+                .map { it.source }
+        }
+    }
+
     /** The web's `refundDecisionFor`. */
     internal val decision: Decision
         get() = when {
@@ -146,4 +160,18 @@ object AvailabilityLabels {
     }
 
     fun isStrong(availability: String?) = availability == "soldOut" || availability == "lastSpot"
+}
+
+/**
+ * Which place a refund share goes back to, the web's `mergeRefundDestinations` key: shares with the
+ * same key are one refund. The same card (brand and last four), the same gift card, or money handed
+ * back outside Sessions; null for a share that doesn't name its card or gift card, which stays on
+ * its own, because two unnamed cards are not one destination. Cancel's refund line and Update
+ * booking's both read it.
+ */
+internal fun refundDestinationKey(share: RefundShare): String? = when {
+    share.cardLast4 != null -> "${share.source}:card:${share.cardBrand.orEmpty()}:${share.cardLast4}"
+    share.source == "giftCard" -> share.giftCardCode?.let { "giftCard:$it" }
+    share.cardBrand != null || share.source == "stripe" -> null
+    else -> share.source
 }

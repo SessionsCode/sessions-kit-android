@@ -246,15 +246,21 @@ fun SessionsAccountCard(
             enter = sessionsEnter(),
             exit = sessionsExit(),
         ) {
-            onAddPasskey?.let { PasskeyStrip(it, Modifier.sessionsPopIn()) }
+            onAddPasskey?.let { SessionsPasskeyOfferStrip(it, Modifier.sessionsPopIn()) }
         }
         }
     }
 }
 
-/** "Sign in faster with a passkey", and a short Add at its end. iPhone's `passkeyStrip`. */
+/**
+ * "Sign in faster with a passkey", and a short Add at its end: the offer at
+ * the foot of an account identifier's card while the person has no passkey
+ * (this card's, and the white label's "You at <business>" card). A
+ * neutral inset meant for a card's plain surface. iPhone's
+ * `SessionsPasskeyOfferStrip`.
+ */
 @Composable
-private fun PasskeyStrip(onAdd: () -> Unit, modifier: Modifier = Modifier) {
+fun SessionsPasskeyOfferStrip(onAdd: () -> Unit, modifier: Modifier = Modifier) {
     val brand = LocalBrandTheme.current
     val add = stringResource(R.string.design_accountCard_passkey_add)
     val addLabel = stringResource(R.string.design_accountCard_passkey_menu)

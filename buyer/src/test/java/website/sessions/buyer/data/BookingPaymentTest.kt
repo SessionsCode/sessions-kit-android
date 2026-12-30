@@ -103,6 +103,55 @@ class BookingPaymentTest {
         assertNull(entry(preview(), onWaitlist = true))
     }
 
+    @Test fun twoChargesToOneCardAreOneRefundToItNotASplit() {
+        fun visa(amount: Int, last4: String = "4242") = RefundShare(amount, "stripe", "visa", last4)
+        val sameCard = CancellationPreview.refundSources(listOf(visa(1100), visa(1400)))
+        assertEquals(listOf("stripe"), sameCard)
+        assertEquals(
+            R.string.session_cancel_entry_refund to listOf<Any>("$25.00"),
+            entry(preview(refund = 2500, withinWindow = true, sources = sameCard)),
+        )
+        // Two different cards, or two cards nobody named, are still a split.
+        assertEquals(listOf("stripe", "stripe"), CancellationPreview.refundSources(listOf(visa(1100), visa(1400, "1881"))))
+        assertEquals(2, CancellationPreview.refundSources(listOf(RefundShare(1100, "stripe", null, null), RefundShare(1400, "stripe", null, null))).size)
+        // A share of nothing goes nowhere.
+        assertEquals(
+            listOf("stripe"),
+            CancellationPreview.refundSources(listOf(visa(2500), RefundShare(0, "giftCard", null, null, giftCardCode = "ABCD"))),
+        )
+        // Two shares to one gift card, or two handed back outside Sessions, are one refund each way;
+        // two different gift cards are a split.
+        fun giftCard(amount: Int, code: String) = RefundShare(amount, "giftCard", null, null, giftCardCode = code)
+        assertEquals(listOf("giftCard"), CancellationPreview.refundSources(listOf(giftCard(500, "ABCD"), giftCard(700, "ABCD"))))
+        assertEquals(listOf("giftCard", "giftCard"), CancellationPreview.refundSources(listOf(giftCard(500, "ABCD"), giftCard(700, "WXYZ"))))
+        assertEquals(
+            listOf("external"),
+            CancellationPreview.refundSources(listOf(RefundShare(500, "external", null, null), RefundShare(700, "external", null, null))),
+        )
+    }
+
+    @Test fun theWiresCardsDecideTheRefundSources() {
+        // Read off the wire the way the session page reads it: the card each share names is what
+        // makes two charges one refund.
+        val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+        val preview = json.decodeFromString<CancellationPreviewDto>(
+            """
+            {"refundAmount": 2500, "withinWindow": true, "refundBreakdown": [
+              {"amount": 1100, "source": "stripe", "card": {"brand": "visa", "last4": "4242"}, "giftCardCode": null},
+              {"amount": 1400, "source": "stripe", "card": {"brand": "visa", "last4": "4242"}, "giftCardCode": null}
+            ]}
+            """,
+        ).toModel()
+        assertEquals(listOf("stripe"), preview.refundSources)
+    }
+
+    @Test fun theSessionQueryNamesEachSharesCard() {
+        // Both bookings the session page reads (the held place and the waitlisted one) ask which card
+        // or gift card each share goes back to; without it every card share is unnamed and never merges.
+        val selection = "refundBreakdown { amount source card { brand last4 } giftCardCode }"
+        assertEquals(2, GraphQlDocuments.SESSION.split(selection).size - 1)
+    }
+
     @Test fun aRefundSaysHowMuchAndWhere() {
         assertEquals(
             R.string.session_cancel_entry_refund to listOf<Any>("$54.62"),

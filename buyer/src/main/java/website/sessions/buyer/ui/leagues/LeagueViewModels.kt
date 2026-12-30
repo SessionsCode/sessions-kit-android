@@ -32,6 +32,8 @@ import website.sessions.buyer.data.FixtureRowAnswer
 import website.sessions.buyer.data.ForfeitSide
 import website.sessions.buyer.data.LineupPlayer
 import website.sessions.buyer.data.LeagueDetail
+import website.sessions.buyer.data.LeagueDivision
+import website.sessions.buyer.data.LeagueRegistrationState
 import website.sessions.buyer.data.HeldGiftCard
 import website.sessions.buyer.data.HeldGiftCardSplit
 import website.sessions.buyer.data.LeagueEntryResult
@@ -246,6 +248,24 @@ class LeagueSignUpViewModel(
         val heldGiftCards: List<HeldGiftCard> = emptyList(),
         /** The buyer's pick: true pays with the held gift card, false with the card; null until they pick. */
         val giftCardChosen: Boolean? = null,
+        /**
+         * The last refusal was a division's, and the server found another of the league's
+         * divisions that could still take the entry. "Pick a different one" shows under it while
+         * this sheet has one to offer — see [offersOtherDivision].
+         */
+        val refusalOffersOtherDivision: Boolean = false,
+        /**
+         * The entry modes checkout turned away from each division while the sheet was up. The
+         * division stays in the picker, unavailable for those modes only: a division out of team
+         * places can still take a free agent.
+         */
+        val refusedModes: Map<Id, Set<Mode>> = emptyMap(),
+        /**
+         * The divisions as the league read after a refusal, on fresh capacity and team counts — as
+         * the web sheet re-reads the league when it goes back to its divisions. Empty until that
+         * read lands (or when it fails).
+         */
+        val freshDivisions: Map<Id, LeagueDivision> = emptyMap(),
     )
 
     private val _state = MutableStateFlow(initialState())
@@ -255,7 +275,80 @@ class LeagueSignUpViewModel(
     private var paidPurchaseId: Id? = null
     private var paidTeamId: Id? = null
 
-    val openDivisions get() = detail.divisions.filter { it.availability.acceptsEntries }
+    /**
+     * Every division, as the web sheet's picker lists them: one that can't take the entry stays,
+     * tagged. After a refusal, as the league read again — so the division that just filled doesn't
+     * read "Full" beside the team count the sheet opened on.
+     */
+    fun pickerDivisions(state: State = _state.value): List<LeagueDivision> =
+        detail.divisions.map { state.freshDivisions[it.id] ?: it }
+
+    /**
+     * Why a division can't be picked for the entry being made — [LeagueRegistrationState.Full]
+     * or [LeagueRegistrationState.Closed], the web sheet's tags — or null while it can be. A
+     * division stays pickable while it takes the other kind of entry (choosing it switches the
+     * mode, as before), unless checkout turned this kind of entry away from it.
+     */
+    fun unavailability(division: LeagueDivision, state: State = _state.value): LeagueRegistrationState? {
+        val availability = availability(division, state)
+        val refused = state.mode in state.refusedModes[division.id].orEmpty()
+        if (!refused && availability.acceptsEntries) return null
+        // Turned away while, as last read, it still takes entries — the other kind, or the league
+        // couldn't be read again: out of places, the refusal a sheet left open meets most.
+        return if (availability.acceptsEntries || availability.isFull) LeagueRegistrationState.Full else LeagueRegistrationState.Closed
+    }
+
+    /** Whether the division takes this kind of entry now: as last read, less what checkout turned away. */
+    private fun accepts(division: LeagueDivision, mode: Mode, state: State): Boolean {
+        if (mode in state.refusedModes[division.id].orEmpty()) return false
+        val availability = availability(division, state)
+        return if (mode == Mode.Team) availability.acceptsTeams else availability.acceptsIndividuals
+    }
+
+    private fun availability(division: LeagueDivision, state: State) =
+        state.freshDivisions[division.id]?.availability ?: division.availability
+
+    /** The divisions "Pick a different one" can hand the entry to. */
+    private fun otherDivisions(state: State) =
+        detail.divisions.filter { unavailability(it, state) == null && accepts(it, state.mode, state) }
+
+    /** "Pick a different one" shows under the refusal: the server found a division that can take the entry, and this sheet has one. */
+    fun offersOtherDivision(state: State = _state.value): Boolean =
+        state.error != null && state.refusalOffersOtherDivision && otherDivisions(state).isNotEmpty()
+
+    /** The division picker is drawn: more than one division, or none chosen. */
+    fun showsDivisionPicker(state: State = _state.value): Boolean =
+        detail.divisions.isNotEmpty() && (detail.divisions.size > 1 || state.divisionId == null)
+
+    /**
+     * "Pick a different one": puts the refusal away and hands the choice of division back to the
+     * buyer — the one other division that can take the entry is chosen for them, several are left
+     * for them to pick. The refused division stays in the picker, tagged.
+     */
+    fun pickDifferentDivision() {
+        val remaining = otherDivisions(_state.value)
+        _state.update { it.copy(error = null, refusalOffersOtherDivision = false, divisionId = null) }
+        remaining.singleOrNull()?.let { selectDivision(it.id) }
+    }
+
+    /**
+     * Re-reads the league after a division turned the entry away, so the picker tags it (and
+     * every other division) on fresh capacity. A failed read leaves the picker as it was, the
+     * refused division still tagged.
+     */
+    private suspend fun refreshDivisionAvailability() {
+        val fresh = try {
+            repository.league(detail.id)
+        } catch (e: Exception) {
+            e.rethrowIfCancellation()
+            return
+        }
+        _state.update { current ->
+            val updated = current.copy(freshDivisions = fresh.divisions.associateBy { it.id })
+            // The chosen division may have closed meanwhile: settle the mode against what it takes now.
+            updated.divisionId?.let { reconciled(updated, it) } ?: updated
+        }
+    }
 
     private fun initialState(): State {
         val division = detail.divisions.firstOrNull { it.availability.acceptsEntries }
@@ -315,14 +408,20 @@ class LeagueSignUpViewModel(
     /** Pays with the held gift card ([giftCard] true) or the card. */
     fun choosePayment(giftCard: Boolean) = _state.update { if (it.submitting) it else it.copy(giftCardChosen = giftCard) }
 
-    fun selectDivision(id: Id) = _state.update { current ->
-        val division = detail.divisions.firstOrNull { it.id == id } ?: return@update current
+    fun selectDivision(id: Id) = _state.update { current -> reconciled(current, id) }
+
+    /** [current] with division [id] chosen and the mode switched to one it takes. */
+    private fun reconciled(current: State, id: Id): State {
+        val division = detail.divisions.firstOrNull { it.id == id } ?: return current
+        if (unavailability(division, current) != null) return current
+        val team = accepts(division, Mode.Team, current)
+        val individual = accepts(division, Mode.Individual, current)
         val mode = when {
-            current.mode == Mode.Team && !division.availability.acceptsTeams && division.availability.acceptsIndividuals -> Mode.Individual
-            current.mode == Mode.Individual && !division.availability.acceptsIndividuals && division.availability.acceptsTeams -> Mode.Team
+            current.mode == Mode.Team && !team && individual -> Mode.Individual
+            current.mode == Mode.Individual && !individual && team -> Mode.Team
             else -> current.mode
         }
-        current.copy(divisionId = id, mode = mode, form = current.form.copy(registrationType = mode.registrationType))
+        return current.copy(divisionId = id, mode = mode, form = current.form.copy(registrationType = mode.registrationType))
     }
 
     fun selectMode(mode: Mode) = _state.update { it.copy(mode = mode, form = it.form.copy(registrationType = mode.registrationType)) }
@@ -333,11 +432,13 @@ class LeagueSignUpViewModel(
     /** Uploads a picked picture as the drafted team's icon; null [bytes] couldn't be read. */
     fun uploadNewTeamIcon(bytes: ByteArray?) {
         val uploadIcon = uploadIcon ?: return
+        // The icon's own error (or none) replaces a division's refusal, so "Pick a different one"
+        // isn't left under a message about the icon.
         if (bytes == null) {
-            _state.update { it.copy(error = UiText.Res(R.string.community_icon_upload_failed)) }
+            _state.update { it.copy(error = UiText.Res(R.string.community_icon_upload_failed), refusalOffersOtherDivision = false) }
             return
         }
-        _state.update { it.copy(uploadingIcon = true, error = null) }
+        _state.update { it.copy(uploadingIcon = true, error = null, refusalOffersOtherDivision = false) }
         viewModelScope.launch {
             try {
                 val icon = uploadIcon(bytes)
@@ -355,13 +456,9 @@ class LeagueSignUpViewModel(
     fun canSubmit(state: State = _state.value): Boolean {
         val division = division(state) ?: return false
         if (state.submitting || state.completed || state.uploadingIcon) return false
-        when (state.mode) {
-            Mode.Team -> {
-                if (!division.availability.acceptsTeams) return false
-                if (state.teamChoice is TeamChoice.New && state.newTeamName.isBlank()) return false
-            }
-            Mode.Individual -> if (!division.availability.acceptsIndividuals) return false
-        }
+        // Turned away while the sheet was up: Pay waits for another pick.
+        if (!accepts(division, state.mode, state)) return false
+        if (state.mode == Mode.Team && state.teamChoice is TeamChoice.New && state.newTeamName.isBlank()) return false
         return state.form.isComplete
     }
 
@@ -373,7 +470,7 @@ class LeagueSignUpViewModel(
         val start = _state.value
         val division = division(start) ?: return
         if (!canSubmit(start)) return
-        _state.update { it.copy(submitting = true, error = null) }
+        _state.update { it.copy(submitting = true, error = null, refusalOffersOtherDivision = false) }
         paidPurchaseId?.let { purchase ->
             viewModelScope.launch { fulfil(start, purchase, paidTeamId) }
             return
@@ -402,7 +499,19 @@ class LeagueSignUpViewModel(
                 }
                 val giftCardCode = heldGiftCard(start)?.code?.takeIf { paysWithGiftCard(start) }
                 when (val result = repository.enter(division.id, teamId, start.form.formData(), giftCardCode)) {
-                    is LeagueEntryResult.Failed -> fail(result.message.orUiText(R.string.design_generic_error))
+                    is LeagueEntryResult.Failed -> {
+                        // The division couldn't take this kind of entry but another can: the way
+                        // out the web sheet links to, offered under the refusal. The division
+                        // stays in the picker, unavailable for this kind of entry only.
+                        if (result.offersOtherDivisions) {
+                            _state.update {
+                                val refused = it.refusedModes[division.id].orEmpty() + start.mode
+                                it.copy(refusalOffersOtherDivision = true, refusedModes = it.refusedModes + (division.id to refused))
+                            }
+                        }
+                        fail(result.message.orUiText(R.string.design_generic_error))
+                        if (result.offersOtherDivisions) refreshDivisionAvailability()
+                    }
                     is LeagueEntryResult.Completed -> finish(start, teamId)
                     is LeagueEntryResult.NeedsPayment -> when (val outcome = pay(result.clientSecret, result.stripeAccountId)) {
                         is CheckoutOutcome.Completed -> fulfil(start, result.purchaseId, teamId)

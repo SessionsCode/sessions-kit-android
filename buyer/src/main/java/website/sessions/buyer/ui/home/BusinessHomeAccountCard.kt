@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.ConfirmationNumber
+import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -94,6 +95,7 @@ import androidx.compose.ui.unit.sp
 import java.time.Instant
 import java.time.ZoneId
 import website.sessions.buyer.R
+import website.sessions.core.R as CoreR
 import website.sessions.buyer.data.AttendanceGoalStore
 import website.sessions.buyer.data.BusinessHomeAccount
 import website.sessions.buyer.data.GoalCadence
@@ -116,6 +118,9 @@ import website.sessions.core.design.SkeletonView
 import website.sessions.core.design.Spacing
 import website.sessions.core.design.initials
 import website.sessions.core.design.rememberReduceMotion
+import website.sessions.core.design.SessionsPasskeyOfferStrip
+import website.sessions.core.design.sessionsEnter
+import website.sessions.core.design.sessionsExit
 import website.sessions.core.design.sessionsPopIn
 import website.sessions.core.model.Id
 import website.sessions.core.model.MembershipHold
@@ -142,6 +147,13 @@ data class HomeAccountCardActions(
     val onOpenSettings: (() -> Unit)? = null,
     /** The ⋯ menu's Sign out; with none the menu is left out. */
     val onSignOut: (() -> Unit)? = null,
+    /**
+     * Set while the person has no passkey, where the host offers one (the
+     * white label's Account): a strip at the card's foot ("Sign in
+     * faster with a passkey", Add) and "Add a passkey" in the ⋯ menu, as the
+     * web's account card offers it.
+     */
+    val onAddPasskey: (() -> Unit)? = null,
 )
 
 /** Places the card lists under "Next" before the rest fold into "N booked". */
@@ -258,18 +270,21 @@ fun BusinessHomeAccountCard(
         val showsFooter = account?.showsFooter != false
         if (wide) {
             // Wide: one summary strip — who | next | what they hold.
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.md),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
-            ) {
-                Box(Modifier.widthIn(min = 180.dp, max = 300.dp)) { bands.Who() }
-                VerticalDivider(Modifier.height(bandHeight()), color = brand.surfacePrimaryText.copy(alpha = 0.08f))
-                Box(Modifier.weight(1f)) { bands.Next() }
-                if (showsFooter) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.md)) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
+                ) {
+                    Box(Modifier.widthIn(min = 180.dp, max = 300.dp)) { bands.Who() }
                     VerticalDivider(Modifier.height(bandHeight()), color = brand.surfacePrimaryText.copy(alpha = 0.08f))
-                    Box(Modifier.weight(1f)) { bands.Footer() }
+                    Box(Modifier.weight(1f)) { bands.Next() }
+                    if (showsFooter) {
+                        VerticalDivider(Modifier.height(bandHeight()), color = brand.surfacePrimaryText.copy(alpha = 0.08f))
+                        Box(Modifier.weight(1f)) { bands.Footer() }
+                    }
                 }
+                PasskeyOffer(visible = account != null, onAdd = actions.onAddPasskey, Modifier.padding(top = Spacing.sm))
             }
         } else {
             Column(
@@ -282,8 +297,21 @@ fun BusinessHomeAccountCard(
                     HorizontalDivider(color = brand.surfacePrimaryText.copy(alpha = 0.08f))
                     bands.Footer()
                 }
+                PasskeyOffer(visible = account != null, onAdd = actions.onAddPasskey)
             }
         }
+    }
+}
+
+/**
+ * No passkey yet: the offer at the card's foot, under the bands (wide too, as
+ * a row of its own). It waits on their passkeys, so it lands after the card:
+ * the card grows to it and it pops in.
+ */
+@Composable
+private fun PasskeyOffer(visible: Boolean, onAdd: (() -> Unit)?, modifier: Modifier = Modifier) {
+    AnimatedVisibility(visible = visible && onAdd != null, modifier = modifier, enter = sessionsEnter(), exit = sessionsExit()) {
+        onAdd?.let { SessionsPasskeyOfferStrip(it, Modifier.sessionsPopIn()) }
     }
 }
 
@@ -436,7 +464,7 @@ private class CardBands(
         }
     }
 
-    /** The account's actions, the same on every identifier: Account settings, then Sign out apart. */
+    /** The account's actions, the same on every identifier: Account settings, Add a passkey while they have none, then Sign out apart. */
     @Composable
     private fun Menu(onSignOut: () -> Unit) {
         val brand = LocalBrandTheme.current
@@ -465,6 +493,18 @@ private class CardBands(
                             settings()
                         },
                     )
+                }
+                actions.onAddPasskey?.let { add ->
+                    DropdownMenuItem(
+                        text = { Text(stringResource(CoreR.string.design_accountCard_passkey_menu), style = SessionsType.rowTitle, color = brand.surfacePrimaryText) },
+                        leadingIcon = { Icon(Icons.Outlined.Key, contentDescription = null, tint = brand.surfacePrimaryText) },
+                        onClick = {
+                            open = false
+                            add()
+                        },
+                    )
+                }
+                if (actions.onOpenSettings != null || actions.onAddPasskey != null) {
                     HorizontalDivider(color = brand.surfacePrimaryBorder.copy(alpha = 0.6f))
                 }
                 DropdownMenuItem(

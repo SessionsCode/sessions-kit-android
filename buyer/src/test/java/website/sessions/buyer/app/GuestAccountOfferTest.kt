@@ -1,19 +1,17 @@
 package website.sessions.buyer.app
 
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import website.sessions.buyer.data.GuestBuyer
+import website.sessions.buyer.data.TestMainDispatcher
 import website.sessions.buyer.ui.auth.SignInViewModel
 import website.sessions.core.auth.CodeSignIn
 import website.sessions.core.auth.PasskeyCreateCeremony
@@ -93,7 +91,7 @@ class GuestAccountOfferTest {
     }
 
     @Test fun theSheetOpensOnTheCreateAccountCodeStepForTheGuest() = runTest {
-        Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+        TestMainDispatcher.use(UnconfinedTestDispatcher(testScheduler))
         try {
             val backend = RecordingBackend()
             val vm = SignInViewModel(backend, NoOffers)
@@ -116,7 +114,7 @@ class GuestAccountOfferTest {
             assertEquals(SignInFlow.Step.Email, vm.flow.state.value.step)
             assertEquals(SignInFlow.Mode.SignIn, vm.flow.state.value.mode)
         } finally {
-            Dispatchers.resetMain()
+            TestMainDispatcher.release()
         }
     }
 

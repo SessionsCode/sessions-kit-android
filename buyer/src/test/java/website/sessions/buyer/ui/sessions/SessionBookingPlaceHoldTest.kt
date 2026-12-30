@@ -3,12 +3,9 @@ package website.sessions.buyer.ui.sessions
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.int
@@ -30,12 +27,13 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import website.sessions.buyer.data.SessionBookingRepository
+import website.sessions.buyer.data.SpotHolderKeys
+import website.sessions.buyer.data.TestMainDispatcher
 import website.sessions.core.graphql.GraphQlClient
 import website.sessions.core.model.AdmissionAge
 import website.sessions.core.model.Id
 import website.sessions.core.model.InstantIso8601Serializer
-import website.sessions.buyer.data.SessionBookingRepository
-import website.sessions.buyer.data.SpotHolderKeys
 import java.time.Instant
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
@@ -141,11 +139,11 @@ class SessionBookingPlaceHoldTest {
     private val main = mainThread.asCoroutineDispatcher()
     private val store = ViewModelStore()
 
-    @Before fun setUp() = Dispatchers.setMain(main)
+    @Before fun setUp() = TestMainDispatcher.use(main)
 
     @After fun tearDown() {
         store.clear()
-        Dispatchers.resetMain()
+        TestMainDispatcher.release()
         mainThread.shutdown()
     }
 

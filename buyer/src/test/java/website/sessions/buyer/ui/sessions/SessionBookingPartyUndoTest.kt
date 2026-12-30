@@ -3,12 +3,9 @@ package website.sessions.buyer.ui.sessions
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
@@ -33,6 +30,7 @@ import website.sessions.buyer.data.BookingParty
 import website.sessions.buyer.data.Seat
 import website.sessions.buyer.data.SessionBookingRepository
 import website.sessions.buyer.data.SpotHolderKeys
+import website.sessions.buyer.data.TestMainDispatcher
 import website.sessions.core.graphql.GraphQlClient
 import website.sessions.core.model.InstantIso8601Serializer
 import java.time.Instant
@@ -60,6 +58,8 @@ class SessionBookingPartyUndoTest {
         /** Bare spot ids (`hall-2-<n>`) someone else has since taken. */
         @Volatile var taken: Set<String> = emptySet()
         val calls: MutableList<Pair<String, JsonObject>> = Collections.synchronizedList(mutableListOf())
+        /** What was asked so far, copied under the list's lock: OkHttp's thread may be adding to it. */
+        fun asked(): List<Pair<String, JsonObject>> = synchronized(calls) { calls.toList() }
         /** When set, a ReleaseSpots answers only once it opens: a release still in flight. */
         @Volatile var releaseGate: CountDownLatch? = null
         /** When set, a HoldSpots answers only once it opens: a hold still in flight. */
@@ -141,11 +141,11 @@ class SessionBookingPartyUndoTest {
     private val main = mainThread.asCoroutineDispatcher()
     private val store = ViewModelStore()
 
-    @Before fun setUp() = Dispatchers.setMain(main)
+    @Before fun setUp() = TestMainDispatcher.use(main)
 
     @After fun tearDown() {
         store.clear()
-        Dispatchers.resetMain()
+        TestMainDispatcher.release()
         mainThread.shutdown()
     }
 
@@ -274,19 +274,19 @@ class SessionBookingPartyUndoTest {
         eventually("the party's spots are let go") { vm.settled() && vm.s.heldSeatIds.isEmpty() }
         val gate = CountDownLatch(1)
         server.holdGate = gate
-        val holdsBefore = server.calls.count { it.first == "HoldSpots" }
+        val holdsBefore = server.asked().count { it.first == "HoldSpots" }
         onMain {
             vm.toggleSeat(vm.s.seats.first { it.bareId == "hall-2-0" })
             vm.toggleSeat(vm.s.seats.first { it.bareId == "hall-2-3" })
             assertEquals(listOf("hall-2-0", "hall-2-3"), vm.s.heldSeatIds)
         }
         // The second hold waits for the first to answer.
-        eventually("the first hold goes out") { server.calls.count { it.first == "HoldSpots" } == holdsBefore + 1 }
+        eventually("the first hold goes out") { server.asked().count { it.first == "HoldSpots" } == holdsBefore + 1 }
         Thread.sleep(100)
-        assertEquals(holdsBefore + 1, server.calls.count { it.first == "HoldSpots" })
+        assertEquals(holdsBefore + 1, server.asked().count { it.first == "HoldSpots" })
         gate.countDown()
         eventually("both holds answer") { vm.settled() }
-        val holds = server.calls.filter { it.first == "HoldSpots" }.drop(holdsBefore)
+        val holds = server.asked().filter { it.first == "HoldSpots" }.drop(holdsBefore)
             .map { call -> call.second["spots"]!!.jsonArray.map { it.jsonObject["id"]!!.jsonPrimitive.content.substringAfterLast('/') } }
         assertEquals(listOf(listOf("hall-2-0"), listOf("hall-2-3")), holds)
         onMain { assertEquals(listOf("hall-2-0", "hall-2-3"), vm.s.heldSeatIds) }
@@ -347,11 +347,11 @@ class SessionBookingPartyUndoTest {
         // The release of C5 is still in flight, so Undo must not hold C5 yet: a hold the server
         // took first would be undone by the release behind it.
         Thread.sleep(200)
-        val releaseAt = server.calls.indexOfLast { it.first == "ReleaseSpots" }
-        assertTrue(server.calls.drop(releaseAt + 1).none { it.first == "HoldSpots" })
+        val releaseAt = server.asked().indexOfLast { it.first == "ReleaseSpots" }
+        assertTrue(server.asked().drop(releaseAt + 1).none { it.first == "HoldSpots" })
         gate.countDown()
         eventually("Sam is back in C5") { vm.settled() && vm.s.partySpots == listOf("hall-2-0", "hall-2-4") }
-        val calls = server.calls.toList()
+        val calls = server.asked()
         assertTrue(calls.indexOfLast { it.first == "HoldSpots" } > calls.indexOfLast { it.first == "ReleaseSpots" })
     }
 }

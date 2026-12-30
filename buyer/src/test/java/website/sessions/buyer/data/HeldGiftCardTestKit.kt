@@ -1,11 +1,7 @@
 package website.sessions.buyer.data
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -72,16 +68,18 @@ class HeldGiftCardTestServer(private val answer: (name: String, variables: JsonO
     }
 }
 
-/** A main dispatcher of its own, so view models launch on a thread the test can wait on. */
-@OptIn(ExperimentalCoroutinesApi::class)
+/**
+ * A main thread of its own, so view models launch on a thread the test can wait on. It's reached
+ * through [TestMainDispatcher], never by swapping `Dispatchers.Main`.
+ */
 class TestMain {
     private val thread = Executors.newSingleThreadExecutor()
     private val main = thread.asCoroutineDispatcher()
 
-    fun start() = Dispatchers.setMain(main)
+    fun start() = TestMainDispatcher.use(main)
 
     fun stop() {
-        Dispatchers.resetMain()
+        TestMainDispatcher.release()
         thread.shutdown()
     }
 

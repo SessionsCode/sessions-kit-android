@@ -3,12 +3,9 @@ package website.sessions.buyer.ui.sessions
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -30,6 +27,7 @@ import org.junit.Before
 import org.junit.Test
 import website.sessions.buyer.data.SessionBookingRepository
 import website.sessions.buyer.data.SpotHolderKeys
+import website.sessions.buyer.data.TestMainDispatcher
 import website.sessions.core.graphql.GraphQlClient
 import website.sessions.core.graphql.GraphQlResponseCache
 import website.sessions.core.model.Id
@@ -129,12 +127,12 @@ class SessionBookingKeptAnswerTest {
         ),
     )
 
-    @Before fun setUp() = Dispatchers.setMain(main)
+    @Before fun setUp() = TestMainDispatcher.use(main)
 
     @After fun tearDown() {
         server.hold?.countDown()
         store.clear()
-        Dispatchers.resetMain()
+        TestMainDispatcher.release()
         mainThread.shutdown()
     }
 

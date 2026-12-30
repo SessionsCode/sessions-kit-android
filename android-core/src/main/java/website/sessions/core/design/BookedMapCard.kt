@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -198,8 +199,25 @@ object SpotMapPartyLayout {
         return MapFrame(frame.x + 0.4f, frame.y + 0.4f, frame.width - 0.8f, frame.height - 0.8f)
     }
 
-    /** The distance from the party's spots to their nearest neighbour: one spot's pitch. */
-    fun pitch(spots: List<SpotMapSpot>, lit: Set<String>): Float {
+    /**
+     * The step a close-up is framed in: the rows' typical gap (the web's `spotPitchOf`, the median gap
+     * row by row) wherever the spots name their rows, else the party's nearest neighbour. The
+     * nearest neighbour alone framed a party with a seat set half a pitch beside it twice as close
+     * as the web did.
+     */
+    fun pitch(spots: List<SpotMapSpot>, lit: Set<String>): Float =
+        if (spots.any { it.rowLabel.isNotEmpty() }) rowPitch(spots) else nearestPitch(spots, lit)
+
+    /** The median gap between neighbouring spots along a row, row by row: 1 with no row of two. */
+    fun rowPitch(spots: List<SpotMapSpot>): Float {
+        val gaps = spots.groupBy { "${it.sectionId}\u0000${it.rowLabel}" }.values.filter { it.size >= 2 }.flatMap { row ->
+            row.sortedWith(compareBy({ it.x }, { it.y })).zipWithNext { a, b -> kotlin.math.hypot(b.x - a.x, b.y - a.y) }
+        }.sorted()
+        return if (gaps.isEmpty()) 1f else gaps[gaps.size / 2]
+    }
+
+    /** The distance from the party's spots to their nearest neighbour. */
+    fun nearestPitch(spots: List<SpotMapSpot>, lit: Set<String>): Float {
         var best = Float.POSITIVE_INFINITY
         for (mine in spots) {
             if (bareSpotId(mine.id) !in lit) continue
@@ -643,6 +661,9 @@ fun BookedMapCard(
     /** No corners or hairline of its own: the host's surface is the card (a peek). */
     flush: Boolean = false,
 ) {
+    // Seats crowded closer than a seat's width drawn clear of each other, each at its own size.
+    @Suppress("NAME_SHADOWING")
+    val spots = remember(spots) { separateCrowdedSpots(spots) }
     val brand = LocalBrandTheme.current
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current

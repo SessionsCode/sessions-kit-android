@@ -7,6 +7,8 @@ import okhttp3.OkHttpClient
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import website.sessions.core.design.RowSpacingPoint
+import website.sessions.core.design.separatedPositions
 import website.sessions.core.graphql.GraphQlClient
 import website.sessions.core.graphql.cachingResponses
 import website.sessions.core.graphql.fromResponseCache
@@ -1061,7 +1063,13 @@ internal object SeatLayout {
                 withheld = spot.holdReason != null,
             )
         }
-        return resolving(base, selected ?: held, maxSeats)
+        // Seats crowded closer than a seat's width drawn clear of each other, each at its own size.
+        val placed = separatedPositions(base.map { RowSpacingPoint(it.x, it.y, it.rotation, it.cellWidth ?: 0.0, it.cellDepth ?: 0.0) })
+        val fitted = base.mapIndexed { index, seat ->
+            val (x, y) = placed[index]
+            if (x == seat.x && y == seat.y) seat else seat.copy(x = x, y = y)
+        }
+        return resolving(fitted, selected ?: held, maxSeats)
     }
 
     /**

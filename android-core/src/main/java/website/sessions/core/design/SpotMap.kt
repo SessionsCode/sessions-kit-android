@@ -166,6 +166,128 @@ data class SpotMapSpot(
     }
 }
 
+/**
+ * How close two neighbours in a row may be drawn, as a share of their cells' width: a drawing fills
+ * [SPOT_ICON_FILL] of its cell, so this leaves a hairline between them.
+ */
+const val ROW_SEPARATION_SHARE = 0.92
+
+/** One spot as [separatedPositions] reads it: its centre, its row's facing in degrees, and its block's cell (width 0: a spot whose block isn't known, never moved). */
+data class RowSpacingPoint(val x: Double, val y: Double, val rotation: Double, val width: Double, val depth: Double)
+
+/**
+ * Spots crowded together in a row, drawn just far enough apart to clear each other, every one at its
+ * own size: the web's `separateCrowdedSpots`. A hand-moved seat, or a wheelchair space and its
+ * companion laid down as blocks of their own half a pitch off the row, covered half its neighbour.
+ * Each row whose neighbours are closer than [ROW_SEPARATION_SHARE] of a cell is spread along itself to
+ * that gap, by the least movement in all: the crowded spots part, a neighbour makes room where it
+ * must, and the seats on the row's grid stay where they are. A row with room everywhere is untouched.
+ * A row is a chain of spots each less than a pitch and a half from the next and less than half a row
+ * deep off its axis, so the rows in front and behind are never pulled in. Returns where each is drawn.
+ */
+fun separatedPositions(points: List<RowSpacingPoint>): List<Pair<Double, Double>> {
+    val placed = points.map { it.x to it.y }.toMutableList()
+    if (points.size < 2) return placed
+    fun axis(point: RowSpacingPoint): Pair<Double, Double> {
+        val turn = Math.toRadians(point.rotation)
+        return cos(turn) to sin(turn)
+    }
+    // Chain each spot to its row-mates, swept along x.
+    val reach = (points.maxOf { it.width }) * 1.5
+    val parent = IntArray(points.size) { it }
+    fun root(start: Int): Int {
+        var index = start
+        while (parent[index] != index) {
+            parent[index] = parent[parent[index]]
+            index = parent[index]
+        }
+        return index
+    }
+    val order = points.indices.sortedBy { points[it].x }
+    for (at in order.indices) {
+        val spot = points[order[at]]
+        if (spot.width <= 0.0) continue
+        val (ax, ay) = axis(spot)
+        for (next in at + 1 until order.size) {
+            val other = points[order[next]]
+            val dx = other.x - spot.x
+            if (dx >= reach) break
+            if (other.width <= 0.0) continue
+            val dy = other.y - spot.y
+            if (abs(dy * ax - dx * ay) >= spot.depth / 2) continue
+            if (hypot(dx, dy) >= 1.5 * max(spot.width, other.width)) continue
+            parent[root(order[next])] = root(order[at])
+        }
+    }
+    val rows = order.groupBy { root(it) }.values
+    for (unsorted in rows) {
+        if (unsorted.size < 2) continue
+        val (ax, ay) = axis(points[unsorted.first()])
+        val row = unsorted.sortedWith(compareBy({ points[it].x * ax + points[it].y * ay }, { it }))
+        // Each spot's distance along the row, and the least it may be.
+        val at = DoubleArray(row.size)
+        val least = DoubleArray(row.size)
+        var crowded = false
+        for (index in 1 until row.size) {
+            val a = points[row[index - 1]]
+            val b = points[row[index]]
+            val gap = hypot(b.x - a.x, b.y - a.y)
+            val room = ROW_SEPARATION_SHARE * (a.width + b.width) / 2
+            if (gap < room - 1e-9) crowded = true
+            at[index] = at[index - 1] + gap
+            least[index] = least[index - 1] + room
+        }
+        if (!crowded) continue
+        val moved = leastMovement(DoubleArray(row.size) { at[it] - least[it] })
+        for (index in row.indices) {
+            val shift = moved[index] + least[index] - at[index]
+            if (abs(shift) < 1e-6) continue
+            // Along the row where it stands: toward the next spot from the last.
+            val from = points[row[max(0, index - 1)]]
+            val to = points[row[min(row.size - 1, index + 1)]]
+            val length = hypot(to.x - from.x, to.y - from.y)
+            val (dx, dy) = if (length > 1e-9) (to.x - from.x) / length to (to.y - from.y) / length else ax to ay
+            val spot = points[row[index]]
+            placed[row[index]] = (spot.x + dx * shift) to (spot.y + dy * shift)
+        }
+    }
+    return placed
+}
+
+/**
+ * The nondecreasing run nearest [values] in total distance: pool-adjacent-violators, each pool at its
+ * median (the middle of the two middle values for an even pool, so a row and its mirror image part alike).
+ */
+internal fun leastMovement(values: DoubleArray): DoubleArray {
+    fun median(pool: List<Double>): Double {
+        val sorted = pool.sorted()
+        val middle = sorted.size / 2
+        return if (sorted.size % 2 == 1) sorted[middle] else (sorted[middle - 1] + sorted[middle]) / 2
+    }
+    val pools = ArrayList<Pair<List<Double>, Double>>()
+    for (value in values) {
+        pools += listOf(value) to value
+        while (pools.size > 1 && pools[pools.size - 2].second > pools[pools.size - 1].second) {
+            val last = pools.removeAt(pools.size - 1)
+            val before = pools.removeAt(pools.size - 1)
+            val merged = before.first + last.first
+            pools += merged to median(merged)
+        }
+    }
+    return pools.flatMap { (pool, at) -> pool.map { at } }.toDoubleArray()
+}
+
+/** The spots with any crowded into one another drawn apart ([separatedPositions]); spots with room are returned as they were. */
+fun separateCrowdedSpots(spots: List<SpotMapSpot>): List<SpotMapSpot> {
+    val placed = separatedPositions(
+        spots.map { RowSpacingPoint(it.x.toDouble(), it.y.toDouble(), it.rotation.toDouble(), it.cellWidth.toDouble(), it.cellDepth.toDouble()) },
+    )
+    return spots.mapIndexed { index, spot ->
+        val (x, y) = placed[index]
+        if (x == spot.x.toDouble() && y == spot.y.toDouble()) spot else spot.copy(x = x.toFloat(), y = y.toFloat())
+    }
+}
+
 /** The stage or screen the spots face, in map units. */
 data class SpotMapStageShape(
     val x: Float,
@@ -447,6 +569,9 @@ fun SpotMapCanvas(
      */
     bleed: Dp = 0.dp,
 ) {
+    // Seats crowded closer than a seat's width drawn clear of each other, each at its own size.
+    @Suppress("NAME_SHADOWING")
+    val spots = remember(spots) { separateCrowdedSpots(spots) }
     val drawnMarkings = markings.filter { it.isDrawn }
     val brand = LocalBrandTheme.current
     val measurer = rememberTextMeasurer()

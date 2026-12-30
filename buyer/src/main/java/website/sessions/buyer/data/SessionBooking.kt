@@ -476,6 +476,12 @@ data class BookableSession(
     val viewerName: String? = null,
     val stripePublishableKey: String?,
     val price: Int,
+    /**
+     * The session costs nothing to book: its payment resolution is free, with no way to pay to
+     * choose between (a paid one always offers the card). Read from the session, not the basket, so
+     * it holds steady while tickets and seats are picked. The web's `isFreeSession`, iPhone's `isFree`.
+     */
+    val isFree: Boolean = false,
     /** `Session.availability`: open, fewLeft, lastSpot or soldOut. */
     val availability: String?,
     /** When cancelling stops being free: the booked view's "Free cancellation closes" step. */
@@ -596,6 +602,13 @@ data class BookableSession(
      * "3 spots held". iPhone's `saysTicketsForPlaces`; the web's `placesAreSeats`.
      */
     val saysTicketsForPlaces: Boolean get() = isTicketed && saysTickets
+
+    /**
+     * A free booking made on "Your booking" says "Get tickets" only for a performance that sells
+     * ticket types (the web sheet's `sellsChosenPrices && saysTickets`); a free class with Member and
+     * Drop-in prices still says "Book". iPhone's `freeBookingSaysGetTickets`.
+     */
+    val freeBookingSaysGetTickets: Boolean get() = isFree && ticketTypes.isNotEmpty() && saysTickets
 
     /** The viewer already holds a place of their own on this session. */
     val hasOwnPlace: Boolean get() = myBookingStatus in setOf("confirmed", "waitlisted", "offered")
@@ -1720,6 +1733,7 @@ internal fun BookableSessionDto.toDomain(me: SessionMeDto? = null, botChallengeS
         viewerName = me?.user?.name?.full?.takeIf { it.isNotBlank() },
         stripePublishableKey = activity.stripePublishableKey,
         price = paymentResolution?.price ?: price,
+        isFree = paymentResolution?.let { it.price <= 0 && it.options.isEmpty() } ?: false,
         availability = availability,
         freeCancellationUntil = freeCancellationUntil,
         testBooking = TestBookingFate.of(activity.business.stripe?.testRecordClearing),

@@ -6,6 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import website.sessions.buyer.ui.sessions.SessionBookingViewModel
 import website.sessions.buyer.ui.sessions.donationMessageSpans
 import website.sessions.buyer.ui.sessions.webUrl
 import website.sessions.buyer.R
@@ -35,6 +36,9 @@ class SessionBookingTest {
         spotMap: String = "null",
         donations: String = "",
         activityType: String? = null,
+        paymentResolution: String = """{"covered":false,"price":2000,"options":[
+                {"__typename":"MembershipGuestPassPaymentOption","creditCost":1,"entitlement":{"id":"e1","creditsRemaining":null,"guestCreditsRemaining":3},"membership":{"id":"m1","name":"Unlimited"}}]}""",
+        highDemand: Boolean = false,
     ): BookableSession {
         val booking = myBooking?.let { """{"id":"b1","status":"$it","admissions":1,"waitlistPosition":2,"spot":null}""" } ?: "null"
         val age = minimumAge?.let { """{"minimumAge":$it,"maximumAge":null}""" } ?: "null"
@@ -48,16 +52,45 @@ class SessionBookingTest {
               "location":null,
               "activity":{"id":"a1","name":"Flow","type":${activityType?.let { "\"$it\"" } ?: "null"},"description":null,"stripePublishableKey":"pk_test","coverImage":null,
                           "business":{"id":"b","name":"Studio"},"registrationBlocks":[]},
-              "registration":{"status":"open","acceptsTips":false,$donations
+              "registration":{"status":"open","acceptsTips":false,"highDemand":$highDemand,$donations
                               "restrictions":{"individuals":{"allowed":true,"limit":12},"age":$age},
                               "waitlist":{"enabled":$waitlist,"automatic":false,"countVisibility":"visible"},
                               "participants":{"mode":"$mode"}},
               "prices":$prices,"myBooking":$booking,"spotMap":$spotMap,
-              "paymentResolution":{"covered":false,"price":2000,"options":[
-                {"__typename":"MembershipGuestPassPaymentOption","creditCost":1,"entitlement":{"id":"e1","creditsRemaining":null,"guestCreditsRemaining":3},"membership":{"id":"m1","name":"Unlimited"}}]}}}
+              "paymentResolution":$paymentResolution}}
         """.trimIndent()
         val data = json.decodeFromString(SessionBookingData.serializer(), text)
         return requireNotNull(data.session?.toDomain(data.me))
+    }
+
+    @Test fun aFreeSessionsTicketsAreBookedFromYourBookingWithNoCheckoutToStack() {
+        // #6963's `isFreeSession`: free, and no way to pay to choose between.
+        val free = """{"covered":false,"price":0,"options":[]}"""
+        val prices = """[{"id":"p1","selection":"chosen","name":"Regular","amount":0,"effectiveAmount":0,"feeAmount":0,"onSale":true}]"""
+        val tickets = session(prices = prices, paymentResolution = free)
+        assertTrue(tickets.isFree)
+        val state = SessionBookingViewModel.State(tickets, "key", TicketSelection(tickets.ticketTypes, tickets.remainingCapacity, tickets.maxTicketsPerOrder), form = RegistrationFormState(tickets.blocks))
+        assertTrue(state.hasChoices)
+        assertFalse(state.hasCheckoutStep)
+        // Its Book says "Get tickets" only for a performance: a free yoga class with prices still says "Book".
+        assertTrue(session(prices = prices, paymentResolution = free, activityType = "performance.theater").freeBookingSaysGetTickets)
+        assertFalse(session(prices = prices, paymentResolution = free, activityType = "fitness.yoga").freeBookingSaysGetTickets)
+        // A free seated class with no ticket types says "Book", whatever its type.
+        assertFalse(session(paymentResolution = free, activityType = "performance.theater").freeBookingSaysGetTickets)
+
+        // A paid session always offers the card: its tickets keep Checkout.
+        val card = """{"covered":false,"price":2000,"options":[{"__typename":"CardPaymentOption"}]}"""
+        val paid = session(prices = prices, paymentResolution = card)
+        assertFalse(paid.isFree)
+        assertFalse(session(prices = prices, paymentResolution = card, activityType = "performance.theater").freeBookingSaysGetTickets)
+        assertTrue(SessionBookingViewModel.State(paid, "key", TicketSelection(paid.ticketTypes, paid.remainingCapacity, paid.maxTicketsPerOrder), form = RegistrationFormState(paid.blocks)).hasCheckoutStep)
+
+        // Free at a price of nothing, but with a pass to spend: still a way to pay to choose.
+        assertFalse(session(paymentResolution = """{"covered":false,"price":0,"options":[{"__typename":"PassPaymentOption","creditCost":1,"entitlement":{"id":"e1","creditsRemaining":3}}]}""").isFree)
+
+        // A sellout's waiting room keeps its step: the line comes before the picking.
+        val line = session(prices = prices, paymentResolution = free, highDemand = true)
+        assertTrue(SessionBookingViewModel.State(line, "key", TicketSelection(line.ticketTypes, line.remainingCapacity, line.maxTicketsPerOrder), form = RegistrationFormState(line.blocks)).hasCheckoutStep)
     }
 
     @Test fun onlyAPerformanceCallsItsPlacesTickets() {

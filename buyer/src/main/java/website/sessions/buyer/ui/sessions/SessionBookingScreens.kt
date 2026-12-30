@@ -732,6 +732,15 @@ class SessionBookingViewModel(
          */
         val hasChoices: Boolean get() = detail.ticketTypes.isNotEmpty() || detail.sections.isNotEmpty() || detail.highDemand
 
+        /**
+         * Whether Pay is its own checkout sheet, stacked over "Your booking": a booking with [hasChoices]
+         * that has something to pay. A free session's checkout would have no way to pay in it, so its
+         * tickets and seats are booked from "Your booking" itself, whose button then says what it does
+         * ("Book", or "Get tickets"). A waiting room keeps its step: the line is waited in before
+         * anything is picked. The web's `hasCheckoutStep`, iPhone's.
+         */
+        val hasCheckoutStep: Boolean get() = hasChoices && (!detail.isFree || detail.highDemand)
+
         /** The bare id's seat on the map, as drawn now or seen earlier. */
         fun seatFor(bareId: String): Seat? = seats.firstOrNull { it.bareId == bareId } ?: seatsSeen[bareId]
 
@@ -3001,15 +3010,19 @@ fun YourBookingSheet(
     LaunchedEffect(current?.waitlisted == true) {
         if (current?.waitlisted == true) onBooked()
     }
-    // Nothing to choose: Pay sits on this sheet. Its places are held as it opens, as Continue would.
-    val inline = current != null && !current.hasChoices
+    // Nothing to choose, or nothing to pay: Pay sits on this sheet. With nothing to choose, its places
+    // are held as it opens, as Continue would.
+    val inline = current != null && !current.hasCheckoutStep
     // Drawn from the kept answer, the places wait for the fresh read before they're held.
-    val holdsInline = inline && current?.fromKeptAnswer == false
+    val opensInline = inline && current?.fromKeptAnswer == false
+    // A free session's tickets and seats are still to be picked here: the seats hold as they're
+    // picked, and the booking holds its places as it's made.
+    val holdsInline = opensInline && current?.hasChoices == false
+    LaunchedEffect(opensInline) {
+        if (opensInline) vm.setAsGuestBuyer(!signedIn)
+    }
     LaunchedEffect(holdsInline) {
-        if (holdsInline) {
-            vm.setAsGuestBuyer(!signedIn)
-            vm.continueToCheckout {}
-        }
+        if (holdsInline) vm.continueToCheckout {}
     }
 
     SessionsModalBottomSheet(
@@ -3089,6 +3102,8 @@ fun YourBookingSheet(
                         fillsHeight = true,
                     ) {
                         BookingStatusLines(s, formatters)
+                        // A free session's seat map and ticket steppers, over the Book they lead to.
+                        if (s.hasChoices) BookingChoices(s, vm, hold, checkingOut = false, signedIn = signedIn)
                         PartyList(s, vm, signedIn)
                     }
                 } else {
@@ -5372,6 +5387,8 @@ private fun SessionCheckoutContent(
             // the hold is lost, so the sheet changes height once — as the banner opens above Pay — not
             // twice.
             val showsHold = countdown != null || lost
+            // Free tickets on "Your booking": the bar names what was picked. A paid checkout keeps the class's name.
+            val namesTicketBands = s.detail.isFree && s.detail.ticketTypes.isNotEmpty() && s.detail.saysTickets
             // On its own sheet the bar is Pay alone: the order summary sits right above it in the
             // body, and the hold's ring rides the subheading.
             if (!summary) Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
@@ -5382,8 +5399,10 @@ private fun SessionCheckoutContent(
                     // What is being booked — the class, or the pass bought with it — growing the
                     // bar into the itemized order. The amount is Pay's alone, never said here.
                     SummaryToggleRow(
-                        label = checkoutBarTitle(s),
-                        detail = checkoutBarDetail(s),
+                        // Free tickets, booked right here with no checkout to stack: their bands, "2× Regular",
+                        // as Continue's bar names them.
+                        label = if (namesTicketBands) ticketBandSummary(s) ?: checkoutBarTitle(s) else checkoutBarTitle(s),
+                        detail = if (namesTicketBands) null else checkoutBarDetail(s),
                         open = summaryOpen,
                         onToggle = { summaryOpen = !summaryOpen },
                         onClickLabel = stringResource(R.string.session_booking_order_summary),
@@ -5445,6 +5464,9 @@ private fun SessionCheckoutContent(
                         lostAction == LostHoldAction.ChangeOrder -> R.string.place_hold_go_back
                         lostAction == LostHoldAction.Close -> R.string.common_close
                         s.joinsWaitlist -> R.string.session_booking_join_waitlist
+                        // Free, booked right here: "Get tickets" for a performance's ticket types, else
+                        // "Book", as the web's booking sheet says it.
+                        s.detail.isFree -> if (s.detail.freeBookingSaysGetTickets) R.string.showtimes_get_tickets else R.string.session_booking_book
                         buttonAmount is PayButtonAmount.Money -> R.string.product_card_checkout_pay
                         s.detail.saysTicketsForPlaces -> R.string.session_booking_buy_tickets
                         else -> R.string.session_booking_book

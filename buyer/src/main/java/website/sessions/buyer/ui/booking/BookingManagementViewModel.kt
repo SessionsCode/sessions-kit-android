@@ -30,6 +30,7 @@ import website.sessions.buyer.data.ManagedTicket
 import website.sessions.buyer.data.ParticipantsMode
 import website.sessions.buyer.data.PickedSeat
 import website.sessions.buyer.data.PriceCount
+import website.sessions.buyer.data.ReleaseCredits
 import website.sessions.buyer.data.seatPriceCounts
 import website.sessions.buyer.ui.sessions.MAX_SEATS_PER_ADDITION
 import website.sessions.buyer.data.SeatAdditionQuote
@@ -250,6 +251,38 @@ class BookingManagementViewModel(
                 (!seated || addsSeats) &&
                 (session.remainingCapacity ?: Int.MAX_VALUE) > 0
 
+        /**
+         * What the marked places return, split into what the places added in the same change
+         * spend and what really goes back on the pass: the bar, the release lines and the new
+         * places' line all read this one answer (the web's `creditsCovering`/`creditsBack`).
+         */
+        val releaseCredits: ReleaseCredits
+            get() = ReleaseCredits.split(
+                release?.restoredCredits ?: 0,
+                addition?.creditsFromReleasing ?: 0,
+                combined = addedCount > 0 && removing.isNotEmpty(),
+            )
+
+        /**
+         * The sheet once the new places have joined: they clear, and so do the marks when the
+         * server gave them back first ([released] > 0) — their credit paid for the new places, so
+         * the closing sheet mustn't read "−1 person · 1 credit back". Otherwise the marks stay for
+         * the give-back that follows.
+         */
+        fun afterPlacesAdded(released: Int): UpdateState {
+            val gone = released > 0
+            return copy(
+                adding = emptyMap(),
+                plainAdd = 0,
+                seatPicks = emptyList(),
+                seatTypes = emptyMap(),
+                addition = null,
+                paidPurchase = null,
+                removing = if (gone) emptySet() else removing,
+                release = if (gone) null else release,
+            )
+        }
+
         /** One new place, at the first ticket type the business lists, when [stagesGuestOnOpen]. */
         fun withGuestStaged(): UpdateState {
             if (!stagesGuestOnOpen) return this
@@ -305,6 +338,14 @@ class BookingManagementViewModel(
                 // In the business's order, as the web sends them.
                 else -> ticketTypes.mapNotNull { type -> adding[type.id]?.takeIf { it > 0 }?.let { PriceCount(type.id, it) } }.ifEmpty { null }
             }
+
+        /**
+         * The marked places, as the addition is quoted and saved with them: in one change the new
+         * places are priced with these gone, since what they give back can be the credit that pays for
+         * them (`addBookingSeats`).
+         */
+        val releasingWith: List<Id>?
+            get() = removing.takeIf { it.isNotEmpty() && paidPurchase == null }?.toList()
     }
 
     private val _update = MutableStateFlow(UpdateState())
@@ -418,6 +459,9 @@ class BookingManagementViewModel(
             it.copy(removing = if (marking) it.removing + ids else it.removing - ids)
         }
         requoteRelease()
+        // The new places are quoted with the marks gone: what they give back can be the credit that
+        // pays for them.
+        if (_update.value.addedCount > 0) requoteAddition()
     }
 
     fun setAgeRuleAccepted(accepted: Boolean) {
@@ -489,7 +533,7 @@ class BookingManagementViewModel(
         additionQuoteJob = viewModelScope.launch {
             // Quoted as the steppers settle, not on every tap.
             delay(250)
-            val quote = suspendRunCatching { repository.additionQuote(booking.id, s.addedCount, s.priceInputs) }.getOrNull()
+            val quote = suspendRunCatching { repository.additionQuote(booking.id, s.addedCount, s.priceInputs, s.releasingWith) }.getOrNull()
             _update.update { it.copy(addition = quote, quotingAddition = false, additionFailed = quote == null) }
         }
     }
@@ -497,7 +541,8 @@ class BookingManagementViewModel(
     /**
      * Adds the staged places — paying first with [pay] when they cost something — then gives back
      * the marked ones: in that order, so a payment stopped or refused leaves the party as it was.
-     * [done] runs once the sheet can close.
+     * When the marks' credit is what pays for the new places, the server gives them back first
+     * instead, with nothing to charge. [done] runs once the sheet can close.
      */
     fun submitUpdate(
         pay: suspend (clientSecret: String, publishableKey: String, stripeAccountId: String?) -> Boolean?,
@@ -514,6 +559,8 @@ class BookingManagementViewModel(
                 // queued one hears when it is let in.
                 val emailed = booking.status == "confirmed"
                 var added: BookingNotice.People? = null
+                // The marked places the server gave back first, because their credit paid for the new ones.
+                var released = 0
                 if (count > 0) {
                     // A queued party is asked when its offer is accepted, and places
                     // already paid for were confirmed before they were paid for.
@@ -533,6 +580,7 @@ class BookingManagementViewModel(
                                 s.priceInputs,
                                 s.holderKey.takeIf { s.addsSeats },
                                 ageRuleAccepted = if (age != null) true else null,
+                                releasing = s.releasingWith,
                             )
                         },
                         pay = pay,
@@ -540,16 +588,15 @@ class BookingManagementViewModel(
                         remember = { purchase -> _update.update { it.copy(paidPurchase = purchase) } },
                     )
                     when (outcome) {
-                        PlacesAdded.Added -> {
+                        is PlacesAdded.Added -> {
+                            released = outcome.released
                             onAdded()
                             // Said once it is paid, as the booked screen says it of a new booking.
                             added = BookingNotice.People(
                                 if (emailed) R.string.manage_update_toast_added_emailed else R.string.manage_update_toast_added,
                                 count,
                             )
-                            _update.update {
-                                it.copy(adding = emptyMap(), plainAdd = 0, seatPicks = emptyList(), seatTypes = emptyMap(), addition = null, paidPurchase = null)
-                            }
+                            _update.update { it.afterPlacesAdded(outcome.released) }
                         }
                         PlacesAdded.Canceled -> return@launch
                         PlacesAdded.PaymentsUnavailable -> {
@@ -557,10 +604,22 @@ class BookingManagementViewModel(
                             return@launch
                         }
                         is PlacesAdded.Failed -> {
+                            // Given back first, then refused: the marks have gone all the same.
+                            if (outcome.released > 0) {
+                                _update.update { it.copy(removing = emptySet(), release = null) }
+                                changed(BookingNotice.People(R.string.manage_update_toast, outcome.released))
+                                updateStale = false
+                                requote()
+                            }
                             _update.update { it.copy(error = outcome.message.orUiText(R.string.manage_error_generic)) }
                             return@launch
                         }
                     }
+                }
+                if (released > 0) {
+                    changed(BookingNotice.Joined(listOf(added!!, BookingNotice.People(R.string.manage_update_toast, released))))
+                    done()
+                    return@launch
                 }
                 if (s.removing.isNotEmpty()) {
                     val error = suspendRunCatching { repository.cancelSeats(booking.id, s.removing.toList()) }

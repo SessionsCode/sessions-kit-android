@@ -43,7 +43,7 @@ class AddPlacesTest {
 
         val retry = run(calls, complete = { null })
 
-        assertEquals(PlacesAdded.Added, retry)
+        assertEquals(PlacesAdded.Added(), retry)
         assertEquals(1, calls.adds)
         assertEquals(1, calls.payments)
         assertEquals(2, calls.completes)
@@ -74,9 +74,20 @@ class AddPlacesTest {
     @Test
     fun `free places are added without paying or completing`() = runBlocking {
         val calls = Calls()
-        val outcome = run(calls, complete = { null }, add = SeatAddition.Added)
-        assertEquals(PlacesAdded.Added, outcome)
+        val outcome = run(calls, complete = { null }, add = SeatAddition.Added())
+        assertEquals(PlacesAdded.Added(), outcome)
         assertEquals(0, calls.payments)
         assertEquals(0, calls.completes)
+    }
+
+    @Test
+    fun `places the server gave back first are reported, so the sheet doesn't give them back again`() = runBlocking {
+        val calls = Calls()
+        assertEquals(PlacesAdded.Added(released = 1), run(calls, complete = { null }, add = SeatAddition.Added(released = 1)))
+        assertEquals(
+            PlacesAdded.Failed("Session is full", released = 1),
+            run(calls, complete = { null }, add = SeatAddition.Failed("Session is full", released = 1)),
+        )
+        assertEquals(0, calls.payments)
     }
 }

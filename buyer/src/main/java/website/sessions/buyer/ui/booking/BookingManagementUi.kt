@@ -871,7 +871,7 @@ private fun UpdateBookingSheet(
                     // The rest of the party keeps its booking, said unless the new places' own
                     // note says what follows.
                     val additionNotes = adds && (booking.status == "waitlisted" || s.addition?.let { it.charged && it.amount > 0 } != true)
-                    ReleaseLines(release, booking, s.removing, sessionArt, alone = !additionNotes)
+                    ReleaseLines(release, booking, s.removing, sessionArt, alone = !additionNotes, creditsBack = s.releaseCredits.back)
                 } else if (s.quotingRelease) {
                     quoteSkeleton()
                 } else if (s.releaseFailed) {
@@ -900,6 +900,7 @@ private fun UpdateBookingSheet(
                 else -> null
             }
             val plusGuests = pluralStringResource(R.plurals.manage_update_plus_guests, s.addedCount, s.addedCount)
+            val covering = s.releaseCredits.covering
             // Each line of places led by the session's photo, with the guests it adds; what is
             // due led by the card that pays it.
             SummaryBlock(
@@ -922,11 +923,17 @@ private fun UpdateBookingSheet(
                                 people = guestsOn(it.name, addition.lines.size),
                             )
                         }
+                        // Nothing to pay: the session, with the guests it adds — and, when the
+                        // places going back pay for them, that they do.
                         else -> SummaryLine(
                             s.session?.title ?: stringResource(R.string.manage_update_title),
                             stringResource(R.string.manage_update_no_charge),
                             sessionArt,
-                            detail = listOf(plusGuests, adding).joinToString(" · "),
+                            detail = when {
+                                covering == 1 -> stringResource(R.string.manage_update_covered_by_releasing_one)
+                                covering > 1 -> stringResource(R.string.manage_update_covered_by_releasing_other)
+                                else -> listOf(plusGuests, adding).joinToString(" · ")
+                            },
                             people = guestsOn(null, 1),
                         )
                     }
@@ -1006,13 +1013,17 @@ private fun UpdateBookingSheet(
     val bandLine = addedBands.take(TICKET_BAND_SUMMARY_LIMIT)
         .map { (type, count) -> stringResource(R.string.session_booking_ticket_line, count, type.name) }
         .joinToString(", ")
+    // Credits the new places spend at once never reach the pass: only what is left is "back",
+    // and when they spend it all the pass covers them.
+    val credits = s.releaseCredits
     val refundValue: String? = s.release?.let { release ->
         when {
             release.refundAmount > 0 -> stringResource(R.string.manage_update_back, money(release.refundAmount, booking.currency))
-            release.restoredCredits > 0 -> stringResource(
+            credits.back > 0 -> stringResource(
                 R.string.manage_update_back,
-                pluralStringResource(R.plurals.session_booking_credit_count, release.restoredCredits, release.restoredCredits),
+                pluralStringResource(R.plurals.session_booking_credit_count, credits.back, credits.back),
             )
+            credits.covering > 0 -> stringResource(R.string.manage_update_covered)
             else -> stringResource(R.string.manage_update_no_charge)
         }
     }
@@ -1562,15 +1573,24 @@ internal fun mergedRefunds(shares: List<RefundShare>): List<RefundShare> =
  * faces; one per place the money goes back to; what the pass gets back; and the policy's notes.
  */
 @Composable
-private fun ReleaseLines(release: SeatReleaseQuote, booking: ManagedBooking, removing: Set<Id>, sessionArt: SummaryArt, alone: Boolean) {
+private fun ReleaseLines(
+    release: SeatReleaseQuote,
+    booking: ManagedBooking,
+    removing: Set<Id>,
+    sessionArt: SummaryArt,
+    alone: Boolean,
+    // The credits that really go back on the pass: less any the places added in the same
+    // change spend ([ReleaseCredits]).
+    creditsBack: Int = release.restoredCredits,
+) {
     val brand = LocalBrandTheme.current
     val going = booking.tickets.filter { it.id in removing }
     val unnamed = @Composable { ticket: ManagedTicket ->
         stringResource(R.string.manage_update_seat_unnamed, ticket.typeName ?: stringResource(R.string.manage_update_guest), ticket.number)
     }
     val shares = mergedRefunds(release.refunds)
-    val creditsLabel = if (release.restoredCredits > 0) {
-        pluralStringResource(R.plurals.session_booking_credit_count, release.restoredCredits, release.restoredCredits)
+    val creditsLabel = if (creditsBack > 0) {
+        pluralStringResource(R.plurals.session_booking_credit_count, creditsBack, creditsBack)
     } else {
         null
     }

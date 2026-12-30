@@ -93,11 +93,11 @@ internal object BookingManagementDocuments {
 
     const val ADDITION_PREVIEW_NAME = "PublicSeatAdditionPreview"
     val ADDITION_PREVIEW = """
-        query PublicSeatAdditionPreview(${'$'}booking: ID!, ${'$'}seats: Int!, ${'$'}prices: [PriceQuantityInput!]) {
+        query PublicSeatAdditionPreview(${'$'}booking: ID!, ${'$'}seats: Int!, ${'$'}prices: [PriceQuantityInput!], ${'$'}releasing: [ID!]) {
           me {
             booking(id: ${'$'}booking) {
               id
-              seatAdditionPreview(seats: ${'$'}seats, prices: ${'$'}prices) {
+              seatAdditionPreview(seats: ${'$'}seats, prices: ${'$'}prices, releasing: ${'$'}releasing) {
                 charged
                 chargeable
                 amount
@@ -106,6 +106,7 @@ internal object BookingManagementDocuments {
                 lines { name quantity amount unitAmount feeAmount feeName }
                 tax
                 taxBreakdown { jurisdiction amount ratePartsPerMillion }
+                creditsFromReleasing
               }
             }
           }
@@ -132,9 +133,10 @@ internal object BookingManagementDocuments {
 
     const val ADD_SEATS_NAME = "PublicAddBookingSeats"
     val ADD_SEATS = """
-        mutation PublicAddBookingSeats(${'$'}booking: ID!, ${'$'}seats: Int!, ${'$'}prices: [PriceQuantityInput!], ${'$'}spotHolderKey: String, ${'$'}ageRuleAccepted: Boolean) {
-          addBookingSeats(booking: ${'$'}booking, seats: ${'$'}seats, prices: ${'$'}prices, spotHolderKey: ${'$'}spotHolderKey, ageRuleAccepted: ${'$'}ageRuleAccepted) {
+        mutation PublicAddBookingSeats(${'$'}booking: ID!, ${'$'}seats: Int!, ${'$'}prices: [PriceQuantityInput!], ${'$'}spotHolderKey: String, ${'$'}ageRuleAccepted: Boolean, ${'$'}releasing: [ID!]) {
+          addBookingSeats(booking: ${'$'}booking, seats: ${'$'}seats, prices: ${'$'}prices, spotHolderKey: ${'$'}spotHolderKey, ageRuleAccepted: ${'$'}ageRuleAccepted, releasing: ${'$'}releasing) {
             added
+            released
             purchase { id }
             checkoutSession { clientSecret stripeAccountId }
             errors { field message }
@@ -632,6 +634,11 @@ data class SeatAdditionQuote(
     val tax: Int,
     /** [tax] by jurisdiction with its rate: GST (5%), QST (9.975%). */
     val taxBreakdown: List<TaxLine> = emptyList(),
+    /**
+     * How many of the credits the places given back in the same change return are spent on
+     * these: they never reach the pass, so the sheet doesn't call them "back".
+     */
+    val creditsFromReleasing: Int = 0,
 ) {
     data class Line(
         val name: String,
@@ -648,6 +655,20 @@ data class SeatAdditionQuote(
     data class TaxLine(val jurisdiction: String, val amount: Int, val ratePartsPerMillion: Int)
 }
 
+/**
+ * What the marked places return, split into the credits the places added in the same change
+ * spend ([SeatAdditionQuote.creditsFromReleasing]) and what goes back on the pass. Only a change
+ * that adds and gives back at once spends any of it.
+ */
+data class ReleaseCredits(val back: Int, val covering: Int) {
+    companion object {
+        fun split(restored: Int, fromReleasing: Int, combined: Boolean): ReleaseCredits {
+            val covering = if (combined) fromReleasing.coerceAtLeast(0).coerceAtMost(restored.coerceAtLeast(0)) else 0
+            return ReleaseCredits((restored - covering).coerceAtLeast(0), covering)
+        }
+    }
+}
+
 data class SeatReleaseQuote(
     val refundAmount: Int,
     val balanceReleased: Int,
@@ -662,9 +683,14 @@ data class SeatReleaseQuote(
 data class RefundShare(val amount: Int, val source: String, val cardBrand: String?, val cardLast4: String?, val giftCardCode: String? = null)
 
 sealed interface SeatAddition {
-    data object Added : SeatAddition
+    /**
+     * Added now. [released] is how many of the marked places went first, because their credit
+     * paid for these; 0 when the caller still gives them back.
+     */
+    data class Added(val released: Int = 0) : SeatAddition
     data class NeedsPayment(val clientSecret: String, val stripeAccountId: String?, val purchaseId: Id) : SeatAddition
-    data class Failed(val message: String) : SeatAddition
+    /** Refused. [released] as on [Added]: given back first, and the places then refused. */
+    data class Failed(val message: String, val released: Int = 0) : SeatAddition
 }
 
 data class AlertStaff(val id: Id, val name: String, val imageUrl: String?)
@@ -726,7 +752,13 @@ sealed interface AlertSave {
 
 @Serializable private class BmNoVars
 @Serializable internal data class BmBookingIdVars(val booking: Id)
-@Serializable internal data class BmAdditionPreviewVars(val booking: Id, val seats: Int, val prices: List<PriceQuantity>? = null)
+@Serializable internal data class BmAdditionPreviewVars(
+    val booking: Id,
+    val seats: Int,
+    val prices: List<PriceQuantity>? = null,
+    /** The places the same change gives back, whose credit can pay for these. */
+    val releasing: List<Id>? = null,
+)
 @Serializable internal data class BmReleasePreviewVars(val booking: Id, val seats: List<Id>)
 @Serializable internal data class BmAddSeatsVars(
     val booking: Id,
@@ -736,6 +768,8 @@ sealed interface AlertSave {
     val spotHolderKey: String? = null,
     /** The buyer's confirmation of the door age rule, when the session has one. */
     val ageRuleAccepted: Boolean? = null,
+    /** The marked places this change gives back. See `SeatAddition.Added.released`. */
+    val releasing: List<Id>? = null,
 )
 @Serializable internal data class BmPurchaseVars(val purchase: Id)
 @Serializable internal data class BmCancelSeatsVars(val booking: Id, val seats: List<Id>)
@@ -854,6 +888,7 @@ sealed interface AlertSave {
         val lines: List<Line> = emptyList(),
         val tax: Int = 0,
         val taxBreakdown: List<TaxLine> = emptyList(),
+        val creditsFromReleasing: Int = 0,
     )
     @Serializable data class Line(
         val name: String,
@@ -882,6 +917,7 @@ sealed interface AlertSave {
 
 @Serializable internal data class BmAddSeatsData(val addBookingSeats: Payload) {
     @Serializable data class Payload(
+        val released: Int = 0,
         val purchase: BmWireRef? = null,
         val checkoutSession: Session? = null,
         val errors: List<OperationError> = emptyList(),
@@ -1080,11 +1116,11 @@ class BookingManagementRepository(private val client: GraphQlClient) {
         return targets.sortedBy { if (it.existingReview == null) 0 else 1 }
     }
 
-    suspend fun additionQuote(booking: Id, seats: Int, prices: List<PriceCount>?): SeatAdditionQuote? {
+    suspend fun additionQuote(booking: Id, seats: Int, prices: List<PriceCount>?, releasing: List<Id>? = null): SeatAdditionQuote? {
         val data: BmAdditionPreviewData = client.execute(
             BM.ADDITION_PREVIEW_NAME,
             BM.ADDITION_PREVIEW,
-            BmAdditionPreviewVars(booking, seats, prices?.map { PriceQuantity(it.price, it.quantity, it.spots) }),
+            BmAdditionPreviewVars(booking, seats, prices?.map { PriceQuantity(it.price, it.quantity, it.spots) }, releasing),
         )
         val p = data.me?.booking?.seatAdditionPreview ?: return null
         return SeatAdditionQuote(
@@ -1095,6 +1131,7 @@ class BookingManagementRepository(private val client: GraphQlClient) {
             p.lines.map { SeatAdditionQuote.Line(it.name, it.quantity, it.amount, it.unitAmount, it.feeAmount, it.feeName) },
             p.tax,
             p.taxBreakdown.map { SeatAdditionQuote.TaxLine(it.jurisdiction, it.amount, it.ratePartsPerMillion) },
+            p.creditsFromReleasing,
         )
     }
 
@@ -1110,15 +1147,22 @@ class BookingManagementRepository(private val client: GraphQlClient) {
         )
     }
 
-    suspend fun addSeats(booking: Id, seats: Int, prices: List<PriceCount>?, spotHolderKey: String? = null, ageRuleAccepted: Boolean? = null): SeatAddition {
+    suspend fun addSeats(
+        booking: Id,
+        seats: Int,
+        prices: List<PriceCount>?,
+        spotHolderKey: String? = null,
+        ageRuleAccepted: Boolean? = null,
+        releasing: List<Id>? = null,
+    ): SeatAddition {
         val data: BmAddSeatsData = client.execute(
             BM.ADD_SEATS_NAME,
             BM.ADD_SEATS,
-            BmAddSeatsVars(booking, seats, prices?.map { PriceQuantity(it.price, it.quantity, it.spots) }, spotHolderKey, ageRuleAccepted),
+            BmAddSeatsVars(booking, seats, prices?.map { PriceQuantity(it.price, it.quantity, it.spots) }, spotHolderKey, ageRuleAccepted, releasing),
         )
         val payload = data.addBookingSeats
-        payload.errors.message()?.let { return SeatAddition.Failed(it) }
-        val session = payload.checkoutSession ?: return SeatAddition.Added
+        payload.errors.message()?.let { return SeatAddition.Failed(it, payload.released) }
+        val session = payload.checkoutSession ?: return SeatAddition.Added(payload.released)
         val purchase = payload.purchase?.id ?: return SeatAddition.Failed("")
         return SeatAddition.NeedsPayment(session.clientSecret, session.stripeAccountId, purchase)
     }
@@ -1357,14 +1401,15 @@ class BookingManagementRepository(private val client: GraphQlClient) {
 
 /** How adding places to a booking ended. */
 sealed interface PlacesAdded {
-    data object Added : PlacesAdded
+    /** Added. [released] as on [SeatAddition.Added]. */
+    data class Added(val released: Int = 0) : PlacesAdded
     data object Canceled : PlacesAdded
 
     /** The order owes money, and the business takes no card payment in the app. */
     data object PaymentsUnavailable : PlacesAdded
 
-    /** Refused or failed; [message] is the server's own words, or null. */
-    data class Failed(val message: String?) : PlacesAdded
+    /** Refused or failed; [message] is the server's own words, or null. [released] as on [Added]. */
+    data class Failed(val message: String?, val released: Int = 0) : PlacesAdded
 }
 
 /**
@@ -1385,8 +1430,8 @@ suspend fun addPlaces(
     remember: (Id?) -> Unit,
 ): PlacesAdded {
     val purchase = paidPurchase ?: when (val result = add()) {
-        is SeatAddition.Failed -> return PlacesAdded.Failed(result.message.ifBlank { null })
-        SeatAddition.Added -> return PlacesAdded.Added
+        is SeatAddition.Failed -> return PlacesAdded.Failed(result.message.ifBlank { null }, result.released)
+        is SeatAddition.Added -> return PlacesAdded.Added(result.released)
         is SeatAddition.NeedsPayment -> {
             val key = publishableKey ?: return PlacesAdded.PaymentsUnavailable
             when (pay(result.clientSecret, key, result.stripeAccountId)) {
@@ -1398,5 +1443,5 @@ suspend fun addPlaces(
     }
     complete(purchase)?.let { return PlacesAdded.Failed(it) }
     remember(null)
-    return PlacesAdded.Added
+    return PlacesAdded.Added()
 }

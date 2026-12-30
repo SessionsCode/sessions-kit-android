@@ -259,6 +259,11 @@
     <string name="session_booking_party_add_ticket">Añadir otra entrada</string>
     <string name="manage_update_no_charge">Sin cargo</string>
     <string name="manage_update_back">%1$s de vuelta</string>
+    <!-- The bar's figure when the credit the marked places return pays for the places added in the same change, and nothing reaches the pass. -->
+    <string name="manage_update_covered">Cubierto por tu pase</string>
+    <!-- The new places' detail in that case: one credit, then more than one. -->
+    <string name="manage_update_covered_by_releasing_one">Pagado con el crédito del lugar que devuelves</string>
+    <string name="manage_update_covered_by_releasing_other">Pagado con los créditos de los lugares que devuelves</string>
     <!-- Under a seated show's ticket types while an agent's quote waits for its seats. %2$s names the bands ("2× Adult, 1× Student & senior"). -->
     <plurals name="session_booking_seat_quote">
         <item quantity="one">Tu primer asiento: %2$s</item>

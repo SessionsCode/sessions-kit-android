@@ -31,9 +31,11 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -89,6 +91,34 @@ class ToastCenter {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var dismissJob: Job? = null
 
+    /**
+     * Every [ToastLayer] on screen for this center, oldest first. A modal
+     * sheet is a window of its own above the app's, so a toast drawn at the
+     * root sits under the sheet and its scrim; each sheet draws a layer too
+     * ([SessionsModalBottomSheet]), and only the newest, the frontmost,
+     * shows the toast.
+     */
+    private val layers = mutableStateListOf<Any>()
+
+    /** The toast whose haptic has played, so a layer taking over doesn't play it again. */
+    private var buzzed: String? = null
+
+    internal fun attach(layer: Any) {
+        layers.add(layer)
+    }
+
+    internal fun detach(layer: Any) {
+        layers.remove(layer)
+    }
+
+    internal fun isFront(layer: Any) = layers.lastOrNull().let { it == null || it === layer }
+
+    internal fun claimHaptic(toast: Toast): Boolean {
+        if (buzzed == toast.id) return false
+        buzzed = toast.id
+        return true
+    }
+
     fun show(toast: Toast) {
         current = toast
         dismissJob?.cancel()
@@ -131,12 +161,29 @@ fun ToastHost(center: ToastCenter = remember { ToastCenter() }, content: @Compos
 /**
  * The toasts [center] shows, stacked at the top of [modifier]'s box: what
  * [ToastHost] draws over its content. Sessions Kit draws it over its
- * provider's content without [ToastHost]'s fill.
+ * provider's content without [ToastHost]'s fill. With several layers on
+ * screen for one center (the root's, and one in each open sheet), only the
+ * one composed last draws, so a toast shows once, in front.
  */
 @Composable
-fun ToastLayer(center: ToastCenter, modifier: Modifier) {
+fun ToastLayer(center: ToastCenter, modifier: Modifier) = ToastLayer(center, modifier, active = true)
+
+/**
+ * [ToastLayer], which stands aside while [active] is false: it stays composed,
+ * so a toast it is showing animates out, but it is no longer a layer the
+ * toast can show in. A sheet passes false from the moment it starts to hide,
+ * so the layer under it takes the toast then, instead of the toast riding
+ * down with the sheet and sliding in a second time once the sheet is gone.
+ */
+@Composable
+internal fun ToastLayer(center: ToastCenter, modifier: Modifier, active: Boolean) {
     val reduceMotion = rememberReduceMotion()
-    val toast = center.current
+    val layer = remember { Any() }
+    DisposableEffect(center, active) {
+        if (active) center.attach(layer)
+        onDispose { center.detach(layer) }
+    }
+    val toast = center.current?.takeIf { active && center.isFront(layer) }
     // Keep the last toast while it animates out.
     val last = remember { arrayOf<Toast?>(null) }
     if (toast != null) last[0] = toast
@@ -146,6 +193,7 @@ fun ToastLayer(center: ToastCenter, modifier: Modifier) {
     val view = LocalView.current
     LaunchedEffect(toast?.id) {
         val shown = toast ?: return@LaunchedEffect
+        if (!center.claimHaptic(shown)) return@LaunchedEffect
         val constant = when (shown.tone) {
             Toast.Tone.Positive ->
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) HapticFeedbackConstants.CONFIRM

@@ -3,13 +3,11 @@ package website.sessions.core.design
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -33,26 +31,16 @@ fun ScheduleTimeColumn(
 ) {
     val brand = LocalBrandTheme.current
     Column(modifier.width(scheduleTimeColumnWidth()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(
-            start,
-            style = ScheduleTimeStart,
-            color = tint,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Clip,
-        )
+        // Each shrinks a little (to 3/4, iPhone's `minimumScaleFactor(0.75)`) before it would be
+        // cut: "11:00 a.m." in Spanish is wider than the column at any size.
+        AutoShrinkText(start, ScheduleTimeStart, tint, minScale = TimeMinScale)
         if (end != null) {
-            Text(
-                end,
-                style = SessionsType.caption,
-                color = brand.surfacePrimaryTextSubdued,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Clip,
-            )
+            AutoShrinkText(end, SessionsType.caption, brand.surfacePrimaryTextSubdued, minScale = TimeMinScale)
         }
     }
 }
+
+private const val TimeMinScale = 0.75f
 
 /** The iPhone's `.subheadline.weight(.bold)`. */
 private val ScheduleTimeStart = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold)

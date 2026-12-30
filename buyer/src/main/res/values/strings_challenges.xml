@@ -6,7 +6,7 @@
     <string name="challenges_eyebrow">Challenge</string>
     <string name="challenges_leaderboard_heading">Leaderboard</string>
     <string name="challenges_leaderboard_anonymous">Anonymous</string>
-    <string name="challenges_leaderboard_complete">Complete</string>
+    <string name="challenges_leaderboard_complete">Completed</string>
     <string name="challenges_leaderboard_you">You</string>
     <string name="challenges_rank">Rank %d</string>
     <string name="challenges_join_title">Join challenge</string>
@@ -19,7 +19,7 @@
     <string name="challenges_error_description">Please try again. If the issue keeps happening, let us know.</string>
     <string name="challenges_retry">Retry</string>
     <string name="challenges_finished_rank_and_date">Finished #%1$d · %2$s</string>
-    <string name="challenges_finished_date">Finished %s</string>
+    <string name="challenges_finished_date">Completed %s</string>
     <string name="challenges_date_range">%1$s — %2$s</string>
     <string name="challenges_celebration_heading">Challenge complete</string>
     <string name="challenges_celebration_heading_first">You finished first</string>

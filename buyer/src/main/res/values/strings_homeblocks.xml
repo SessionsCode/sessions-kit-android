@@ -79,7 +79,7 @@
     <!-- Challenges -->
     <string name="homeblocks_challenge_board_title">Challenge leaderboard</string>
     <string name="homeblocks_challenges_title">Challenges</string>
-    <string name="homeblocks_challenge_done">Done</string>
+    <string name="homeblocks_challenge_done">Completed</string>
     <string name="homeblocks_challenge_join">Join the challenge</string>
     <string name="homeblocks_challenge_view">View challenge</string>
     <string name="homeblocks_challenge_view_details">View challenge details</string>

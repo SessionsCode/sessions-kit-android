@@ -15,10 +15,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Error
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,6 +33,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -47,6 +50,7 @@ import website.sessions.core.design.SessionsCard
 import website.sessions.core.design.SessionsType
 import website.sessions.core.design.SkeletonText
 import website.sessions.core.design.Spacing
+import website.sessions.core.design.spelledOutCode
 import website.sessions.core.model.Id
 import website.sessions.buyer.data.BalancePayment
 import website.sessions.buyer.data.OutstandingOrderDto
@@ -79,7 +83,12 @@ fun balancePayment(container: AppContainer, context: Context, checkout: StripeCh
         BalancePayment.PreferencesConfirmedStore(context, container.build.storagePrefix),
     )
 
-fun formatMoney(cents: Int, currency: String): String = Money.format(cents, currency, Money.Precision.Trimmed)
+/**
+ * A receipt or balance amount: always two places ("$50.00"), as iPhone's
+ * `PurchaseReceiptSection.money` and the web's receipt show it, and as
+ * `Money.Precision.Cents` says every buyer-facing price is.
+ */
+fun formatMoney(cents: Int, currency: String): String = Money.format(cents, currency)
 
 /**
  * The receipt for the order behind entitlement [entitlementId]: lines,
@@ -161,15 +170,30 @@ fun ReceiptSection(
                 }
                 Divider()
                 Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.md, vertical = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.acct_receipt_confirmation), style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued, modifier = Modifier.weight(1f))
-                    Text(order.confirmationCode, style = SessionsType.rowSubtitle.copy(fontFamily = FontFamily.Monospace), color = brand.surfacePrimaryText)
+                    val label = stringResource(R.string.acct_receipt_confirmation)
+                    // Read as one stop, the code a character at a time ("E 0 Y 5 - Z M 3 S"), as the gift card
+                    // code's row and ConfirmationCodeChip read theirs — never as a word.
+                    val spelled = remember(order.confirmationCode) { spelledOutCode(order.confirmationCode) }
+                    Row(
+                        Modifier.weight(1f).semantics(mergeDescendants = true) { contentDescription = "$label, $spelled" },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(label, style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued, modifier = Modifier.weight(1f))
+                        Text(order.confirmationCode, style = SessionsType.rowSubtitle.copy(fontFamily = FontFamily.Monospace), color = brand.surfacePrimaryText)
+                    }
                     val copied = stringResource(R.string.acct_common_copied)
                     IconButton(onClick = {
                         context.getSystemService(ClipboardManager::class.java)
                             ?.setPrimaryClip(ClipData.newPlainText("code", order.confirmationCode))
                         onNotice(AccountNotice(copied))
                     }) {
-                        Icon(Icons.Default.ContentCopy, contentDescription = stringResource(R.string.acct_common_copy), tint = brand.accentText)
+                        // The sheet's other copy buttons (a gift card's GiftCardCodeRow above it): one glyph, one size.
+                        Icon(
+                            Icons.Outlined.ContentCopy,
+                            contentDescription = stringResource(R.string.booking_confirmation_code_copy),
+                            tint = brand.accentText,
+                            modifier = Modifier.size(20.dp),
+                        )
                     }
                 }
             }

@@ -126,9 +126,16 @@ fun BusinessHomeTopBar(
                 }
             },
             actions = actions,
-            windowInsets = WindowInsets(top = statusBarInset),
+            // The status bar's height as padding, not as `windowInsets`: the app's NavHost consumes
+            // the system bars it pads for, and a TopAppBar's insets subtract what an ancestor
+            // consumed, so `WindowInsets(top = …)` came to nothing and the bar sat under the clock.
+            // The container is painted behind the padding, so it still runs up under the clock.
+            windowInsets = WindowInsets(0, 0, 0, 0),
+            modifier = Modifier
+                .background(brand.surfacePrimaryBackground.copy(alpha = progress))
+                .padding(top = statusBarInset),
             colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = brand.surfacePrimaryBackground.copy(alpha = progress),
+                containerColor = Color.Transparent,
                 titleContentColor = brand.surfacePrimaryText,
                 navigationIconContentColor = brand.surfacePrimaryText,
                 actionIconContentColor = brand.surfacePrimaryText,

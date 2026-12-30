@@ -93,6 +93,8 @@ fun CheckoutPaymentSection(
     /** [options] holds the card's form inside the card's row, so it isn't drawn under the list. */
     cardFormInOptions: Boolean = false,
     /** Last in the card's row, under its form (the codes). */
+    /** The card's form in its row: false while nothing is left for the card to charge (a gift card paying the whole order), leaving [cardExtra]. */
+    showsCardForm: Boolean = true,
     cardExtra: (@Composable () -> Unit)? = null,
     /**
      * False: the sheet's own heading already says Payment and carries the Test mode tag (a session's
@@ -112,7 +114,7 @@ fun CheckoutPaymentSection(
                     tagsTestMode = tags,
                     details = {
                         Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                            CardPaymentDetails(testMode, testCard, onTestCardChange, enabled)
+                            if (showsCardForm) CardPaymentDetails(testMode, testCard, onTestCardChange, enabled)
                             cardExtra?.invoke()
                         }
                     },

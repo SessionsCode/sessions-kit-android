@@ -14,7 +14,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -23,7 +22,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -55,10 +53,7 @@ import website.sessions.buyer.ui.products.ProductsScreen
 import website.sessions.buyer.ui.schedule.ScheduleScreen
 import website.sessions.core.design.LocalBackClosesSheet
 import website.sessions.core.design.LocalBrandTheme
-import website.sessions.core.design.LocalToastCenter
 import website.sessions.core.design.SessionsModalBottomSheet
-import website.sessions.core.design.ToastCenter
-import website.sessions.core.design.ToastLayer
 import website.sessions.core.design.brandSheetShape
 import java.time.Instant
 
@@ -226,8 +221,8 @@ internal fun KitSheets(scope: KitScope) {
 /**
  * [route] in a sheet over the app, with everything it pushes stacked inside
  * it (each with its back arrow; the first screen's back is the sheet's X).
- * Toasts raised in it draw in it, and one still up as it closes carries on
- * over the app.
+ * Toasts raised in it draw in it ([SessionsModalBottomSheet] draws the app's
+ * toasts in front), and one still up as it closes carries on over the app.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -235,9 +230,6 @@ internal fun KitRouteSheet(scope: KitScope, theme: SessionsTheme, route: String,
     val brand = LocalBrandTheme.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val coroutines = rememberCoroutineScope()
-    val appToasts = LocalToastCenter.current
-    val toasts = remember { ToastCenter() }
-    DisposableEffect(Unit) { onDispose { toasts.current?.let(appToasts::show) } }
     val close: () -> Unit = {
         coroutines.launch { sheetState.hide() }.invokeOnCompletion { onDismissed() }
     }
@@ -253,7 +245,7 @@ internal fun KitRouteSheet(scope: KitScope, theme: SessionsTheme, route: String,
         var firstEntry by rememberSaveable { mutableStateOf<String?>(null) }
         // A sign-in raised in here wears this sheet's theme.
         LaunchedEffect(theme) { scope.presenter.focusTheme = theme }
-        CompositionLocalProvider(LocalScreenChrome provides ScreenChrome.Bar, LocalToastCenter provides toasts) {
+        CompositionLocalProvider(LocalScreenChrome provides ScreenChrome.Bar) {
             Box(Modifier.fillMaxSize().focusesTheme(scope.presenter, theme)) {
                 NavHost(
                     navController = nav,
@@ -296,7 +288,6 @@ internal fun KitRouteSheet(scope: KitScope, theme: SessionsTheme, route: String,
                     }
                     ignoredRoutes.forEach { presenting(it) }
                 }
-                ToastLayer(toasts, Modifier.align(Alignment.TopCenter))
             }
         }
     }

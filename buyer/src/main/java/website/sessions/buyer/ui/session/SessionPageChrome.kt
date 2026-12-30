@@ -711,7 +711,10 @@ internal fun SessionPageBar(
                 alertOffer?.let { SessionMoreMenu(it, onShare, shareLabel) }
                 if (onShare != null) SessionBarButton(SessionShareIcon, shareLabel, onShare)
             },
-            windowInsets = WindowInsets(top = statusBarInset),
+            // The status bar's height as padding, not as `windowInsets`, which subtract what the
+            // app's NavHost already consumed and so came to nothing: the bar sat under the clock.
+            windowInsets = WindowInsets(0, 0, 0, 0),
+            modifier = Modifier.padding(top = statusBarInset),
             colors = TopAppBarDefaults.topAppBarColors(
                 containerColor = Color.Transparent,
                 scrolledContainerColor = Color.Transparent,

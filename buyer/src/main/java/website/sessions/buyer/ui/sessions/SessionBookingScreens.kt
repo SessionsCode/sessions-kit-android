@@ -458,6 +458,11 @@ internal fun feeNameInSentence(name: String): String {
 @Composable
 private fun money(subunits: Int) = Money.formatOrFree(subunits, stringResource(R.string.common_free), businessCurrency())
 
+/** A bar's amount: "Free" for nothing due, but $0.00 when a gift card pays it all, under its line. */
+@Composable
+private fun barMoney(s: SessionBookingViewModel.State, subunits: Int) =
+    if (s.giftCardPaysInFull) Money.format(subunits, businessCurrency()) else money(subunits)
+
 @Composable
 private fun ticketsLabel(count: Int) = pluralStringResource(R.plurals.session_booking_tickets, count, count)
 
@@ -871,11 +876,28 @@ class SessionBookingViewModel(
         /** What a pass or membership checkout charges: the quote once it lands, the fee alone until then. */
         val creditAmountDue: Int get() = currentQuote?.total ?: passFeeCents
 
-        /** What Pay charges now: the quote once it lands, the local price until then. */
+        /**
+         * What the gift card code applied from its sheet takes off, as the quote credits it: never
+         * more than the total, and 0 without one or while anything but the card pays. The quote's
+         * `total` never takes a gift card off; its credits say what the card covers.
+         */
+        val appliedGiftCardCredit: Int
+            get() = currentQuote?.takeIf { paysByCard && giftCardCode.isNotBlank() }
+                ?.let { minOf(it.giftCardTotal, it.total).coerceAtLeast(0) } ?: 0
+
+        /**
+         * What the gift card the order spends takes off it, as the summary's gift card line says:
+         * the held card while it pays, else the code applied from its sheet. 0 without either.
+         */
+        val giftCardCovered: Int
+            get() = giftCardSplit?.takeIf { paysWithGiftCard }?.covered ?: appliedGiftCardCredit
+
+        /** What Pay charges now: the quote once it lands, past any gift card; the local price until then. */
         val amountDue: Int
             get() = buyingPass?.let { pass -> buyingPassQuote?.amountDue ?: pass.effectivePrice }
                 ?: giftCardSplit?.takeIf { paysWithGiftCard }?.remainder
-                ?: shownQuote?.total ?: if (spendingCreditId != null) creditAmountDue else subtotal + (tipAmount ?: 0) + (donationAmount ?: 0)
+                ?: shownQuote?.let { it.total - appliedGiftCardCredit }
+                ?: if (spendingCreditId != null) creditAmountDue else subtotal + (tipAmount ?: 0) + (donationAmount ?: 0)
         val joinsWaitlist get() = detail.joinsWaitlist(attendee, soldOutAtPay)
 
         /**
@@ -886,16 +908,14 @@ class SessionBookingViewModel(
         val barAmount: Int
             get() = when {
                 detail.ticketTypes.isNotEmpty() && tickets.partySize == 0 -> 0
-                else -> payBarAmount
+                else -> amountDue
             }
 
         /**
-         * What the checkout bar says Pay comes to: [amountDue], except that a gift card paying it all
-         * shows the order total it spends, never "Free" — the web's and iPhone's bar. Short of the
-         * total it is what the card is charged.
+         * A gift card pays the whole order: the checkout reads as a free one does (no card form,
+         * Book), except that what is due says $0.00 under the gift card line rather than "Free".
          */
-        val payBarAmount: Int
-            get() = giftCardSplit?.takeIf { paysWithGiftCard && it.remainder == 0 && it.covered > 0 }?.covered ?: amountDue
+        val giftCardPaysInFull: Boolean get() = giftCardCovered > 0 && amountDue == 0
 
         /**
          * The minimum age this checkout asks the buyer to confirm, or null: only a session with a
@@ -3253,7 +3273,7 @@ private fun BookingContinueBar(
                     },
                     // What is due, as the summary would total it: Free on a covering pass. Nothing picked isn't "Free".
                     // Places a pass pays for are credits, never a dollar figure.
-                    value = credit ?: if (detail.ticketTypes.isEmpty()) money(s.barAmount) else Money.format(s.barAmount, businessCurrency()),
+                    value = credit ?: if (detail.ticketTypes.isEmpty()) barMoney(s, s.barAmount) else Money.format(s.barAmount, businessCurrency()),
                     open = summaryOpen,
                     onToggle = onSummary,
                     enabled = opens,
@@ -5322,7 +5342,7 @@ private fun SessionCheckoutContent(
                         // rule 7) — with, buying a pass to book with, the pass under it.
                         label = heldPlacesLabel(s.detail, maxOf(1, s.places)),
                         detail = s.buyingPass?.name,
-                        value = credit ?: money(s.payBarAmount),
+                        value = credit ?: barMoney(s, s.amountDue),
                         open = summaryOpen,
                         onToggle = { summaryOpen = !summaryOpen },
                         onClickLabel = stringResource(R.string.session_booking_order_summary),
@@ -5602,7 +5622,9 @@ private fun SessionCheckoutContent(
                                     cardBrand = if (testMode) testCard.brand else null,
                                     details = {
                                         Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                                            CardPaymentDetails(testMode, testCard, { testCard = it })
+                                            // A gift card code paying it all leaves the card nothing
+                                            // to charge: no card form, as a free order has none.
+                                            if (!s.giftCardPaysInFull) CardPaymentDetails(testMode, testCard, { testCard = it })
                                             if (showsCodes) codes()
                                         }
                                     },
@@ -5616,6 +5638,7 @@ private fun SessionCheckoutContent(
                             headingTag = testTagPlace == CheckoutTestTagPlace.PaymentHeading,
                             testCard = testCard,
                             onTestCardChange = { testCard = it },
+                            showsCardForm = !s.giftCardPaysInFull,
                             cardExtra = codes.takeIf { showsCodes },
                         )
                     }
@@ -6487,26 +6510,36 @@ private fun PaymentSummary(
                 if (quote.tipTotal > 0) TotalRow(stringResource(R.string.session_booking_tip), quote.tipTotal)
                 if (quote.donationTotal > 0) TotalRow(stringResource(R.string.session_booking_donation_line), quote.donationTotal)
                 GiftCardLine(s)
-                TotalRow(total, if (s.paysWithGiftCard) s.amountDue else quote.total, strong = true, value = credits)
+                TotalRow(total, if (s.paysWithGiftCard || s.appliedGiftCardCredit > 0) s.amountDue else quote.total, strong = true, value = credits ?: nothingDueAfterGiftCard(s))
             }
             // Nothing, or the per-ticket fee the pass leaves to the card until its quote (with
             // the fee's tax) lands.
             s.creditId != null -> TotalRow(total, s.creditAmountDue, strong = true, value = credits)
             s.paysWithGiftCard -> {
                 GiftCardLine(s)
-                TotalRow(total, s.amountDue, strong = true)
+                TotalRow(total, s.amountDue, strong = true, value = nothingDueAfterGiftCard(s))
             }
             else -> TotalRow(total, s.subtotal + (s.tipAmount ?: 0) + (s.donationAmount ?: 0), strong = true)
         }
     }
 }
 
-/** What the held gift card takes off the order, while it pays: the summary's gift card line. */
+/**
+ * What the gift card takes off the order — the held card while it pays, or the code applied from
+ * its sheet: the summary's gift card line.
+ */
 @Composable
 private fun GiftCardLine(s: SessionBookingViewModel.State) {
-    val covered = s.giftCardSplit?.takeIf { s.paysWithGiftCard }?.covered ?: return
-    if (covered > 0) TotalRow(stringResource(R.string.checkout_gift_card), -covered)
+    if (s.giftCardCovered > 0) TotalRow(stringResource(R.string.checkout_gift_card), -s.giftCardCovered)
 }
+
+/**
+ * "$0.00" rather than "Free" when a gift card pays the whole order: it is paid for, under the gift card
+ * line — the web's and iPhone's amount due. Null otherwise.
+ */
+@Composable
+private fun nothingDueAfterGiftCard(s: SessionBookingViewModel.State): String? =
+    if (s.giftCardPaysInFull) Money.format(0, businessCurrency()) else null
 
 /** "•••• 32J4 · $50.00 available", or "•••• 32J4 · Pays $40.00, $59.00 by card" when it falls short. */
 @Composable
@@ -7026,6 +7059,9 @@ private fun OrderSummaryBlock(
             if (quote.tipTotal > 0) add(stringResource(R.string.session_booking_tip) to quote.tipTotal)
             if (quote.donationTotal > 0) add(stringResource(R.string.session_booking_donation_line) to quote.donationTotal)
         }
+        // What the gift card takes off — the held card while it pays, or the code applied from its
+        // sheet — after tip and donation, as iPhone's tray lists it.
+        if (pass == null && s.giftCardCovered > 0) add(stringResource(R.string.checkout_gift_card) to -s.giftCardCovered)
     }
     val subtotal = if (pass != null) s.buyingPassQuote?.subtotal else quote?.subtotal
     val adjustments = if (changes.isEmpty() || subtotal == null) changes else listOf(subtotalLabel to subtotal) + changes
@@ -7093,7 +7129,7 @@ private fun OrderSummaryBlock(
         // pass settles alone ends on the pass's "1 crédit", as on web and iPhone.
         if (showsTotal && s.amountDue > 0) {
             {
-                SummaryTotalLine(stringResource(R.string.session_booking_total), creditTotal(s) ?: money(s.payBarAmount))
+                SummaryTotalLine(stringResource(R.string.session_booking_total), creditTotal(s) ?: money(s.amountDue))
             }
         } else {
             null

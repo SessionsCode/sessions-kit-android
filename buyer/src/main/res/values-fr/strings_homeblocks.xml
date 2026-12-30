@@ -84,7 +84,7 @@
     <string name="homeblocks_challenge_empty_caption">Soyez le premier au classement !</string>
     <string name="homeblocks_challenge_anonymous">Anonyme</string>
     <string name="homeblocks_challenge_you">Vous</string>
-    <string name="homeblocks_challenge_complete">Défi terminé</string>
+    <string name="homeblocks_challenge_complete">Défi réussi</string>
     <string name="homeblocks_challenge_date_range">%1$s — %2$s</string>
     <plurals name="homeblocks_challenge_participants">
         <item quantity="one">%1$d participant</item>

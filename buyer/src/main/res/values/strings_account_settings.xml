@@ -33,7 +33,6 @@
     <string name="acct_common_actions_for">Actions for %1$s</string>
     <string name="acct_common_cancel">Cancel</string>
     <string name="acct_common_copied">Copied to clipboard</string>
-    <string name="acct_common_copy">Copy</string>
     <string name="acct_common_dates_today">Today</string>
     <string name="acct_common_dates_yesterday">Yesterday</string>
     <string name="acct_common_done">Done</string>

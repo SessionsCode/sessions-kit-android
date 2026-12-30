@@ -1,6 +1,7 @@
 package website.sessions.core.design
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,6 +12,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalBottomSheetDefaults
 import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.SheetState
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -26,6 +28,11 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
  * sheet) ran its drag handle up under the clock; every Sessions sheet goes
  * through here so none does. Same parameters as Material's, for the ones the
  * apps set.
+ *
+ * The sheet is a window of its own, above the app's, so the root's toasts
+ * ([ToastHost]) would draw under it and its scrim: a "Copied" from a Copy
+ * button on the sheet landed behind it. The sheet draws the app's toasts at
+ * its own top instead, and the root's layer stands aside while it's open.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -73,6 +80,7 @@ fun SessionsModalBottomSheet(
                         color = dragHandleOverContent,
                     )
                 }
+                SheetToasts(sheetState)
             }
         }
         return
@@ -89,8 +97,31 @@ fun SessionsModalBottomSheet(
         } else {
             null
         },
-        content = content,
-    )
+    ) {
+        Box(Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth(), content = content)
+            SheetToasts(sheetState)
+        }
+    }
+}
+
+/**
+ * The app's toasts at the top of a sheet, over its content: laid over the
+ * content's own box, so a toast never changes the sheet's height. Once the
+ * sheet is on its way out (a Done that hides it, a swipe down, the scrim
+ * tapped), the layer under it takes the toast, so one fired as the sheet
+ * closes stays on screen rather than leaving with the sheet.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BoxScope.SheetToasts(sheetState: SheetState) {
+    Box(Modifier.matchParentSize()) {
+        ToastLayer(
+            LocalToastCenter.current,
+            Modifier.align(Alignment.TopCenter),
+            active = sheetState.targetValue != SheetValue.Hidden,
+        )
+    }
 }
 
 /**

@@ -36,8 +36,8 @@
     <string name="challenges_error_heading">Tuvimos un problema al cargar esta página</string>
     <string name="challenges_error_description">Inténtalo de nuevo. Si el problema continúa, avísanos.</string>
     <string name="challenges_retry">Reintentar</string>
-    <string name="challenges_finished_rank_and_date">Terminado en el puesto %1$d · %2$s</string>
-    <string name="challenges_finished_date">Terminado el %s</string>
+    <string name="challenges_finished_rank_and_date">Completado en el puesto %1$d · %2$s</string>
+    <string name="challenges_finished_date">Completado el %s</string>
     <string name="challenges_date_range">%1$s — %2$s</string>
     <string name="challenges_celebration_heading">Reto completado</string>
     <string name="challenges_celebration_heading_first">Terminaste en primer lugar</string>

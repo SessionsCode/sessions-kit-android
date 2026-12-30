@@ -64,13 +64,15 @@ class SessionBookingGiftCardTest {
                   "paymentResolution":{"covered":false,"price":4200,"options":[${options.joinToString(",")}]}}}
             """.trimIndent()
             "PreviewSessionCheckout" -> {
-                // One place a session item: priced at $42 each, no tax. WELCOME takes $5 off and
-                // the OTHER-CODE gift card covers $10.
+                // One place a session item: priced at $42 each, no tax. WELCOME takes $5 off, the
+                // OTHER-CODE gift card covers $10 and WHOLE-CODE up to $50, so all of it. As on the
+                // server, `total` never takes a gift card off: `applied` says what it covers.
                 val subtotal = 4200 * (variables["items"]?.jsonArray?.size ?: 1)
                 val discount = if (variables.code("discountCode") == "WELCOME") 500 else 0
                 val applied = listOfNotNull(
                     """{"kind":"discountCode","amount":500}""".takeIf { discount > 0 },
                     """{"kind":"giftCard","amount":1000}""".takeIf { variables.code("giftCardCode") == "OTHER-CODE" },
+                    """{"kind":"giftCard","amount":${minOf(5000, subtotal - discount)}}""".takeIf { variables.code("giftCardCode") == "WHOLE-CODE" },
                 ).joinToString(",")
                 """{"previewCheckout":{"subtotal":$subtotal,"discountTotal":$discount,"taxTotal":0,"taxBreakdown":[],"tipTotal":0,"donationTotal":0,"total":${subtotal - discount},"taxCalculationId":"tax_1","applied":[$applied],"errors":[]}}"""
             }
@@ -109,9 +111,11 @@ class SessionBookingGiftCardTest {
             assertFalse(vm.s.paysByCard)
             // It covers the class: nothing is left for the card, and the tip rides only the card.
             assertEquals(HeldGiftCardSplit(covered = 4200, remainder = 0), vm.s.giftCardSplit)
+            // The summary's gift card line.
+            assertEquals(4200, vm.s.giftCardCovered)
             assertEquals(0, vm.s.amountDue)
-            // The bar says the order total it spends, never "Free".
-            assertEquals(4200, vm.s.payBarAmount)
+            // The checkout reads as a free one: $0.00 on the bar, no card form.
+            assertTrue(vm.s.giftCardPaysInFull)
             assertNull(vm.s.tipAmount)
         }
     }
@@ -121,6 +125,8 @@ class SessionBookingGiftCardTest {
         main.on {
             assertEquals("e-pass", vm.s.spendingCreditId?.raw)
             assertFalse(vm.s.paysWithGiftCard)
+            // No gift card line while the pass pays.
+            assertEquals(0, vm.s.giftCardCovered)
             // Still offered, second, for the buyer to pick.
             assertEquals("e-gift", vm.s.heldGiftCard?.id?.raw)
             vm.selectGiftCard()
@@ -160,9 +166,10 @@ class SessionBookingGiftCardTest {
             assertEquals(2, vm.s.places)
             assertTrue(vm.s.paysWithGiftCard)
             assertEquals(HeldGiftCardSplit(covered = 5000, remainder = 3400), vm.s.giftCardSplit)
+            assertEquals(5000, vm.s.giftCardCovered)
             assertEquals(3400, vm.s.amountDue)
-            // Short of the order, the bar says what the card is charged.
-            assertEquals(3400, vm.s.payBarAmount)
+            // Short of the order, the card is still charged the rest.
+            assertFalse(vm.s.giftCardPaysInFull)
         }
     }
 
@@ -197,6 +204,33 @@ class SessionBookingGiftCardTest {
             vm.selectGiftCard()
             assertTrue(vm.s.paysWithGiftCard)
             assertEquals("", vm.s.giftCardCode)
+        }
+    }
+
+    @Test fun aGiftCardCodeShortOfTheOrderLeavesTheRestDueOnTheBarAndTheSummary() {
+        val vm = model(server(listOf(card)))
+        assertNull(main.onSuspending { vm.tryCode(CheckoutCodeKind.GiftCard, "OTHER-CODE") })
+        main.eventually("the code is priced") { vm.s.appliedGiftCardCredit > 0 }
+        main.on {
+            assertEquals(1000, vm.s.appliedGiftCardCredit)
+            // The summary's gift card line: the typed code, with no held card picked.
+            assertEquals(1000, vm.s.giftCardCovered)
+            // The card is charged the rest, and the bar says so: never the order's $42.00.
+            assertEquals(3200, vm.s.amountDue)
+            assertFalse(vm.s.giftCardPaysInFull)
+        }
+    }
+
+    @Test fun aGiftCardCodePayingItAllLeavesNothingDueAndTheBarOnTheTotal() {
+        val vm = model(server(listOf(card)))
+        assertNull(main.onSuspending { vm.tryCode(CheckoutCodeKind.GiftCard, "WHOLE-CODE") })
+        main.eventually("the code is priced") { vm.s.appliedGiftCardCredit > 0 }
+        main.on {
+            assertEquals(4200, vm.s.appliedGiftCardCredit)
+            assertEquals(4200, vm.s.giftCardCovered)
+            assertEquals(0, vm.s.amountDue)
+            // The checkout reads as a free one, as a held card's does: $0.00 on the bar.
+            assertTrue(vm.s.giftCardPaysInFull)
         }
     }
 

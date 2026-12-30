@@ -224,23 +224,23 @@
     <string name="session_booking_buy_pass_book_with_it">Votre forfait est dans votre compte. Réservez de nouveau pour l’utiliser.</string>
     <!-- The order summary's pass row: what this booking spends and what it leaves (the web's summaryUsesCredit). -->
     <plurals name="session_booking_summary_uses_credit">
-        <item quantity="one">Utilise 1 crédit · %2$d restants ensuite</item>
-        <item quantity="other">Utilise %1$d crédits · %2$d restants ensuite</item>
+        <item quantity="one">1 crédit sera utilisé · il en restera %2$d</item>
+        <item quantity="other">%1$d crédits seront utilisés · il en restera %2$d</item>
     </plurals>
     <!-- The order summary's pass row when this booking spends what is left (the web's summaryUsesCreditLast). -->
     <plurals name="session_booking_summary_uses_credit_last">
-        <item quantity="one">Utilise votre dernier crédit</item>
-        <item quantity="other">Utilise vos %d derniers crédits</item>
+        <item quantity="one">Votre dernier crédit sera utilisé</item>
+        <item quantity="other">Vos %d derniers crédits seront utilisés</item>
     </plurals>
     <!-- The order summary's row for a membership's counted guest passes (the web's summaryUsesGuestPass). -->
     <plurals name="session_booking_summary_uses_guest_pass">
-        <item quantity="one">Utilise 1 laissez-passer invité · %2$d restants ensuite</item>
-        <item quantity="other">Utilise %1$d laissez-passer invités · %2$d restants ensuite</item>
+        <item quantity="one">1 laissez-passer invité sera utilisé · il en restera %2$d</item>
+        <item quantity="other">%1$d laissez-passer invités seront utilisés · il en restera %2$d</item>
     </plurals>
     <!-- The same when it spends the last of them (the web's summaryUsesGuestPassLast). -->
     <plurals name="session_booking_summary_uses_guest_pass_last">
-        <item quantity="one">Utilise votre dernier laissez-passer invité</item>
-        <item quantity="other">Utilise vos %d derniers laissez-passer invités</item>
+        <item quantity="one">Votre dernier laissez-passer invité sera utilisé</item>
+        <item quantity="other">Vos %d derniers laissez-passer invités seront utilisés</item>
     </plurals>
     <plurals name="session_booking_credit_count">
         <item quantity="one">%d crédit</item>

@@ -21,8 +21,10 @@ class SpotMapPartyPreviewTest {
             spot("2", 1f, 0f).copy(accessible = true),
             spot("3", 2f, 0f).copy(wheelchair = true, accessible = true),
         )
-        val shown = bookedPictureSpots(room, setOf("2"))
-        assertEquals(listOf(SpotMapSpot.State.Unavailable, SpotMapSpot.State.Selected, SpotMapSpot.State.Unavailable), shown.map { it.state })
+        val shown = bookedPictureSpots(room.mapIndexed { i, it -> if (i == 0) it.copy(state = SpotMapSpot.State.Unavailable) else it }, setOf("2"))
+        // The rest in the free seats' tone, taken or not, and unnumbered, as the web's picture draws them.
+        assertEquals(listOf(SpotMapSpot.State.Available, SpotMapSpot.State.Selected, SpotMapSpot.State.Available), shown.map { it.state })
+        assertEquals(listOf("", "2", ""), shown.map { it.number })
         assertTrue(shown.none { it.accessible || it.companion })
         // A wheelchair space is a different kind of place, not a badge: it stays.
         assertTrue(shown[2].wheelchair)
@@ -391,16 +393,5 @@ class SpotMapPartyPreviewTest {
             closeUpView, allFaded, partySeats, 1f,
         )
         assertEquals(1, placed.size)
-    }
-
-    @Test
-    fun aQuietSeatInAFadedEdgeIsKnownSoItsNumberCanBeLeftOut() {
-        val view = MapFrame(4f, 1f, 6f, 3f)
-        val fade = CloseUpFade(left = 1f, right = 0f, top = 0f, bottom = 0f)
-        assertTrue(SpotMapPartyLayout.inFade(4.5f, 2.5f, view, fade))
-        assertFalse(SpotMapPartyLayout.inFade(5.5f, 2.5f, view, fade))
-        // The room's own edge doesn't fade, so a seat there keeps its number.
-        assertFalse(SpotMapPartyLayout.inFade(9.5f, 2.5f, view, fade))
-        assertFalse(SpotMapPartyLayout.inFade(4.5f, 2.5f, view, null))
     }
 }

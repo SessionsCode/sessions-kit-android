@@ -397,20 +397,6 @@ object SpotMapPartyLayout {
         return stops
     }
 
-    /**
-     * Whether a spot at ([x], [y]) sits inside one of the close-up's faded edges. Such a spot, if it
-     * isn't the party's, draws no number: the fade thins its seat, but a dark number stays legible
-     * for longer, and beside a row letter brought in over that edge it read as one label ("F" by
-     * seat 17's "7" read "F7"). The web's picture draws no number on a quiet seat at all.
-     */
-    fun inFade(x: Float, y: Float, view: MapFrame, fade: CloseUpFade?): Boolean {
-        if (fade == null) return false
-        return (fade.left > 0f && x < view.x + fade.left) ||
-            (fade.right > 0f && x > view.x + view.width - fade.right) ||
-            (fade.top > 0f && y < view.y + fade.top) ||
-            (fade.bottom > 0f && y > view.y + view.height - fade.bottom)
-    }
-
     /** How far past a row's end seat its letter sits, in spot pitches: the web's `ROW_LABEL_GAP`. */
     private const val ROW_LABEL_GAP = 0.95f
 
@@ -787,10 +773,7 @@ fun BookedMapCard(
                     // Its own layer, so the fade can thin what's drawn into it and nothing under it.
                     .then(if (fade != null) Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen } else Modifier),
             ) {
-                val drawn = shownSpots.map { spot ->
-                    val quietInFade = bareSpotId(spot.id) !in lit && SpotMapPartyLayout.inFade(spot.x, spot.y, view, fade)
-                    (if (quietInFade) spot.copy(number = "") else spot).withoutNumberUnder(partyOccupants)
-                }
+                val drawn = shownSpots.map { it.withoutNumberUnder(partyOccupants) }
                 draw(drawn, shownStage, shownMarkings, geometry, brand, measurer)
                 if (fade != null) drawCloseUpFade(fade, view, geometry)
             }
@@ -849,14 +832,20 @@ private fun DrawScope.drawCloseUpFade(fade: CloseUpFade, view: MapFrame, geometr
 }
 
 /**
- * The room's spots as a booked picture draws them: the party's ([lit], bare ids) as picked, every
- * other one in one quiet tone, and no step-free or companion badges: they help a person choose a
- * seat, and on a picture of seats already booked they only crowd the faces. A wheelchair space
- * stays a space. The card's own description says who sits where.
+ * The room's spots as a booked picture draws them: the party's ([lit], bare ids) as picked, and
+ * every other one in the free seats' tone with no number, free and taken alike, as the web's
+ * picture draws it (`.Spot_quiet`): once you are booked neither matters, and the room reads in the
+ * colours the picker drew it in. The taken seats' fainter tone sank under the map's ground on a
+ * dark card, and a neighbour's number only competed with the party's. No step-free or companion
+ * badges either: they help a person choose a seat, and on a picture of seats already booked they
+ * only crowd the faces. A wheelchair space stays a space. The card's own description says who sits
+ * where.
  */
 internal fun bookedPictureSpots(spots: List<SpotMapSpot>, lit: Set<String>): List<SpotMapSpot> = spots.map { spot ->
+    val mine = bareSpotId(spot.id) in lit
     spot.copy(
-        state = if (bareSpotId(spot.id) in lit) SpotMapSpot.State.Selected else SpotMapSpot.State.Unavailable,
+        state = if (mine) SpotMapSpot.State.Selected else SpotMapSpot.State.Available,
+        number = if (mine) spot.number else "",
         accessible = false,
         companion = false,
     )

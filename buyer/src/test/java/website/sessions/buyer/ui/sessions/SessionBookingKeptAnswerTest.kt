@@ -62,6 +62,9 @@ class SessionBookingKeptAnswerTest {
         /** The section's seats fail. */
         @Volatile var seatsFail = false
 
+        /** The session's own read fails. */
+        @Volatile var bookingFails = false
+
         private val booking = """
             {"data":{"me":{"managedChildren":[]},"services":null,
              "session":{"id":"s1","name":null,"startAt":"2030-10-25T23:30:00Z","endAt":null,"status":"scheduled",
@@ -97,7 +100,7 @@ class SessionBookingKeptAnswerTest {
             val name = (Json.parseToJsonElement(body).jsonObject["operationName"])?.jsonPrimitive?.content.orEmpty()
             if (name == "SessionBooking" || name == "SessionSectionSpots") hold?.await(5, TimeUnit.SECONDS)
             val (code, payload) = when (name) {
-                "SessionBooking" -> 200 to booking
+                "SessionBooking" -> if (bookingFails) 503 to """{"errors":[{"message":"unavailable"}]}""" else 200 to booking
                 "SessionSectionSpots" -> if (seatsFail) 503 to """{"errors":[{"message":"unavailable"}]}""" else 200 to sectionSeats
                 else -> 200 to """{"data":null}"""
             }
@@ -178,6 +181,11 @@ class SessionBookingKeptAnswerTest {
             // The kept seats are the map's size, not seats to pick.
             vm.toggleSeat(vm.s.seats.first())
             assertTrue(vm.s.heldSeatIds.isEmpty())
+            // Nor is the kept answer something to pay from: its pass may be spent by now. With a seat
+            // held, the kept answer is the one thing Pay waits on.
+            val seated = vm.s.copy(heldSeatIds = listOf(vm.s.seats.first().bareId))
+            assertFalse(seated.canSubmit)
+            assertTrue(seated.copy(fromKeptAnswer = false).canSubmit)
         }
         val keptCredit = onMain { vm.s.creditId }
         server.hold?.countDown()
@@ -218,6 +226,21 @@ class SessionBookingKeptAnswerTest {
             assertFalse(vm.s.seatsFromKeptAnswer)
             assertTrue(vm.s.seats.isEmpty())
         }
+    }
+
+    @Test fun aFreshReadThatFailsDropsTheKeptAnswerForTheError() {
+        prefetch()
+        server.bookingFails = true
+        server.hold = CountDownLatch(1)
+        val vm = model()
+        onMain {
+            vm.load("s1")
+            assertTrue(vm.s.fromKeptAnswer)
+        }
+        server.hold?.countDown()
+        // The kept answer was never this sheet's to book from: the error and Try again take its place.
+        eventually("the read fails") { onMain { vm.status.value is LoadStatus.Failed } }
+        onMain { assertNull(vm.state.value) }
     }
 
     /**

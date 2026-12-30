@@ -10,7 +10,7 @@ import website.sessions.core.design.SpotMapStageShape
 import website.sessions.core.design.SpotMapAccessKind
 import website.sessions.core.design.SpotMapAccessSwatch
 import website.sessions.core.design.SpotMapCanvas
-import website.sessions.core.design.spotMapGround
+import website.sessions.core.design.spotMapGroundBand
 import website.sessions.core.design.SpotMapFit
 import kotlin.math.abs
 import website.sessions.core.design.SpotMapTurn
@@ -22,6 +22,7 @@ import website.sessions.buyer.ui.util.openMaps
 import website.sessions.buyer.ui.appointments.creditBalance
 import website.sessions.buyer.ui.session.CheckInPlace
 import website.sessions.buyer.ui.session.BookingAssembly
+import website.sessions.buyer.ui.session.bleed
 import androidx.compose.runtime.CompositionLocalProvider
 import website.sessions.buyer.ui.session.BookingLanding
 import website.sessions.buyer.ui.session.BookingSuccessDisc
@@ -1002,7 +1003,9 @@ class SessionBookingViewModel(
                 Attendee.Guest -> BookingParty.primaryGuestProblem(guestName, guestEmail, detail.guestDetails) == null
             }
         val canSubmit
-            get() = !submitting && !booked && !waitlisted && !inWaitingRoom && detail.registrationOpen && (!detail.soldOut || joinsWaitlist) &&
+            // Drawn from the kept answer, Pay waits for the fresh read: its pass may be spent by now,
+            // and its places aren't held yet.
+            get() = !fromKeptAnswer && !submitting && !booked && !waitlisted && !inWaitingRoom && detail.registrationOpen && (!detail.soldOut || joinsWaitlist) &&
                 ticketsReady && seatReady && attendeeReady && partyComplete && !holding && form.isComplete &&
                 ageRuleReady && (!asGuestBuyer || guestBuyer?.isComplete == true)
 
@@ -3259,12 +3262,15 @@ private fun BookingChoices(
     val seatPicker = @Composable {
         AnimatedVisibility(
             visible = detail.sections.isNotEmpty() && !detail.soldOut && !s.joinsWaitlist && !s.inWaitingRoom,
+            // Laid out over the sheet's padding, outside the reveal's clip, so the map's ground runs
+            // to the sheet's edges.
+            modifier = Modifier.bleed(Spacing.lg),
             enter = sessionsEnter(),
             exit = sessionsExit(),
         ) {
             // The party list under the map says whose each spot is; chips over it would list the
             // same spots a second time.
-            SeatPicker(s, vm, readout = !s.showsPartyList(signedIn))
+            SeatPicker(s, vm, readout = !s.showsPartyList(signedIn), sheetInset = Spacing.lg)
         }
     }
     // Where every seat is a ticket the seats come first and the tickets follow them, as on the web.
@@ -3372,11 +3378,13 @@ private fun BookingContinueBar(
                         }
                     }
                 },
-                // Every guest needs what the business asks for, and a spot of their own on a map.
-                enabled = s.ticketsReady && s.seatReady && s.partyComplete && !s.holding && !s.inWaitingRoom,
-                // Places on a capped session are held before checkout opens; say so
-                // while it's in flight instead of sitting dead and grey.
-                loading = hold.holding,
+                // Every guest needs what the business asks for, and a spot of their own on a map. Drawn
+                // from the kept answer, it waits for the fresh read rather than taking a tap it drops.
+                enabled = !s.fromKeptAnswer && s.ticketsReady && s.seatReady && s.partyComplete && !s.holding && !s.inWaitingRoom,
+                // Places on a capped session are held before checkout opens, and the kept answer
+                // waits for the fresh read; say so while either is in flight instead of sitting
+                // dead and grey.
+                loading = hold.holding || s.fromKeptAnswer,
             )
         }
     }
@@ -4398,11 +4406,20 @@ internal fun SeatPicker(
      * padding its caller already has, this makes the inset.
      */
     bleed: Dp = Spacing.md,
+    /**
+     * How far past the sheet's content the picker is laid out on each side: the sheet's own padding,
+     * the web's `--sheet-content-inline-padding`. The caller lays the picker out over it
+     * (`Modifier.bleed`, outside anything that clips), so the map's ground runs to the sheet's edges
+     * as a band, as on iPhone and the web; everything else is inset back by it, in line with the
+     * sheet's content. 0 keeps the picker, ground and all, inside the content.
+     */
+    sheetInset: Dp = 0.dp,
 ) {
     val brand = LocalBrandTheme.current
     val detail = s.detail
+    val inset = Modifier.padding(horizontal = sheetInset)
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        if (header) {
+        if (header) Box(inset) {
             SectionHeader(
                 if (detail.requiresSeat || s.seatDriven) {
                     // The same heading over the map on every client, "Choose your spot" — "your
@@ -4422,21 +4439,21 @@ internal fun SeatPicker(
         }
         val section = s.selectedSection
         if (!detail.opensSectionFirst) {
-            SeatsCard(s, vm, null, readout, legend, enabled, bleed)
+            SeatsCard(s, vm, null, readout, legend, enabled, bleed, sheetInset)
             if (detail.sections.size > 1) {
                 // Under the whole house, each section's availability and price.
-                SectionList(detail.sections, interactive = false, onSelect = {})
+                Box(inset) { SectionList(detail.sections, interactive = false, onSelect = {}) }
             }
         } else if (section == null) {
-            SectionList(detail.sections, interactive = true, onSelect = vm::selectSection)
+            Box(inset) { SectionList(detail.sections, interactive = true, onSelect = vm::selectSection) }
         } else {
             if (detail.sections.size > 1) {
-                Row(Modifier.clickable { vm.showAllSections() }, verticalAlignment = Alignment.CenterVertically) {
+                Row(inset.clickable { vm.showAllSections() }, verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = null, tint = brand.accentText)
                     Text(stringResource(R.string.session_booking_all_sections), style = SessionsType.rowSubtitle, color = brand.accentText)
                 }
             }
-            SeatsCard(s, vm, section, readout, legend, enabled, bleed)
+            SeatsCard(s, vm, section, readout, legend, enabled, bleed, sheetInset)
         }
     }
 }
@@ -4494,8 +4511,11 @@ private fun SeatsCard(
     legend: Boolean = true,
     enabled: Boolean = true,
     bleed: Dp = 0.dp,
+    sheetInset: Dp = 0.dp,
 ) {
     val brand = LocalBrandTheme.current
+    // Everything but the map's ground lines up with the sheet's content ([SeatPicker]'s sheetInset).
+    val inset = Modifier.padding(horizontal = sheetInset)
     // The map is its own surface: no card around it (a card inside the sheet framed it twice and
     // inset it again), as on iPhone and the web.
     run {
@@ -4504,7 +4524,7 @@ private fun SeatsCard(
             // whose each spot is in its list.
             // No "Nothing picked" over a map that failed to load.
             // An addition to a booking leads with them too, so Update booking's map reads as a new booking's.
-            if (readout && !s.seatsFailed) PickedSeats(s, vm)
+            if (readout && !s.seatsFailed) Box(inset) { PickedSeats(s, vm) }
             if (s.seats.isNotEmpty() && !s.seatsFailed && (s.seatsFromKeptAnswer || !s.loadingSeats)) {
                 // One map for the kept room and the live one, so the seats landing is a fade, never
                 // a swap: the room as the session page read it is drawn still and quieted while this
@@ -4517,28 +4537,35 @@ private fun SeatsCard(
                     label = "kept-map",
                 )
                 val loading = stringResource(website.sessions.core.R.string.design_loading)
-                // The key sits in the map's own card, under the room, as on iPhone.
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        // The map's own ground and hairline, around the room and its key both.
-                        .spotMapGround(brand, brand.radii.nested.mdShape)
                         .graphicsLayer { alpha = dim }
                         .then(if (kept) Modifier.clearAndSetSemantics { contentDescription = loading } else Modifier),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.md),
                 ) {
-                    // The key shares one bar under the room with − and +, so the buttons never
-                    // sit over a seat, however far the map is zoomed.
-                    SeatMap(
-                        s,
-                        bleed,
-                        onTap = { if (enabled && !kept) vm.toggleSeat(it) },
-                        footer = if (legend) ({ SeatLegend(s.seats, stage = s.detail.stage) }) else null,
-                    )
+                    // The map's own ground (SpotMapGround) across the sheet, as the web's picker
+                    // bleeds its frame through a sheet's padding and iPhone runs it across its card: a
+                    // band of the wash with the map's hairline above and below it, not a rounded box.
+                    // The fitted map keeps to the content's width inside it, and the key shares one
+                    // bar under the room with − and +, so the buttons never sit over a seat, however
+                    // far the map is zoomed.
+                    Box(Modifier.fillMaxWidth().spotMapGroundBand(brand)) {
+                        SeatMap(
+                            s,
+                            bleed + sheetInset,
+                            onTap = { if (enabled && !kept) vm.toggleSeat(it) },
+                            footer = if (legend) ({ SeatLegend(s.seats, stage = s.detail.stage) }) else null,
+                        )
+                    }
                 }
             } else if (s.loadingSeats) {
-                // The map's footprint while the section's seats load.
-                SkeletonView(Modifier.fillMaxWidth().aspectRatio(1.6f), brand.radii.nested.mdShape)
-                SkeletonText(30, SessionsType.caption)
+                // The map's footprint while the section's seats load, in the band the map lands in,
+                // as on iPhone, so the ground doesn't change shape when the seats come.
+                Box(Modifier.fillMaxWidth().spotMapGroundBand(brand).padding(horizontal = bleed + sheetInset, vertical = Spacing.md)) {
+                    SkeletonView(Modifier.fillMaxWidth().aspectRatio(1.6f), brand.radii.nested.mdShape)
+                }
+                Box(inset) { SkeletonText(30, SessionsType.caption) }
             } else if (s.seatsFailed) {
                 // Never an empty room with nothing to pick: the seats didn't come, so say so and
                 // offer them again, in the map's footprint.
@@ -4551,19 +4578,22 @@ private fun SeatsCard(
                     if (wasRetrying && !s.retryingSeats) view.announceForAccessibility(retryFailed)
                     wasRetrying = s.retryingSeats
                 }
-                ErrorState(
-                    onRetry = vm::retrySeats,
-                    retrying = s.retryingSeats,
-                    // Said aloud as it replaces the skeleton, so a screen-reader user hears the seats didn't come.
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 240.dp).semantics { liveRegion = LiveRegionMode.Polite },
-                )
+                // In the map's band, as the skeleton it replaces and as on iPhone.
+                Box(Modifier.fillMaxWidth().spotMapGroundBand(brand).padding(horizontal = bleed + sheetInset, vertical = Spacing.md)) {
+                    ErrorState(
+                        onRetry = vm::retrySeats,
+                        retrying = s.retryingSeats,
+                        // Said aloud as it replaces the skeleton, so a screen-reader user hears the seats didn't come.
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 240.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
             }
             // More tickets than seats: checkout seats every ticket, so say what holds the button back.
             // A class has spots, and no tickets to count them by.
             Reveal(s.seatsStillNeeded.takeIf { it > 0 && s.heldSeatIds.isNotEmpty() }) { count ->
-                Text(pluralStringResource(if (s.detail.saysTickets) R.plurals.session_booking_seats_to_pick else R.plurals.session_booking_spots_to_pick, count, count), style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued)
+                Text(pluralStringResource(if (s.detail.saysTickets) R.plurals.session_booking_seats_to_pick else R.plurals.session_booking_spots_to_pick, count, count), inset, style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued)
             }
-            InlineError(s.seatMessage?.resolve())
+            Box(inset) { InlineError(s.seatMessage?.resolve()) }
         }
     }
 }
@@ -4695,8 +4725,8 @@ private fun SeatMap(s: SessionBookingViewModel.State, bleed: Dp, onTap: (Seat) -
     // How far the map is drawn in: 1 is fitted. Another section opens fitted.
     var zoom by remember(s.selectedSectionId) { mutableFloatStateOf(1f) }
 
-    // Fitted inside the ground's inset, which the zoomed map runs out over to the hairline. The
-    // ground itself is the card's around the map and its key ([SeatsCard]).
+    // Fitted inside the ground's inset, which the zoomed map runs out over to the band's ends. The
+    // ground itself is the band [SeatsCard] lays across the sheet.
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val available = with(density) { (maxWidth - bleed * 2).toPx() }.toDouble()
         // Big enough for the seat's number to read.
@@ -5495,8 +5525,9 @@ private fun SessionCheckoutContent(
                     .semantics { endingText?.let { stateDescription = it } },
                 variant = if (lostAction == null) ButtonVariant.Primary else ButtonVariant.Secondary,
                 enabled = lostAction != null || s.canSubmit,
-                // Booked, the check disc stands in its place.
-                loading = paying && !landedHere,
+                // Booked, the check disc stands in its place. Drawn from the kept answer, it spins
+                // until the fresh read lands rather than sitting dead and grey.
+                loading = (paying && !landedHere) || (lostAction == null && s.fromKeptAnswer),
             )
             if (landedHere) {
                 // Hides the button it was, at its size.
@@ -6619,9 +6650,8 @@ internal fun heldGiftCardLine(card: HeldGiftCard, split: HeldGiftCardSplit, curr
     }
 
 /**
- * What is being booked. A class is one line that says who runs it, with their photo, and when —
- * the short way — and which spot; ticket types keep their plain lines. [covered]: the pass being
- * bought pays for it.
+ * What is being booked. A class is one line that says what and when — the short way; ticket types
+ * keep their plain lines. [covered]: the pass being bought pays for it.
  */
 @Composable
 private fun ClassLines(s: SessionBookingViewModel.State, formatters: DateFormatters, covered: Boolean) {
@@ -6633,10 +6663,8 @@ private fun ClassLines(s: SessionBookingViewModel.State, formatters: DateFormatt
         return
     }
     val (label, amount) = lines.firstOrNull() ?: return
-    val staff = s.detail.staff
-    val origin = Deps.current.origin
-    // When — the short way — then who runs it with their photo, a line each. The spots are the party
-    // list's, never said again here.
+    // The class and when — the short way — and nothing else, as on iPhone and the web: the spots and
+    // the party are the party list's, and who runs it is the booking step's summary card's.
     val whenLine = relativeWhen(s.detail, formatters, locale = stringsLocale())
     Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.Top) {
         SummaryLead(s.detail)
@@ -6644,15 +6672,6 @@ private fun ClassLines(s: SessionBookingViewModel.State, formatters: DateFormatt
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(label, style = SessionsType.rowTitle, color = brand.surfacePrimaryText)
             Text(whenLine, style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued)
-            // The lead already shows their faces: the line names them.
-            if (staff.isNotEmpty()) {
-                Text(
-                    staff.joinToString(" · ") { it.name },
-                    style = SessionsType.caption,
-                    color = brand.surfacePrimaryTextSubdued,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-            }
         }
         Spacer(Modifier.width(Spacing.sm))
         Text(

@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.lerp
@@ -51,4 +53,22 @@ fun Modifier.spotMapGround(brand: BrandTheme, shape: Shape, hairline: Boolean = 
         .background(brand.surfacePrimaryText.copy(alpha = wash.text))
         .background(brand.accent.copy(alpha = wash.accent))
         .then(if (hairline) Modifier.border(1.dp, SpotMapGround.hairline(brand), shape) else Modifier)
+}
+
+/**
+ * The spot map's ground ([SpotMapGround]) edge to edge: a band with no corners or sides of its own,
+ * its hairline above and below it. How the web's picker frame squares off where it bleeds through a
+ * sheet's padding (`.Viewport`), and iPhone's `spotMapGroundBand`.
+ */
+fun Modifier.spotMapGroundBand(brand: BrandTheme): Modifier {
+    val wash = SpotMapGround.wash(brand)
+    val hairline = SpotMapGround.hairline(brand)
+    return background(brand.surfacePrimaryText.copy(alpha = wash.text))
+        .background(brand.accent.copy(alpha = wash.accent))
+        .drawWithContent {
+            drawContent()
+            val stroke = 1.dp.toPx()
+            drawLine(hairline, Offset(0f, stroke / 2), Offset(size.width, stroke / 2), stroke)
+            drawLine(hairline, Offset(0f, size.height - stroke / 2), Offset(size.width, size.height - stroke / 2), stroke)
+        }
 }

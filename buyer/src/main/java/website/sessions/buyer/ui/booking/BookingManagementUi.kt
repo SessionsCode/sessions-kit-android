@@ -3,6 +3,7 @@ package website.sessions.buyer.ui.booking
 import website.sessions.buyer.data.BookedGuest
 import website.sessions.buyer.data.AddedGuests
 import website.sessions.buyer.ui.session.addedGuestsWords
+import website.sessions.buyer.ui.session.bleed
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.ui.unit.sp
@@ -151,6 +152,7 @@ import website.sessions.core.design.SessionsButton
 import website.sessions.core.design.SessionsCard
 import website.sessions.core.design.SessionsType
 import website.sessions.core.design.SkeletonView
+import website.sessions.core.design.spotMapGroundBand
 import website.sessions.core.design.LocalToastCenter
 import website.sessions.core.design.Toast
 import website.sessions.core.design.ConfirmationHost
@@ -1149,10 +1151,11 @@ private fun UpdateBookingSheet(
             // a picked one go.
             LaunchedEffect(s.pickCap) { picker.setPickCap(s.pickCap) }
             val mapEnabled = !paidPending
-            Box(Modifier.alpha(if (mapEnabled) 1f else 0.45f)) {
+            // Laid out over the sheet's padding, so the map's ground runs to the sheet's edges.
+            Box(Modifier.bleed(Spacing.lg).alpha(if (mapEnabled) 1f else 0.45f)) {
                 // Still while a paid addition completes, its chips put away: its retry needs these
                 // seats.
-                SeatPicker(pickState, picker, header = false, readout = mapEnabled, enabled = mapEnabled)
+                SeatPicker(pickState, picker, header = false, readout = mapEnabled, enabled = mapEnabled, sheetInset = Spacing.lg)
             }
         } else if (s.addsSeats && pickState == null) {
             // The map's loading footprint until the picker opens on the room.
@@ -1870,7 +1873,7 @@ private fun ChangeSpotSheet(vm: BookingManagementViewModel, booking: ManagedBook
             )
         }
         val state = s
-        if (state == null) SkeletonView(Modifier.fillMaxWidth().height(220.dp)) else SeatPicker(state, picker)
+        if (state == null) SkeletonView(Modifier.fillMaxWidth().height(220.dp)) else Box(Modifier.bleed(Spacing.lg)) { SeatPicker(state, picker, sheetInset = Spacing.lg) }
         // On the device's clock, as iPhone's change-spot sheet and every session time read (#4086).
         booking.spotChangesUntil?.let { until ->
             Note(
@@ -2282,10 +2285,21 @@ private fun QuoteFailed(retry: () -> Unit) {
     }
 }
 
-/** The seat map's loading footprint, said aloud as loading: the skeleton itself is silent. */
+/**
+ * The seat map's loading footprint, said aloud as loading: the skeleton itself is silent. In the
+ * map's band, laid out over the sheet's padding as the picker that replaces it is, so the ground
+ * doesn't change shape when the room comes (iPhone's `seatMapPlaceholder`).
+ */
 @Composable
 private fun MapPlaceholder(loading: String) {
-    Box(Modifier.fillMaxWidth().semantics { contentDescription = loading }) {
+    Box(
+        Modifier
+            .bleed(Spacing.lg)
+            .fillMaxWidth()
+            .spotMapGroundBand(LocalBrandTheme.current)
+            .padding(horizontal = Spacing.lg + Spacing.md, vertical = Spacing.md)
+            .semantics { contentDescription = loading },
+    ) {
         SkeletonView(Modifier.fillMaxWidth().height(160.dp))
     }
 }

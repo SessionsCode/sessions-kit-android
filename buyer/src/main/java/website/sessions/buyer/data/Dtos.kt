@@ -565,6 +565,12 @@ internal fun BillingLineupDto.toBillingLineup() = Lineup(
     /** When it was booked, for "So far"; the waitlist booking doesn't ask. */
     @Contextual val createdAt: Instant? = null,
     val cancellationPreview: CancellationPreviewDto? = null,
+    /**
+     * This booking's own money paid and refunded: on a basket of classes, its lines' share, not
+     * the whole order's. Null where it isn't asked (the waitlist booking).
+     */
+    val paidAmount: Int? = null,
+    val refundedAmount: Int? = null,
     val items: List<BookingItemDto> = emptyList(),
     val purchase: PurchaseTotalDto? = null,
     /** Places a party added and paid for later; the waitlist booking doesn't ask. */
@@ -582,11 +588,21 @@ internal fun BillingLineupDto.toBillingLineup() = Lineup(
     val confirmationCode: String? = null,
     val participant: GuestParticipantDto? = null,
     val spot: SpotRefDto? = null,
+    /** The place's own money, not the whole order's. */
+    val paidAmount: Int? = null,
+    val refundedAmount: Int? = null,
     val items: List<BookingItemDto> = emptyList(),
     val purchase: PurchaseTotalDto? = null,
 ) {
     /** What paid for the guest's place, read as the viewer's own booking's is. */
-    fun payment(): BookingPayment = MyBookingDto(id = id, status = status, items = items, purchase = purchase).payment()
+    fun payment(): BookingPayment = MyBookingDto(
+        id = id,
+        status = status,
+        paidAmount = paidAmount,
+        refundedAmount = refundedAmount,
+        items = items,
+        purchase = purchase,
+    ).payment()
 }
 @Serializable internal data class GuestParticipantDto(val id: Id, val name: String? = null, val avatar: GuestAvatarDto? = null)
 @Serializable internal data class GuestAvatarDto(val url: String? = null, val thumbhash: String? = null)
@@ -662,6 +678,8 @@ internal fun MyBookingDto.payment(): BookingPayment = BookingPayment.of(
     // The receipt to open beside "Paid $X": the booking's own order's, else the first later one's.
     // A pending checkout has nothing to receipt.
     receiptUrl = (listOfNotNull(purchase) + laterPurchases).firstOrNull { it.status != "pending" && it.receipt != null }?.receipt?.url,
+    paid = paidAmount,
+    refunded = refundedAmount,
 )
 @Serializable internal data class PaymentResolutionDto(
     val covered: Boolean = false,

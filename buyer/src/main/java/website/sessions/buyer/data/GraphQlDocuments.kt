@@ -202,7 +202,8 @@ internal object GraphQlDocuments {
               }
               # What paid for the place, for the money row in place of the list price: the pass
               # or membership a line was settled with, and every order's money, what it still
-              # owes and what came back.
+              # owes and what came back — this booking's own share of it on a basket of classes.
+              paidAmount refundedAmount
               items { id fundedBy { id kind product { id name featuredImage { id url } } } }
               # The receipt the booked page opens beside what was paid.
               purchase { id status total balanceDue fundings { id source amount } cards { id brand last4 wallet amount } refunds { id amount } receipt { url } }
@@ -214,6 +215,7 @@ internal object GraphQlDocuments {
               id status createdAt confirmationCode
               participant { id name avatar { url thumbhash } }
               spot { id label }
+              paidAmount refundedAmount
               items { id fundedBy { id kind product { id name featuredImage { id url } } } }
               purchase { id status total balanceDue fundings { id source amount } cards { id brand last4 wallet amount } refunds { id amount } receipt { url } }
             }

@@ -145,6 +145,37 @@ class BookingPaymentTest {
      * amount; Google Pay draws its own mark, beside a "Paid" line for money that came some other
      * way. Only what no tile can show is named in words. The pass carries its own artwork.
      */
+    /**
+     * A class on a basket reads its own money (`Booking.paidAmount`, `refundedAmount`), not the
+     * order's: three $35 classes on a $105 card order, one refunded. The same case as the iOS
+     * `aBasketClassReadsItsOwnMoney`.
+     */
+    @Test fun aBasketClassReadsItsOwnMoney() {
+        fun line(total: Int, paid: Int, refunded: Int) = BookingPayment.of(
+            listOf(
+                BookingPayment.Order(
+                    total, 0, listOf("payment" to total), refunded = 3500,
+                    cards = listOf(PaidCard("visa", "4242", amount = total)),
+                ),
+            ),
+            credit = null,
+            hasItems = true,
+            paid = paid,
+            refunded = refunded,
+        ).chipLines(money).single()
+        val kept = line(10500, 3500, 0)
+        assertEquals("$35.00", kept.amount)
+        assertEquals(emptyList<UiText>(), kept.detail)
+        // A two-class basket, the other refunded: $35, and the other's refund isn't said.
+        val twoClass = line(7000, 3500, 0)
+        assertEquals("$35.00", twoClass.amount)
+        assertEquals(emptyList<UiText>(), twoClass.detail)
+        // A $50 refund spanning two classes, $15 of it against this one.
+        val spanned = line(10500, 3500, 1500)
+        assertEquals("$20.00", spanned.amount)
+        assertEquals(listOf<Pair<Int, List<Any>>?>(R.string.session_booking_refunded_amount to listOf<Any>("$15.00")), spanned.detail.map { it.key() })
+    }
+
     @Test fun aCardThatPaidIsTheLineNamedByItsBrandAndLastFour() {
         val payment = BookingPayment.of(
             listOf(

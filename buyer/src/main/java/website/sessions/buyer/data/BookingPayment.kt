@@ -15,11 +15,14 @@ import website.sessions.core.util.UiText
  * `BookingPayment`.
  */
 data class BookingPayment(
-    /** Money paid, every order together. A write-off and a cancellation's release are not money. */
+    /**
+     * Money paid for the booking, every order together — its own lines' share on a basket of classes
+     * (`Booking.paidAmount`). A write-off and a cancellation's release are not money.
+     */
     val paid: Int,
     /** What every order still owes. */
     val balanceDue: Int,
-    /** What has come back already (a party that gave up some places). */
+    /** What has come back for it already (a party that gave up some places); another class's refund isn't. */
     val refunded: Int,
     val credit: Credit?,
     /** No order and no line stand behind it (a comp), or the order cost nothing: the web's `FreePayment`. */
@@ -127,12 +130,24 @@ data class BookingPayment(
     }
 
     companion object {
-        fun of(orders: List<Order>, credit: Credit?, hasItems: Boolean, receiptUrl: String? = null): BookingPayment {
+        /**
+         * [paid] and [refunded], when given, are the booking's own (`Booking.paidAmount`,
+         * `refundedAmount`) and win over the orders' totals: on a basket of three $35 classes with
+         * one refunded, the orders' read "$70.00" with another class's "$35.00 refunded".
+         */
+        fun of(
+            orders: List<Order>,
+            credit: Credit?,
+            hasItems: Boolean,
+            receiptUrl: String? = null,
+            paid: Int? = null,
+            refunded: Int? = null,
+        ): BookingPayment {
             val money = orders.flatMap { it.fundings }.filter { (source, _) -> source != "waived" && source != "released" }
             return BookingPayment(
-                paid = money.sumOf { it.second },
+                paid = paid ?: money.sumOf { it.second },
                 balanceDue = orders.sumOf { it.balanceDue.coerceAtLeast(0) },
-                refunded = orders.sumOf { it.refunded },
+                refunded = refunded ?: orders.sumOf { it.refunded },
                 credit = credit,
                 isFree = credit == null && (
                     (orders.isEmpty() && !hasItems) ||

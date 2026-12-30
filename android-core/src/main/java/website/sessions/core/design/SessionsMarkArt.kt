@@ -61,28 +61,28 @@ internal object SessionsMarkArt {
         signIn = SessionsSignInAccent(accent = "#5747EC", accentText = "#5747EC", accentTextDark = "#C2BCFF", washFrom = "#5747EC", washTo = "#C2BCFF"),
     )
     val kiosk = SessionsMarkPalette(
-        fieldStops = listOf(Color(0xFF6BEBD5), Color(0xFF16B3A4), Color(0xFF06615E)),
-        glowColor = Color(0xFF7FD8FF),
+        fieldStops = listOf(Color(0xFF1FAFC0), Color(0xFF0E8A9E), Color(0xFF074E66)),
+        glowColor = Color(0xFF8BE8FF),
         glowX = 0.95f,
         glowY = 0.05f,
         glowRadius = 0.7f,
-        glowOpacity = 0.5f,
+        glowOpacity = 0.2f,
         lane = Color(0xFFFFFFFF),
         edge = false,
         lanePaths = null,
-        signIn = SessionsSignInAccent(accent = "#0C827A", accentText = "#0C827A", accentTextDark = "#16B3A4", washFrom = "#6BEBD5", washTo = "#16B3A4"),
+        signIn = SessionsSignInAccent(accent = "#0A7A8C", accentText = "#0A7A8C", accentTextDark = "#1FAFC0", washFrom = "#1FAFC0", washTo = "#0E8A9E"),
     )
     val polls = SessionsMarkPalette(
-        fieldStops = listOf(Color(0xFFDDA3CB), Color(0xFFB4609A), Color(0xFF6E2A5E)),
-        glowColor = Color(0xFFFFB49A),
+        fieldStops = listOf(Color(0xFFB86BF0), Color(0xFF8B32D6), Color(0xFF4B1186)),
+        glowColor = Color(0xFFE07BFF),
         glowX = 0.92f,
         glowY = 0.06f,
         glowRadius = 0.72f,
-        glowOpacity = 0.45f,
+        glowOpacity = 0.28f,
         lane = Color(0xFFFFFFFF),
         edge = false,
         lanePaths = null,
-        signIn = SessionsSignInAccent(accent = "#9A4482", accentText = "#9A4482", accentTextDark = "#D08CBE", washFrom = "#DDA3CB", washTo = "#B4609A"),
+        signIn = SessionsSignInAccent(accent = "#8B32D6", accentText = "#8B32D6", accentTextDark = "#C28BF5", washFrom = "#B86BF0", washTo = "#8B32D6"),
     )
     val plans = SessionsMarkPalette(
         fieldStops = listOf(Color(0xFF74C58E), Color(0xFF2F8A57), Color(0xFF0F4E37)),

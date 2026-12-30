@@ -8,8 +8,11 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
- * Session date/time formatting in the business timezone. Falls back to the
- * device zone when the business hasn't published one.
+ * Session date/time formatting. Times, rows, day headings and day grouping read in [zone], the
+ * device's own, so they always agree (#4086); [businessZone] (the business's published zone, or
+ * the device's when it has none) is for what the business's clock means: Renews / Ends /
+ * Expires and hold dates ([mediumDate]), date windows ([dateRange]) and league nights. The
+ * web's `AppTimezone` `viewer` and `business`.
  */
 class DateFormatters(
     timezone: String?,
@@ -17,7 +20,11 @@ class DateFormatters(
     /** `DateFormat.getBestDateTimePattern`; the JVM tests hand in the patterns Android gives. */
     private val bestPattern: (Locale, String) -> String = DateFormat::getBestDateTimePattern,
 ) {
-    val zone: ZoneId = runCatching { ZoneId.of(timezone) }.getOrDefault(ZoneId.systemDefault())
+    /** The zone everything shown reads in: this device's. */
+    val zone: ZoneId = ZoneId.systemDefault()
+
+    /** The business's own zone, for windows, validity and league nights. */
+    val businessZone: ZoneId = businessZone(timezone)
 
     // Every pattern is the locale's own skeleton, never a hand-written English one: "Friday,
     // December 18" and "6:30 PM" in English, "vendredi 18 décembre" and "6 h 30" in French — as
@@ -26,12 +33,12 @@ class DateFormatters(
     private val dayHeader by lazy { formatter("EEEEMMMMd") }
     private val shortDay by lazy { formatter("EEEMMMd") }
     private val time by lazy { formatter("jmm") }
-    private val monthDay by lazy { formatter("MMMMd") }
     // "Dec 23, 2026" ("23 déc. 2026"): the abbreviated month, as iPhone's purchase cards write
-    // Renews / Ends / Expires.
-    private val mediumDate by lazy { formatter("yMMMd") }
+    // Renews / Ends / Expires — a window on the business's clock.
+    private val mediumDate by lazy { formatter("yMMMd", businessZone) }
+    private val businessMonthDay by lazy { formatter("MMMMd", businessZone) }
 
-    private fun formatter(skeleton: String): DateTimeFormatter =
+    private fun formatter(skeleton: String, zone: ZoneId = this.zone): DateTimeFormatter =
         DateTimeFormatter.ofPattern(localePattern(locale, skeleton, bestPattern), locale).withZone(zone)
 
     fun dayKey(instant: Instant): LocalDate = instant.atZone(zone).toLocalDate()
@@ -45,7 +52,7 @@ class DateFormatters(
     /** "6:30 PM" ("18 h 30", "6 h 30"), on the locale's own clock with the hour never padded. */
     fun time(instant: Instant): String = time.format(instant)
 
-    /** "Dec 23, 2026", in the locale's own order. */
+    /** "Dec 23, 2026", in the locale's own order, on the business's clock. */
     fun mediumDate(instant: Instant): String = mediumDate.format(instant)
 
     /** "2:00 PM – 3:30 PM" ("14 h 00 – 15 h 30", "6 h 30 – 7 h 20"), or just the start when no end. */
@@ -60,10 +67,10 @@ class DateFormatters(
     fun shortDateTime(start: Instant, end: Instant?): String =
         "${shortDay(start)} · ${timeRange(start, end)}"
 
-    /** "January 15 – February 28" for date-only ranges (challenges). */
+    /** "January 15 – February 28" for date-only windows (challenges), on the business's clock. */
     fun dateRange(start: Instant?, end: Instant?): String {
-        val s = start?.let { monthDay.format(it) }
-        val e = end?.let { monthDay.format(it) }
+        val s = start?.let { businessMonthDay.format(it) }
+        val e = end?.let { businessMonthDay.format(it) }
         return listOfNotNull(s, e).joinToString(" – ")
     }
 }
@@ -120,7 +127,11 @@ internal fun unpaddedHour(pattern: String): String = buildString {
     }
 }
 
-/** The business's zone, or the device's when it has none (or an unknown id). */
+/**
+ * The business's zone, or the device's when it has none (or an unknown id): for what the
+ * business's clock means (windows, validity, league nights, text sent to others), never for
+ * showing a session's time, which reads in the device's zone.
+ */
 fun businessZone(timezone: String?): ZoneId =
     timezone?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: ZoneId.systemDefault()
 

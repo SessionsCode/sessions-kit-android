@@ -89,7 +89,7 @@ internal fun ProductsGridBlock(
             items,
             photos,
             context.page.currencyCode,
-            context.zone,
+            context.businessZone,
             onOpen = { onOpenProduct(it.id) },
             headingStyle = config.headingStyle.boardStyle,
         )
@@ -170,7 +170,7 @@ internal fun PricingTableBlock(config: PricingTableBlockConfig, context: HomeBlo
                             ?.takeIf { column.kind == HomeProductKind.Pass && it > 1 && effective > 0 }
                             ?.let { vocabularyText().productPerSessionPrice(context.money(Math.round(effective.toDouble() / it).toInt())) }
                         // A pass's time limit, as the price board says it: "Use within 30 days".
-                        val validity = shopValidityLabel(column.validity, copy, context.zone, now)
+                        val validity = shopValidityLabel(column.validity, copy, context.businessZone, now)
                         // Facts wrap between one another, never after a "·".
                         FactsLine(listOfNotNull(primary, validity, perSession), SessionsType.caption, brand.surfacePrimaryTextSubdued)
                     }

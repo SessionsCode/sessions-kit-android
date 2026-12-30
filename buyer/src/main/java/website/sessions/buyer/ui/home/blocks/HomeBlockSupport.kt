@@ -36,10 +36,12 @@ import website.sessions.core.model.Id
 class HomeBlockContext(
     val page: HomePage,
     private val assetBase: String,
-    /** The business's timezone, for the dates blocks show. */
+    /** The zone the session dates blocks show read in: the device's (#4086). */
     val zone: ZoneId = ZoneId.systemDefault(),
     /** Sessions the signed-in viewer holds a confirmed place on: a featured night offers their tickets. */
     val heldSessionIds: Set<Id> = emptySet(),
+    /** The business's own zone, for windows on its clock: a product's validity, a challenge's dates. */
+    val businessZone: ZoneId = zone,
 ) {
     fun asset(raw: String?): String? = HomeAssets.resolve(raw, assetBase)
 

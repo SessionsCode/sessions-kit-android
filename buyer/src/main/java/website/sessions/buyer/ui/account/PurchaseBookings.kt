@@ -39,7 +39,7 @@ import website.sessions.core.design.Spacing
 import website.sessions.core.design.StatusBadge
 import website.sessions.core.design.StatusTone
 import website.sessions.core.model.Id
-import website.sessions.core.util.businessZone
+import java.time.ZoneId
 import website.sessions.core.util.rethrowIfCancellation
 import website.sessions.core.util.formatShortDateTime
 
@@ -61,7 +61,8 @@ val LocalOpenSession = compositionLocalOf<((id: Id, title: String) -> Unit)?> { 
 internal fun PurchaseBookingsSection(entitlementId: Id) {
     val container = Deps.current
     val brand = LocalBrandTheme.current
-    val zone = businessZone(LocalBusiness.current.chrome?.timezone)
+    // The bookings' rows read on the device's clock, as every session row does.
+    val zone = ZoneId.systemDefault()
     val openSession = LocalOpenSession.current
     val scope = rememberCoroutineScope()
     var page by remember(entitlementId) { mutableStateOf(EntitlementBookingsPage()) }

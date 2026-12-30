@@ -121,7 +121,6 @@ import website.sessions.core.model.Id
 import website.sessions.core.model.MembershipHold
 import website.sessions.core.util.LoadStatus
 import website.sessions.core.util.Money
-import website.sessions.core.util.businessZone
 import website.sessions.core.util.localizedFormatter
 import website.sessions.core.vocabulary.vocabularyText
 
@@ -176,7 +175,7 @@ fun BusinessHomeAccountCard(
     businessName: String,
     /** The business's mark: pinned to their avatar, and a product's art when it has none. */
     iconUrl: String?,
-    /** The business's time zone: the next booking's time reads in it. */
+    /** The business's time zone; the next booking's time reads in the device's instead (#4086). */
     timezone: String?,
     /** The business's currency, for a gift card's balance. */
     currency: String,
@@ -187,7 +186,8 @@ fun BusinessHomeAccountCard(
     val brand = LocalBrandTheme.current
     val shape = brand.radii.cardShape
     val account = status.valueOrNull
-    val zone = remember(timezone) { businessZone(timezone) }
+    // Their next booking reads on the device's clock, as every session row does (#4086).
+    val zone = ZoneId.systemDefault()
     // Their own goal here, kept on this device and read again whenever any
     // card saves one.
     val context = LocalContext.current

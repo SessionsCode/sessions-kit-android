@@ -692,7 +692,7 @@ class BookingManagementViewModel(
                 if (error != null) {
                     _reschedule.update { it.copy(error = error) }
                 } else {
-                    changed(BookingNotice.Res(R.string.reschedule_moved, listOf(MOVED_FORMAT.withZone(booking.zone).format(startAt))))
+                    changed(BookingNotice.Res(R.string.reschedule_moved, listOf(MOVED_FORMAT.withZone(java.time.ZoneId.systemDefault()).format(startAt))))
                     done()
                 }
             } catch (e: Exception) {

@@ -498,7 +498,7 @@ data class ManagedBooking(
     val businessName: String?,
     /// The business's currency, which every amount on the booking is in.
     val currency: String,
-    /// The business's zone, which the session's times are read in.
+    /// The business's zone. Nothing shown reads it: the session's times and the change-spot deadline read in the device's (#4086).
     val zone: java.time.ZoneId,
     /**
      * Who the viewer can review for this booking — the business, then each of

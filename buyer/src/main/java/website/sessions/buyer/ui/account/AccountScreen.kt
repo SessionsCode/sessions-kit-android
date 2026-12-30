@@ -827,7 +827,7 @@ private fun PurchaseWalletCard(purchase: Purchase, zone: DateFormatters, currenc
     val punches = if (kind == ProductCardKind.Pass) total?.takeIf { it in 2..20 } else null
     val used = punches?.let { (it - (purchase.sessionsRemaining ?: it).coerceAtLeast(0)).coerceAtLeast(0) } ?: 0
     val expires = (purchase.expiresAt ?: if (kind == ProductCardKind.Membership) null else purchase.currentPeriodEnd)
-        ?.let { java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).format(it.atZone(zone.zone)) }
+        ?.let { java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).format(it.atZone(zone.businessZone)) }
     val shopCopy = website.sessions.buyer.ui.products.rememberShopBoardCopy()
     ProductCardFace(
         name = purchase.name,

@@ -1,10 +1,13 @@
 package website.sessions.core.util
 
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Test
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
+import java.util.TimeZone
 
 /** Every client writes the hour unpadded: "6 h 30", "9 h 30", "16 h 30", "6 h 30 – 7 h 20". */
 class UnpaddedHourTest {
@@ -26,6 +29,17 @@ class UnpaddedHourTest {
     private val afternoon = Instant.parse("2026-12-19T21:30:00Z") // 16:30
 
     private fun formatters(locale: Locale) = DateFormatters(toronto, locale, best)
+
+    // Times read on the device's clock (#4086): put the device in Toronto, so the runner's own zone
+    // doesn't move the hours below.
+    private lateinit var savedZone: TimeZone
+
+    @Before fun deviceInToronto() {
+        savedZone = TimeZone.getDefault()
+        TimeZone.setDefault(TimeZone.getTimeZone(toronto))
+    }
+
+    @After fun restoreZone() = TimeZone.setDefault(savedZone)
 
     @Test
     fun frenchMorningHoursAreNotPadded() {

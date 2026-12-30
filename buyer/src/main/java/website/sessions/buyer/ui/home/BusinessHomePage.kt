@@ -89,6 +89,7 @@ import website.sessions.core.design.Toast
 import website.sessions.core.model.Id
 import website.sessions.core.util.LoadStatus
 import website.sessions.core.util.businessZone
+import java.time.ZoneId
 import website.sessions.core.util.openCustomTab
 
 /**
@@ -303,7 +304,7 @@ fun BusinessHomePage(navController: NavController, host: BusinessHomeHost) {
                                 if (user == null) emptySet() else homeAccount.valueOrNull?.heldSessionIds.orEmpty()
                             }
                             val context = remember(page, chrome?.timezone, heldSessionIds) {
-                                HomeBlockContext(page, container.origin, businessZone(chrome?.timezone), heldSessionIds)
+                                HomeBlockContext(page, container.origin, ZoneId.systemDefault(), heldSessionIds, businessZone(chrome?.timezone))
                             }
                             // The header as it drew, for the next open's skeleton.
                             LaunchedEffect(page, chrome?.iconUrl) {

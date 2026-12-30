@@ -812,7 +812,8 @@ private fun LeagueSchedule(
         // "WEEK 6" over each run of fixtures sharing a round, as the league's
         // own site lists them; the list always runs in date order.
         val runs = remember(fixtures) { LeagueFixtureLabel.roundRuns(fixtures.map { it.name }).associateBy { it.indices.first } }
-        val night = remember(formatters.zone) { localizedFormatter("EEEMMMd", formatters.zone) }
+        // A round's nights are the league's, on the business's clock; the rows read on the device's.
+        val night = remember(formatters.businessZone) { localizedFormatter("EEEMMMd", formatters.businessZone) }
         fixtures.forEachIndexed { index, fixture ->
             key(fixture.id.raw) {
                 val day = fixture.startAt?.let(formatters::dayKey)
@@ -821,7 +822,7 @@ private fun LeagueSchedule(
                 var roundNamesTheDay = false
                 if (run != null) {
                     val nights = fixtures.slice(run.indices).mapNotNull { it.startAt }
-                        .distinctBy(formatters::dayKey).map(night::format)
+                        .distinctBy { it.atZone(formatters.businessZone).toLocalDate() }.map(night::format)
                     RoundHeader(run.round, nights.takeIf { it.isNotEmpty() }?.let { listedNames(it) })
                     roundNamesTheDay = nights.size == 1
                 }

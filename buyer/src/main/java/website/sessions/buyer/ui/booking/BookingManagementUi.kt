@@ -1690,8 +1690,8 @@ private fun initials(name: String) = name.split(' ').filter { it.isNotBlank() }.
 @Composable
 private fun RescheduleSheet(vm: BookingManagementViewModel, booking: ManagedBooking, onDismiss: () -> Unit) {
     val brand = LocalBrandTheme.current
-    // The business's clock: the days and times are the session's own.
-    val zone = booking.zone
+    // The device's clock, as every session row reads (#4086): the days and times offered.
+    val zone = java.time.ZoneId.systemDefault()
     val today = LocalDate.now(zone)
     val booked = booking.startAt?.atZone(zone)?.toLocalDate() ?: today
     var weekStart by remember { mutableStateOf(maxOf(today, booked.minusDays(3))) }
@@ -1861,12 +1861,13 @@ private fun ChangeSpotSheet(vm: BookingManagementViewModel, booking: ManagedBook
         }
         val state = s
         if (state == null) SkeletonView(Modifier.fillMaxWidth().height(220.dp)) else SeatPicker(state, picker)
+        // On the device's clock, as iPhone's change-spot sheet and every session time read (#4086).
         booking.spotChangesUntil?.let { until ->
             Note(
                 if (booking.startAt != null && until >= booking.startAt) stringResource(R.string.change_spot_note_until_start)
                 else stringResource(
                     R.string.change_spot_note_until,
-                    localizedFormatter("yMMMdjmm").withZone(booking.zone).format(until),
+                    localizedFormatter("yMMMdjmm").withZone(java.time.ZoneId.systemDefault()).format(until),
                 ),
             )
         }

@@ -243,7 +243,7 @@ private fun ChallengeBand(challenge: HomeBlockChallenge, context: HomeBlockConte
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f)))))
         Column(Modifier.align(Alignment.BottomStart).padding(Spacing.lg).widthIn(max = 520.dp)) {
             Text(challenge.name, style = SessionsType.sectionTitle, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(challengeMeta(challenge, context.zone), style = SessionsType.caption, color = Color.White.copy(alpha = 0.88f))
+            Text(challengeMeta(challenge, context.businessZone), style = SessionsType.caption, color = Color.White.copy(alpha = 0.88f))
         }
     }
 }

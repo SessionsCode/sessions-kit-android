@@ -277,8 +277,8 @@ private fun SessionDetailContent(
     val embedded = LocalScreenChrome.current == ScreenChrome.Embedded
     val reduceMotion = rememberReduceMotion()
     val business = chrome?.name?.takeIf { it.isNotBlank() }
-    val barZone = remember(chrome?.timezone) { businessZone(chrome?.timezone) }
-    // The pill's lines: the session's title, and "Thu, Dec 10 · 7:00 PM" on the business's clock.
+    val barZone = ZoneId.systemDefault()
+    // The pill's lines: the session's title, and "Thu, Dec 10 · 7:00 PM" on the device's clock.
     val barTitle = loadedNow?.title ?: preview?.title ?: title.orEmpty()
     val barWhen = (loadedNow?.startAt ?: preview?.startAt)?.let { formatShortDateTime(it, barZone) }
     // "More from <business>": a host that pushes business pages (Go) opens the business's page,

@@ -390,7 +390,16 @@ const val AGE_RULE_FIELD = "ageRuleAccepted"
 )
 @Serializable internal data class BuyablePassRulesDto(val introOffer: Boolean? = null)
 @Serializable internal data class PassCreditCostDto(val passId: Id, val creditCost: Int)
-@Serializable internal data class BookingResolutionDto(val price: Int = 0, val covered: Boolean = false, val options: List<CreditOptionDto> = emptyList())
+@Serializable internal data class BookingResolutionDto(
+    val price: Int = 0,
+    val covered: Boolean = false,
+    val options: List<CreditOptionDto> = emptyList(),
+    /** Memberships that would have paid but are on hold on the session's day; only a session's booking asks. */
+    val heldMemberships: List<HeldMembershipDto> = emptyList(),
+)
+/** A membership `PaymentResolution.heldMemberships` names: on hold on the session's day. */
+@Serializable internal data class HeldMembershipDto(val id: Id, val hold: HoldDto? = null, val product: HeldMembershipProductDto)
+@Serializable internal data class HeldMembershipProductDto(@SerialName("__typename") val typename: String? = null, val name: String? = null)
 @Serializable internal data class AppointmentBrandDto(val icon: CoverDto? = null)
 @Serializable internal data class AppointmentLocationDto(val id: Id, val name: String = "", val address: String? = null)
 @Serializable internal data class BookableActivityDto(

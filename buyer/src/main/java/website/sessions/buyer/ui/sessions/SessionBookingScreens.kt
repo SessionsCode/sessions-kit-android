@@ -99,6 +99,7 @@ import website.sessions.core.util.UiText
 import website.sessions.core.util.orUiText
 import website.sessions.core.util.toUiText
 import website.sessions.buyer.data.BookingCreditOption
+import website.sessions.buyer.data.HeldBookingMembership
 import website.sessions.buyer.data.HeldGiftCard
 import website.sessions.buyer.data.HeldGiftCardSplit
 import website.sessions.buyer.data.BookingInstructor
@@ -283,6 +284,7 @@ import website.sessions.core.design.SessionsType
 import website.sessions.core.design.Spacing
 import website.sessions.core.design.brandFieldShape
 import website.sessions.core.design.brandSheetShape
+import website.sessions.core.model.MembershipHold
 import website.sessions.core.model.Id
 import website.sessions.core.util.Money
 import website.sessions.core.util.DateFormatters
@@ -924,6 +926,14 @@ class SessionBookingViewModel(
                 ?: shownQuote?.let { it.total - appliedGiftCardCredit }
                 ?: if (spendingCreditId != null) creditAmountDue else subtotal + (tipAmount ?: 0) + (donationAmount ?: 0)
         val joinsWaitlist get() = detail.joinsWaitlist(attendee, soldOutAtPay)
+
+        /**
+         * The buyer's memberships here on hold on this session's day, as the payment list leads with
+         * them: none on a waitlist join, which pays nothing, or with nothing to charge — the web's
+         * `heldMembershipItems`.
+         */
+        val shownHeldMemberships: List<HeldBookingMembership>
+            get() = if (joinsWaitlist || subtotal <= 0) emptyList() else detail.heldMemberships
 
         /**
          * What the Continue bar on "Your booking" says the order comes to: [amountDue], what the
@@ -5653,7 +5663,15 @@ private fun SessionCheckoutContent(
 
                 // The web's Payment section: how Pay pays, and in test mode the test card it pays
                 // with — for the session, or for a priced pass bought with it.
-                if (s.creditOptions.isNotEmpty() || s.buyablePasses.isNotEmpty() || s.heldGiftCard != null) {
+                // A membership here on hold on this day, as a row that can't be chosen saying so ("On
+                // hold until Dec 19"), leading the list where the member would look for it
+                // ([shownHeldMemberships]). It brings the list too, beside the card it leaves the buyer with.
+                // The session's own business's zone, as the web tells the days; Go may have no business chrome.
+                val heldZone = businessZone(s.detail.businessTimezone ?: LocalBusiness.current.chrome?.timezone)
+                val membershipFallback = stringResource(R.string.product_card_card_kind_membership)
+                val onHoldMemberships = s.shownHeldMemberships
+                val heldLines = onHoldMemberships.map { heldMembershipLine(it.hold, heldZone) }
+                if (s.creditOptions.isNotEmpty() || s.buyablePasses.isNotEmpty() || s.heldGiftCard != null || onHoldMemberships.isNotEmpty()) {
                     CheckoutPaymentSection(
                         testMode = testMode,
                         headingTag = testTagPlace == CheckoutTestTagPlace.PaymentHeading,
@@ -5668,7 +5686,18 @@ private fun SessionCheckoutContent(
                         // and iPhone.
                         val origin = Deps.current.origin
                         val iconUrl = s.detail.businessIconUrl?.let { absoluteAssetUrl(origin, it) }
-                        val held = s.creditOptions.map { option ->
+                        val onHold = onHoldMemberships.mapIndexed { index, membership ->
+                            PayOption(
+                                label = membership.name ?: membershipFallback,
+                                selected = false,
+                                secondary = heldLines[index],
+                                passOf = s.detail.businessName,
+                                passIconUrl = iconUrl,
+                                passMembership = true,
+                                disabled = true,
+                            ) {}
+                        }
+                        val held = onHold + s.creditOptions.map { option ->
                             PayOption(
                                 label = option.name,
                                 selected = s.creditId == option.id && s.buyingPass == null,
@@ -6373,6 +6402,21 @@ private fun BuyPassCheckBadge(selected: Boolean) {
 }
 
 /**
+ * Why a membership on hold can't pay, as the web says it: "On hold until Dec 19", "On hold from Dec 10
+ * to Dec 19" for a hold still to come, or "On hold" with no end date — its days in the business's
+ * [zone], the last day on hold rather than the exclusive end.
+ */
+@Composable
+internal fun heldMembershipLine(hold: MembershipHold?, zone: java.time.ZoneId): String {
+    val day = remember(zone) { localizedFormatter("MMMd", zone) }
+    return when (val line = hold?.buyerLine() ?: MembershipHold.Line.OnHold) {
+        MembershipHold.Line.OnHold -> stringResource(R.string.account_on_hold)
+        is MembershipHold.Line.OnHoldUntil -> stringResource(R.string.account_on_hold_until, day.format(line.lastDay))
+        is MembershipHold.Line.Scheduled -> stringResource(R.string.account_hold_scheduled, day.format(line.from), day.format(line.lastDay))
+    }
+}
+
+/**
  * One way to pay, a row of [PayWithList]: its name, what it holds ("uses 2 of 10 left"), and the card
  * it is drawn as — the buyer's card in ink, or a pass in the business's colour with its monogram
  * ([passOf], the business).
@@ -6399,6 +6443,12 @@ internal class PayOption(
     val tagsTestMode: Boolean = false,
     /** The method's form, held inside its row once chosen: the test card chooser, or the card-next line. */
     val details: (@Composable () -> Unit)? = null,
+    /**
+     * Shown but not choosable: something the buyer holds that can't pay for this, kept in its usual
+     * place so they aren't left wondering where it went. [secondary] says why ("On hold until Dec 19").
+     * The web's `PaymentOptionListItem.disabled`.
+     */
+    val disabled: Boolean = false,
     val onClick: () -> Unit,
 )
 
@@ -6436,6 +6486,9 @@ internal fun PayWithList(options: List<PayOption>) {
                     .weight(1f)
                     .selectable(
                         selected = option.selected,
+                        // Disabled, not just untappable: TalkBack names it disabled, and reads its
+                        // reason (`secondary`) with it.
+                        enabled = !option.disabled,
                         role = Role.RadioButton,
                         onClick = {
                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -6451,21 +6504,41 @@ internal fun PayWithList(options: List<PayOption>) {
                     Modifier
                         .size(22.dp)
                         .clip(CircleShape)
-                        .background(if (option.selected) brand.accent.copy(alpha = 0.12f) else androidx.compose.ui.graphics.Color.Transparent)
-                        .border(2.dp, if (option.selected) brand.accent else brand.surfacePrimaryText.copy(alpha = 0.3f), CircleShape),
+                        .background(
+                            when {
+                                option.selected -> brand.accent.copy(alpha = 0.12f)
+                                // A row that can't be chosen: a faint ring on a faint fill, as the web's.
+                                option.disabled -> brand.surfacePrimaryText.copy(alpha = 0.05f)
+                                else -> androidx.compose.ui.graphics.Color.Transparent
+                            },
+                        )
+                        .border(
+                            2.dp,
+                            if (option.selected) brand.accent else brand.surfacePrimaryText.copy(alpha = if (option.disabled) 0.1f else 0.3f),
+                            CircleShape,
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (option.selected) Box(Modifier.size(11.dp).clip(CircleShape).background(brand.accent))
                 }
                 Spacer(Modifier.width(12.dp))
-                PayMethodTile(option.passOf, option.passIconUrl, option.passMembership, option.cardBrand, option.passArtUrl, option.passGiftCard)
+                Box(Modifier.alpha(if (option.disabled) 0.5f else 1f)) {
+                    PayMethodTile(option.passOf, option.passIconUrl, option.passMembership, option.cardBrand, option.passArtUrl, option.passGiftCard)
+                }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        Text(option.label, style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText, maxLines = 2, modifier = Modifier.weight(1f, fill = false))
+                        Text(
+                            option.label,
+                            style = SessionsType.rowTitleStrong,
+                            color = brand.surfacePrimaryText,
+                            maxLines = 2,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
                     }
                     option.secondary?.let {
-                        Text(it, style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued, maxLines = 2)
+                        // A disabled row's reason is the only thing saying why it can't pay: never cut short.
+                        Text(it, style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued, maxLines = if (option.disabled) Int.MAX_VALUE else 2)
                     }
                 }
             }

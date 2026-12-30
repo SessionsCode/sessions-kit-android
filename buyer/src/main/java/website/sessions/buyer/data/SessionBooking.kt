@@ -17,6 +17,7 @@ import website.sessions.core.graphql.execute
 import website.sessions.core.model.AdmissionAge
 import website.sessions.core.model.EntityRef
 import website.sessions.core.model.Id
+import website.sessions.core.model.MembershipHold
 import website.sessions.core.util.suspendRunCatching
 import website.sessions.core.vocabulary.Vocabulary
 import java.time.Instant
@@ -70,7 +71,7 @@ internal object SessionBookingDocuments {
               # Upright key art first: a production's one-sheet; a cover otherwise.
               posterImage { url(width: 400) thumbhash }
               coverImage { url(width: 400) thumbhash }
-              business { id name guestCheckoutEnabled hasDiscounts hasGiftCards brand { icon { url(width: 96, height: 96) thumbhash } } stripe { testRecordClearing } }
+              business { id name guestCheckoutEnabled hasDiscounts hasGiftCards localization { timezone } brand { icon { url(width: 96, height: 96) thumbhash } } stripe { testRecordClearing } }
               registrationBlocks {
                 __typename
                 ... on TextRegistrationBlock { key label placeholder helperText inputType required filters { kind values } }
@@ -139,6 +140,9 @@ internal object SessionBookingDocuments {
             paymentResolution(forGuest: ${'$'}forGuest, places: 1, partialGiftCards: true) {
               covered
               price
+              # Memberships left out of `options` because they're on hold on this session's day: the
+              # payment list shows them as rows that can't be chosen, saying so, as on the web.
+              heldMemberships { id hold { from until } product { __typename ... on Membership { name } } }
               options {
                 __typename
                 # Its artwork too, for the booked card's tile right after booking.
@@ -439,6 +443,13 @@ sealed interface Attendee {
 /** Who runs a session, as its checkout summary shows them: their name, and a small photo beside it. */
 data class BookingInstructor(val name: String, val imageUrl: String?)
 
+/**
+ * A membership the buyer holds here that would pay for a session but is on hold on its day: shown in
+ * the payment list, never chosen. [name] is null when the membership has none ("Membership" then);
+ * [hold] is null only for an answer that left it out, read as on hold with no dates.
+ */
+data class HeldBookingMembership(val id: Id, val name: String?, val hold: MembershipHold?)
+
 data class BookableSession(
     val id: Id,
     val title: String,
@@ -530,6 +541,14 @@ data class BookableSession(
     /** A sellout on-sale (`registration.highDemand`): buyers wait their turn in the session's waiting room. */
     val highDemand: Boolean = false,
     val creditOptions: List<BookingCreditOption>,
+    /**
+     * The buyer's memberships here that would pay for this session but are on hold on its day
+     * (`PaymentResolution.heldMemberships`), which [creditOptions] leaves out: the payment list keeps
+     * them in their place as rows that can't be chosen, saying why.
+     */
+    val heldMemberships: List<HeldBookingMembership> = emptyList(),
+    /** The business's time zone (`localization.timezone`), which [heldMemberships]' days are told in; null when it has none. */
+    val businessTimezone: String? = null,
     /**
      * The gift card the buyer holds here (`GiftCardPaymentOption`): the server offers its oldest
      * whose balance covers one place, ordered after passes and memberships. Spent by its code.
@@ -1419,6 +1438,8 @@ internal object SeatLayout {
     val hasGiftCards: Boolean? = null,
     val brand: SessionBusinessBrandDto? = null,
     val stripe: BusinessStripeClearingDto? = null,
+    /** Its time zone, which a membership's hold days are told in. */
+    val localization: LocalizationDto? = null,
 )
 
 @Serializable internal data class JoinWaitlistBookingDto(val id: Id, val status: String, val waitlistPosition: Int? = null)
@@ -1781,6 +1802,11 @@ internal fun BookableSessionDto.toDomain(me: SessionMeDto? = null, botChallengeS
                 expiresAt = entitlement.expiresAt,
                 artUrl = (option.pass?.featuredImage ?: option.membership?.featuredImage)?.url,
             )
+        },
+        businessTimezone = activity.business.localization?.timezone,
+        heldMemberships = paymentResolution?.heldMemberships.orEmpty().mapNotNull { held ->
+            if (held.product.typename != "Membership") return@mapNotNull null
+            HeldBookingMembership(held.id, held.product.name?.takeIf { it.isNotBlank() }, held.hold?.toHold())
         },
         giftCard = heldGiftCardOption(paymentResolution?.options.orEmpty()),
         defersPayment = registration.paymentCollection == "manual" && (paymentResolution?.price ?: price) > 0,

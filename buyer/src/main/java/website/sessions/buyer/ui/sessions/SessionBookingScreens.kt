@@ -7277,6 +7277,10 @@ private fun BookedMapCard(
             website.sessions.buyer.data.BookedPartyMap(spots, stage, s.detail.markings, highlight)
     }
     val seated = occupants + listOfNotNull(ownSeat?.let { seat -> me?.let { seat.bareId to it } })
+    val seatWords = website.sessions.buyer.ui.session.rememberBookedSeatWords()
+    // The places, then who sits where with each seat's kind, as the session page's card says it,
+    // on the card and on the whole map it opens.
+    val description = listOfNotNull(places, website.sessions.buyer.ui.session.whoSitsWhere(spots, seated, seatWords).ifEmpty { null }).joinToString(". ")
     val faces = listOfNotNull(me) + listOf(viewer) + people.drop(1).filter { it.name.isNotBlank() }
     // A close-up of the party's corner of the room, as the session page's booked map draws it; a
     // tap opens the whole room.
@@ -7288,7 +7292,7 @@ private fun BookedMapCard(
         occupants = seated,
         people = faces,
         places = places,
-        contentDescription = places.orEmpty(),
+        contentDescription = description,
         closeUp = true,
         onOpen = { showsWholeMap = true },
         openLabel = places?.let { stringResource(R.string.session_booked_map_open_places, it) }
@@ -7310,7 +7314,7 @@ private fun BookedMapCard(
                 occupants = seated,
                 people = faces,
                 places = places,
-                contentDescription = places.orEmpty(),
+                contentDescription = description,
                 height = website.sessions.buyer.ui.session.WHOLE_MAP_HEIGHT,
             )
         }

@@ -14,7 +14,6 @@ import androidx.compose.ui.unit.dp
 import website.sessions.core.design.SessionsModalBottomSheet
 import website.sessions.core.design.SessionsType
 import website.sessions.core.design.Spacing
-import website.sessions.core.util.listedNames
 import website.sessions.core.design.brandSheetShape
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -39,6 +38,8 @@ import website.sessions.buyer.ui.booking.BookingManagement
 import website.sessions.core.design.BOOKED_MAP_CARD_HEIGHT
 import website.sessions.core.design.BookedMapCard
 import website.sessions.core.design.LocalBrandTheme
+import website.sessions.core.design.bareSpotId
+import website.sessions.core.design.SpotMapSpot
 import website.sessions.core.design.PartyPlaces
 import website.sessions.core.design.SkeletonView
 import website.sessions.core.design.spotMapGround
@@ -203,6 +204,7 @@ internal fun BookedPartyMapArea(
         settled = true
     }
     val words = rememberPartyPlacesWords()
+    val seatWords = rememberBookedSeatWords()
     val you = stringResource(R.string.session_booking_party_you)
     var showsWholeMap by remember(sessionId) { mutableStateOf(false) }
     Box(Modifier.fillMaxWidth().animateContentSize()) {
@@ -211,8 +213,10 @@ internal fun BookedPartyMapArea(
             loaded != null -> {
                 val party = BookedParty.of(booking, managed, viewer, loaded, container.origin, you, saysSeats, guests)
                 val places = PartyPlaces.label(party.labels, party.seat, words)
-                val occupants = listedNames(party.occupants.values.map { it.name })
-                val description = listOfNotNull(places, occupants.ifEmpty { null }).joinToString(", ")
+                // Who sits where, each seat with its kind: the close-up draws no access badges, so
+                // TalkBack hears "Sam, E3, accessible", as iPhone and the web's booked card say it.
+                val sitsWhere = whoSitsWhere(loaded.spots, party.occupants, seatWords)
+                val description = listOfNotNull(places, sitsWhere.ifEmpty { null }).joinToString(". ")
                 // A close-up of the party's corner of the room; a tap anywhere on it opens the
                 // whole room, as the web's booked card does.
                 Peekable(preview = {
@@ -306,6 +310,44 @@ internal fun BookedPartyMapArea(
  */
 internal fun awaitsBookingForMap(bookingRead: Boolean, bookingSettled: Boolean, spotLabel: String?): Boolean =
     !bookingRead && !bookingSettled && spotLabel != null
+
+/** The booked card's words for a seat's kind: `"%1$s, accessible"` and its siblings. */
+internal data class BookedSeatWords(
+    val stepFree: String,
+    val companion: String,
+    val accessibleCompanion: String,
+    val wheelchair: String,
+)
+
+@Composable
+internal fun rememberBookedSeatWords(): BookedSeatWords = BookedSeatWords(
+    stepFree = stringResource(R.string.session_booked_map_spot_step_free),
+    companion = stringResource(R.string.session_booked_map_spot_companion),
+    accessibleCompanion = stringResource(R.string.session_booked_map_spot_accessible_companion),
+    wheelchair = stringResource(R.string.session_booked_map_spot_wheelchair),
+)
+
+/**
+ * A booked seat as TalkBack reads it on the booked card: its label and the kind its access badge
+ * would show ("E3, accessible"), as the picker's map and the web's booked card name it. The
+ * card's close-up draws no badges, so the words carry them.
+ */
+internal fun bookedSeatName(spot: SpotMapSpot, words: BookedSeatWords): String = when {
+    spot.wheelchair -> words.wheelchair.format(spot.label)
+    spot.companion && spot.accessible -> words.accessibleCompanion.format(spot.label)
+    spot.companion -> words.companion.format(spot.label)
+    spot.accessible -> words.stepFree.format(spot.label)
+    else -> spot.label
+}
+
+/** "Sam, E3, accessible; Ari, E4": each face on the card and the seat it is on, in map order. */
+internal fun whoSitsWhere(
+    spots: List<SpotMapSpot>,
+    occupants: Map<String, SpotOccupant>,
+    words: BookedSeatWords,
+): String = spots.mapNotNull { spot ->
+    occupants[bareSpotId(spot.id)]?.takeIf { it.name.isNotBlank() }?.let { "${it.name}, ${bookedSeatName(spot, words)}" }
+}.joinToString("; ")
 
 /** The whole map's height in its sheet: the room drawn large, as the picker drew it. */
 internal val WHOLE_MAP_HEIGHT = 420.dp

@@ -167,6 +167,10 @@
     <string name="session_booking_party_you">Vous</string>
     <string name="session_booked_map_open">Afficher le plan complet</string>
     <string name="session_booked_map_open_places">%1$s : afficher le plan complet</string>
+    <string name="session_booked_map_spot_step_free">%1$s, accessible</string>
+    <string name="session_booked_map_spot_companion">%1$s, place d’accompagnateur</string>
+    <string name="session_booked_map_spot_accessible_companion">%1$s, place d’accompagnateur accessible</string>
+    <string name="session_booked_map_spot_wheelchair">%1$s, espace pour fauteuil roulant</string>
     <string name="session_booked_map_heading">Plan des places</string>
     <string name="session_booking_party_guest">Invité %1$d</string>
     <string name="session_booking_party_add">Amener un invité</string>

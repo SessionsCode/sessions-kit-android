@@ -5,6 +5,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -57,6 +59,21 @@ object SessionsMotion {
 
     /** The fade used in place of movement under reduced motion. */
     const val REDUCED_MS = 150
+
+    /**
+     * A surface opening over the page (a checkout bar growing into its order summary): the web's
+     * `--qui-motion-enter-duration` on `--qui-motion-ease-out`, decelerating.
+     */
+    const val OVERLAY_ENTER_MS = 280
+
+    /** The same surface closing: the web's exit duration plus 60ms, on `--qui-motion-ease-in`, accelerating. */
+    const val OVERLAY_EXIT_MS = 220
+
+    /** `--qui-motion-ease-out`: decelerating, for what arrives. */
+    val EaseOut: Easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+
+    /** `--qui-motion-ease-in`: accelerating, for what leaves. */
+    val EaseIn: Easing = CubicBezierEasing(0.4f, 0f, 1f, 1f)
 
     fun <T> reveal(): FiniteAnimationSpec<T> =
         spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow)

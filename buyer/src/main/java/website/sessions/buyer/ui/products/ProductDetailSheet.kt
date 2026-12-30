@@ -953,7 +953,7 @@ fun ProductDetailSheet(
                 modifier = Modifier.fillMaxWidth().weight(1f, fill = false).semantics { paneTitle = checkoutTitle },
                 bar = {
                     PinnedActionBar {
-                        Column(Modifier.animateContentSize(), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         val subscribes = isMembership && !givenAway
                         val due = preview?.amountDue
                         // "/month" after the amount only while today's charge is what renews: a
@@ -989,7 +989,6 @@ fun ProductDetailSheet(
                         }
                         // TalkBack hears the amount once, here, with "per month" spoken, and today's
                         // charge before what renews: "Total, $30.00, Then $50 per month + tax".
-                        val totalLabel = stringResource(R.string.session_booking_total)
                         val spokenAmount = amount?.let {
                             val money = Money.format(due ?: product.effectivePriceSubunits, currency)
                             listOfNotNull(if (carriesPeriod) spokenPrice(money, product) else money, taxNote.takeIf { due == null }).joinToString(" ")
@@ -1013,30 +1012,34 @@ fun ProductDetailSheet(
                         // size of the taxed figure, never "$149/month + tax" turning into
                         // "$168.37/month" (iPhone, the web and the embed hold it too).
                         val pricingTax = taxNote != null && due == null && !previewSettled && !needsSignIn && !unavailable
+                        // What is being bought, growing the bar into the itemized order; the
+                        // amount is the button's alone ("Subscribe | $168.37/month").
                         SummaryToggleRow(
-                            label = totalLabel,
-                            value = if (pricingTax) {
-                                // A stand-in as wide as the taxed figure (a total with tax has cents).
-                                Money.format(product.effectivePriceSubunits, currency).let { if (carriesPeriod) priceWithCadence(it, product) else it }
-                            } else {
-                                amount ?: stringResource(R.string.common_free)
-                            },
-                            valuePending = pricingTax,
+                            label = product.name,
                             open = showsSummary,
                             onToggle = { showsSummary = !showsSummary },
                             onClickLabel = summaryLabel,
                             // What renews after a reduced first charge is never hidden.
                             detail = recurringLine ?: blockedReason,
-                            spokenDescription = listOfNotNull(totalLabel, spokenAmount.takeUnless { pricingTax }, spokenRenewal, blockedReason).joinToString(", "),
+                            spokenDescription = listOfNotNull(product.name, spokenRenewal, blockedReason).joinToString(", "),
                             // Said politely as it changes, as the caption under Pay used to be: the
                             // reason going away, or a price the quote settled.
                             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                         )
+                        // Until the server has priced it with its tax, the amount is held out of
+                        // the button at the taxed figure's width, never "$149/month + tax" turning
+                        // into "$168.37/month" (iPhone, the web and the embed hold it too).
+                        val buttonAmount = if (pricingTax) {
+                            Money.format(product.effectivePriceSubunits, currency).let { if (carriesPeriod) priceWithCadence(it, product) else it }
+                        } else {
+                            amount
+                        }
                         SessionsButton(
                             text = payVerb,
-                            // The amount is the bar's, heard there: Subscribe is its verb, as on iPhone.
-                            // A dimmed one says why.
-                            contentDescription = listOfNotNull(payVerb, blockedReason).joinToString(", "),
+                            trailing = buttonAmount,
+                            trailingVisible = !pricingTax,
+                            // "Subscribe, $30.00 per month", then why a dimmed one is off.
+                            contentDescription = listOfNotNull(payVerb, spokenAmount.takeIf { amount != null && !pricingTax }, blockedReason).joinToString(", "),
                             onClick = { pay() },
                             enabled = !working &&
                                 (needsSignIn || (blocks.readyToBuy(needsConsent, consent) && (!isGift || giftComplete) && (!asGuest || guest?.isComplete == true))),

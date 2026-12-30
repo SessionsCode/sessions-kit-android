@@ -482,6 +482,19 @@ private fun Throwable.userText(@StringRes fallback: Int): UiText =
 
 // region View model
 
+
+/** What a session checkout's button says after its verb ([SessionBookingViewModel.State.payButtonAmount]). */
+sealed interface PayButtonAmount {
+    /** Just the verb: "Book", "Join waitlist". */
+    data object None : PayButtonAmount
+
+    /** "Pay | $16.95". */
+    data class Money(val subunits: Int) : PayButtonAmount
+
+    /** "Book | 1 credit", "Book | Included", "Book | 1 credit + $3.00": [credits] null on an unlimited pass or membership. */
+    data class Credits(val credits: Int?, val plus: Int) : PayButtonAmount
+}
+
 /**
  * Booking one session: ticket types and party size, a held seat on a seat
  * map, payment, codes, tip and the form — the web's session sheet.
@@ -918,6 +931,27 @@ class SessionBookingViewModel(
          * Book), except that what is due says $0.00 under the gift card line rather than "Free".
          */
         val giftCardPaysInFull: Boolean get() = giftCardCovered > 0 && amountDue == 0
+
+        /**
+         * What the checkout's button says after its verb, the one place a checkout says what it
+         * comes to (the bar never repeats it): "Pay | $16.95" while the card is charged; credits
+         * when a pass or membership covers the places, "Book | 1 credit" or "Book | 1 credit +
+         * $3.00"; nothing on a free order, one a gift card pays in full (#7001), or the waitlist.
+         * The web's `BookingPrimaryAction` and `checkoutBarAmount`.
+         */
+        val payButtonAmount: PayButtonAmount
+            get() {
+                if (joinsWaitlist) return PayButtonAmount.None
+                val credit = spendingCreditId?.let { id -> creditOptions.firstOrNull { it.id == id } }
+                if (credit != null) {
+                    return PayButtonAmount.Credits(
+                        credits = if (credit.isUnlimited) null else credit.credits(places),
+                        plus = amountDue.coerceAtLeast(0),
+                    )
+                }
+                if (giftCardPaysInFull) return PayButtonAmount.None
+                return if (amountDue > 0) PayButtonAmount.Money(amountDue) else PayButtonAmount.None
+            }
 
         /**
          * The minimum age this checkout asks the buyer to confirm, or null: only a session with a
@@ -3050,6 +3084,9 @@ fun YourBookingSheet(
                         scrollPadding = PaddingValues(start = Spacing.lg, end = Spacing.lg, top = Spacing.sm, bottom = Spacing.lg),
                         summary = false,
                         landing = landing,
+                        // The loaded state fills the sheet's height (LoadStateContent), so Pay
+                        // keeps to its floor and the bar grows up from there.
+                        fillsHeight = true,
                     ) {
                         BookingStatusLines(s, formatters)
                         PartyList(s, vm, signedIn)
@@ -5239,6 +5276,11 @@ private fun SessionCheckoutContent(
     landing: Boolean = false,
     /** Its own sheet's Cancel, above the heading as iPhone's at the toolbar's leading edge. */
     onCancel: (() -> Unit)? = null,
+    /**
+     * It is given the sheet's full height ("Your booking" with Pay on it): the bar keeps to its
+     * floor, so growing into the order summary rises from there rather than pushing Pay down.
+     */
+    fillsHeight: Boolean = false,
     lead: @Composable () -> Unit = {},
 ) {
     val container = Deps.current
@@ -5305,9 +5347,11 @@ private fun SessionCheckoutContent(
         // waits meanwhile. On its own sheet the order summary stands whole right above Pay
         // instead, so there is nothing to raise.
         enabled = !s.joinsWaitlist && !summary,
-        fillBody = false,
+        fillBody = fillsHeight,
         busy = progress,
-        modifier = Modifier.fillMaxWidth().animateContentSize(),
+        // No size animation of its own: the bar growing into the summary is already eased, frame
+        // by frame, and a second one would trail it and clip Pay.
+        modifier = Modifier.fillMaxWidth().then(if (fillsHeight) Modifier.fillMaxHeight() else Modifier),
         bar = {
         val ending = hold.ending
         val lost = s.holdLost(hold)
@@ -5335,16 +5379,11 @@ private fun SessionCheckoutContent(
                     Text(stringResource(R.string.session_booking_no_charge), style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued)
                     if (showsHold) PlaceHoldBadge(s, countdown, lost, formatters)
                 } else {
-                    // How many places and what they come to — in credits when a pass covers them —
-                    // raising the itemized order. The chevron sits beside the label; the amount
-                    // stands alone at the bar's edge.
-                    val credit = creditTotal(s)
+                    // What is being booked — the class, or the pass bought with it — growing the
+                    // bar into the itemized order. The amount is Pay's alone, never said here.
                     SummaryToggleRow(
-                        // How many places over what they come to, never the class's name (round 2's
-                        // rule 7) — with, buying a pass to book with, the pass under it.
-                        label = heldPlacesLabel(s.detail, maxOf(1, s.places)),
-                        detail = s.buyingPass?.name,
-                        value = credit ?: barMoney(s, s.amountDue),
+                        label = checkoutBarTitle(s),
+                        detail = checkoutBarDetail(s),
                         open = summaryOpen,
                         onToggle = { summaryOpen = !summaryOpen },
                         onClickLabel = stringResource(R.string.session_booking_order_summary),
@@ -5397,16 +5436,21 @@ private fun SessionCheckoutContent(
             // Booked, while the sheets wait to go: Pay becomes the check disc, its burst and a tap.
             val landedHere = landing && s.booked && !s.waitlisted
             Box(contentAlignment = Alignment.Center) {
+            // The amount is the button's: "Pay | $16.95", "Book | 1 credit", or just "Book" on a
+            // free order or one a gift card pays in full.
+            val buttonAmount = if (lostAction == null && !summary) s.payButtonAmount else PayButtonAmount.None
             SessionsButton(
                 stringResource(
                     when {
                         lostAction == LostHoldAction.ChangeOrder -> R.string.place_hold_go_back
                         lostAction == LostHoldAction.Close -> R.string.common_close
                         s.joinsWaitlist -> R.string.session_booking_join_waitlist
+                        buttonAmount is PayButtonAmount.Money -> R.string.product_card_checkout_pay
                         s.detail.saysTicketsForPlaces -> R.string.session_booking_buy_tickets
                         else -> R.string.session_booking_book
                     },
                 ),
+                trailing = payButtonAmountText(buttonAmount),
                 onClick = {
                     when (lostAction) {
                         LostHoldAction.ChangeOrder -> {
@@ -6926,10 +6970,39 @@ private fun creditTotal(s: SessionBookingViewModel.State): String? {
     return if (s.amountDue > 0) stringResource(R.string.session_booking_credit_plus_money, covered, money(s.amountDue)) else covered
 }
 
+/** [PayButtonAmount] as the button draws it after its verb, or null for the verb alone. */
+@Composable
+private fun payButtonAmountText(amount: PayButtonAmount): String? = when (amount) {
+    PayButtonAmount.None -> null
+    is PayButtonAmount.Money -> Money.format(amount.subunits, businessCurrency())
+    is PayButtonAmount.Credits -> {
+        val covered = amount.credits?.let { pluralStringResource(R.plurals.session_booking_credit_count, it, it) }
+            ?: stringResource(R.string.session_booking_credit_included)
+        if (amount.plus > 0) stringResource(R.string.session_booking_credit_plus_money, covered, Money.format(amount.plus, businessCurrency())) else covered
+    }
+}
+
+/** What Checkout's bar names: the pass bought with the booking, else the class. The web's `checkoutBarTitle`. */
+private fun checkoutBarTitle(s: SessionBookingViewModel.State): String = s.buyingPass?.name ?: s.detail.title
+
 /**
- * A booking step's body over its Continue bar, the bar's total raising the order summary — what the
- * places come to, line by line — out of the bar as a tray over the dimmed body, as iPhone's pay bar
- * and add-places do.
+ * The one quiet line under Checkout's bar title, only when it says something the title doesn't: a
+ * show's ticket bands, how many places when there is more than one ("3 spots") — after the class
+ * when a pass bought with it leads the bar ("Barre · 3 spots"). A held place's countdown leads the
+ * same line. The web's `checkoutBarDetail`.
+ */
+@Composable
+private fun checkoutBarDetail(s: SessionBookingViewModel.State): String? {
+    val detail = s.detail
+    if (detail.saysTickets && detail.ticketTypes.isNotEmpty()) return ticketBandSummary(s)
+    val places = s.places.takeIf { it > 1 }?.let { heldPlacesLabel(detail, it) }
+    if (s.buyingPass == null) return places
+    return listOfNotNull(detail.title, places).joinToString(" · ")
+}
+
+/**
+ * A booking step's body over its Continue bar, the bar's total growing into the order summary —
+ * what the places come to, line by line — as one surface, as iPhone's pay bar and add-places do.
  */
 @Composable
 private fun BookingSummaryTray(

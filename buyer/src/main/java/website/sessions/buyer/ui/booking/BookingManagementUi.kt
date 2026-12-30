@@ -996,9 +996,12 @@ private fun UpdateBookingSheet(
 
     // Pay with the amount whenever the change charges the card, as every checkout's; else what
     // saving does — Remove, Add, or, doing both for nothing, Update booking.
+    // Charging for the places added: the button says the amount, "Pay | $34.00", and the bar
+    // never repeats it.
+    val payAmount = s.addition?.takeIf { s.addedCount > 0 && !paidPending && it.charged && it.amount > 0 }
+        ?.let { money(it.amount, it.currency) }
     val confirm = when {
-        s.addedCount > 0 && !paidPending && s.addition?.let { it.charged && it.amount > 0 } == true ->
-            stringResource(R.string.checkout_pay_amount, money(s.addition!!.amount, s.addition!!.currency))
+        payAmount != null -> stringResource(R.string.product_card_checkout_pay)
         s.removing.isNotEmpty() && s.addedCount == 0 -> stringResource(R.string.manage_update_confirm, people(s.removing.size))
         s.addedCount > 0 && s.removing.isEmpty() -> stringResource(R.string.manage_update_confirm_add, people(s.addedCount))
         else -> stringResource(R.string.manage_update_title)
@@ -1082,7 +1085,9 @@ private fun UpdateBookingSheet(
         bar = {
             UpdateBar(
                 label = barLabel,
-                value = barValue,
+                // Beside a button that says no amount (Add, Remove), the bar's figure; beside Pay,
+                // which says it, none.
+                value = barValue.takeUnless { payAmount != null && it == payAmount },
                 open = showsSummary,
                 busy = s.submitting,
                 enabled = changing,
@@ -1090,6 +1095,7 @@ private fun UpdateBookingSheet(
             ) {
                 SessionsButton(
                     text = confirm,
+                    trailing = payAmount,
                     // Red only when the change only takes places away.
                     variant = if (s.removing.isNotEmpty() && s.addedCount == 0) ButtonVariant.Destructive else ButtonVariant.Primary,
                     loading = s.submitting,
@@ -1395,7 +1401,7 @@ private val UpdateActionColumn = 48.dp
 @Composable
 private fun UpdateBar(
     label: String,
-    value: String,
+    value: String?,
     open: Boolean,
     enabled: Boolean,
     onToggle: () -> Unit,
@@ -1413,7 +1419,7 @@ private fun UpdateBar(
         ) {
             SummaryToggleRow(
                 label = label,
-                value = value,
+                value = value?.takeIf { it.isNotEmpty() },
                 open = open,
                 onToggle = onToggle,
                 enabled = enabled,

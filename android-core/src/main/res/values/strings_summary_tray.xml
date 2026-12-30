@@ -7,4 +7,6 @@
     <string name="summary_tray_hide">Hide the summary</string>
     <!-- The checkout's progress line along the bar's (or the risen tray's) top edge, read by TalkBack while a hold, booking or payment is in flight. -->
     <string name="summary_tray_busy">Processing</string>
+    <!-- What the checkout bar's title ("Evening Flow", "2 spots") crosses over into once the bar has grown into the order summary. The web's pages.businessPublic.sessionSheet.summaryHeading. -->
+    <string name="summary_tray_title">Summary</string>
 </resources>

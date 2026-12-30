@@ -5,4 +5,6 @@
     <string name="summary_tray_collapsed">Contraído</string>
     <string name="summary_tray_hide">Ocultar el resumen</string>
     <string name="summary_tray_busy">Procesando</string>
+    <!-- What the checkout bar's title ("Evening Flow", "2 spots") crosses over into once the bar has grown into the order summary. The web's pages.businessPublic.sessionSheet.summaryHeading. -->
+    <string name="summary_tray_title">Resumen</string>
 </resources>

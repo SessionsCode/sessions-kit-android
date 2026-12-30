@@ -267,6 +267,44 @@ class SessionBookingGiftCardTest {
         }
     }
 
+    /**
+     * The checkout's button says the amount, the bar never: "Pay | $42.00" by card, credits on a
+     * pass ("Book | 1 credit"), and just "Book" when a gift card pays it all (#7001) or on the
+     * waitlist. The web's `BookingPrimaryAction`.
+     */
+    @Test fun theButtonSaysWhatTheOrderComesTo() {
+        val byCard = model(server(listOf(card)))
+        main.on { assertEquals(PayButtonAmount.Money(4200), byCard.s.payButtonAmount) }
+
+        val byPass = model(server(listOf(pass, card)))
+        main.on {
+            assertEquals("e-pass", byPass.s.spendingCreditId?.raw)
+            assertEquals(PayButtonAmount.Credits(credits = 1, plus = 0), byPass.s.payButtonAmount)
+            byPass.addPartyGuest(signedIn = true)
+            assertEquals(PayButtonAmount.Credits(credits = 2, plus = 0), byPass.s.payButtonAmount)
+        }
+
+        val held = model(server(listOf(giftCard, card)))
+        main.on {
+            assertTrue(held.s.giftCardPaysInFull)
+            assertEquals(PayButtonAmount.None, held.s.payButtonAmount)
+            // Short of a party's order, the card pays the rest, and the button says it.
+            held.addPartyGuest(signedIn = true)
+            assertEquals(PayButtonAmount.Money(3400), held.s.payButtonAmount)
+        }
+
+        val typed = model(server(listOf(card)))
+        assertNull(main.onSuspending { typed.tryCode(CheckoutCodeKind.GiftCard, "WHOLE-CODE") })
+        main.eventually("the code is priced") { typed.s.appliedGiftCardCredit > 0 }
+        main.on { assertEquals(PayButtonAmount.None, typed.s.payButtonAmount) }
+
+        val waitlist = model(server(listOf(card), waitlist = true, soldOut = true))
+        main.on {
+            assertTrue(waitlist.s.joinsWaitlist)
+            assertEquals(PayButtonAmount.None, waitlist.s.payButtonAmount)
+        }
+    }
+
     @Test fun neverOnAWaitlistJoin() {
         val vm = model(server(listOf(giftCard, card), waitlist = true, soldOut = true))
         main.on {

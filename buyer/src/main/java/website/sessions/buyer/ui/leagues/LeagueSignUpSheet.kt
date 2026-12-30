@@ -142,6 +142,14 @@ fun LeagueSignUpSheet(detail: LeagueDetail, onDismiss: () -> Unit, onFinished: (
         val busy = state.submitting && !checkout.isPresentingPayment
         // Every checkout's bar: the total on one line over a full-width Pay, the total raising what
         // is being bought as a tray out of it.
+        // What is being signed up for: the division and how, under the league's name.
+        val registrationLine = listOfNotNull(
+            vm.division(state)?.name,
+            stringResource(
+                if (state.mode == LeagueSignUpViewModel.Mode.Team) R.string.leagues_signup_mode_team
+                else R.string.leagues_signup_mode_individual,
+            ),
+        ).joinToString(" · ")
         SummaryTrayScaffold(
             open = showsSummary,
             onOpenChange = { showsSummary = it },
@@ -149,36 +157,34 @@ fun LeagueSignUpSheet(detail: LeagueDetail, onDismiss: () -> Unit, onFinished: (
             enabled = price != null,
             busy = busy,
             surface = brand.surfacePrimaryBackground,
-            modifier = Modifier.fillMaxWidth().animateContentSize(),
+            // No size animation of its own: the bar growing into the summary is already eased.
+            modifier = Modifier.fillMaxWidth(),
             tray = {
                 LeagueOrderSummary(
                     name = detail.name,
-                    line = listOfNotNull(
-                        vm.division(state)?.name,
-                        stringResource(
-                            if (state.mode == LeagueSignUpViewModel.Mode.Team) R.string.leagues_signup_mode_team
-                            else R.string.leagues_signup_mode_individual,
-                        ),
-                    ).joinToString(" · "),
+                    line = registrationLine,
                     price = price?.let { money(it) }.orEmpty(),
                     giftCardCredit = vm.giftCardSplit(state)?.covered?.takeIf { it > 0 },
                 )
             },
             bar = {
                 CheckoutTrayBar(open = showsSummary, busy = busy, surface = brand.surfacePrimaryBackground) {
-                    amountDue?.let {
+                    // The league, growing the bar into what is being bought; the amount is Pay's.
+                    if (amountDue != null) {
                         SummaryToggleRow(
-                            label = stringResource(R.string.leagues_signup_total),
-                            value = money(it),
+                            label = detail.name,
+                            detail = registrationLine.takeIf { it.isNotEmpty() },
                             open = showsSummary,
                             onToggle = { showsSummary = !showsSummary },
                             onClickLabel = stringResource(R.string.session_booking_order_summary),
                         )
                     }
                     // The summary stays up while it is paid for, the progress line running along
-                    // its top.
+                    // its top. "Pay | $120.00", or "Sign up" when nothing is due.
+                    val pays = (amountDue ?: 0) > 0
                     SessionsButton(
-                        text = stringResource(if ((amountDue ?: 0) > 0) R.string.leagues_signup_pay else R.string.leagues_sign_up),
+                        text = stringResource(if (pays) R.string.product_card_checkout_pay else R.string.leagues_sign_up),
+                        trailing = amountDue?.takeIf { pays }?.let { money(it) },
                         onClick = {
                             vm.submit { clientSecret, stripeAccountId ->
                                 // The key carried on the league, never the platform

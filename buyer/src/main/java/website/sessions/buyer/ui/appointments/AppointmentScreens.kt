@@ -975,10 +975,13 @@ private fun AppointmentCheckoutSheet(vm: AppointmentBookingViewModel, formatters
             if (option.creditsRemaining == null) stringResource(R.string.appointments_included)
             else option.credits(s.increments).let { pluralStringResource(R.plurals.appointments_credit_count, it, it) }
         }
-        val totalText = when {
+        // What the button says after its verb, the one place the booking says what it comes to:
+        // "Book | 1 credit", "Book | $45.00", or just "Book" when nothing is charged.
+        val buttonAmount = when {
             credits != null -> credits
-            s.creditId != null -> money(0)
-            else -> money(s.amountDue)
+            s.creditId != null -> null
+            s.amountDue > 0 -> money(s.amountDue)
+            else -> null
         }
         var showsSummary by remember { mutableStateOf(false) }
         // A refusal is said in the sheet under the summary: put it away so the buyer reads it.
@@ -993,7 +996,8 @@ private fun AppointmentCheckoutSheet(vm: AppointmentBookingViewModel, formatters
             trayLabel = stringResource(R.string.session_booking_order_summary),
             busy = busy,
             surface = brand.surfacePrimaryBackground,
-            modifier = Modifier.fillMaxWidth().animateContentSize(),
+            // No size animation of its own: the bar growing into the summary is already eased.
+            modifier = Modifier.fillMaxWidth(),
             tray = {
                 AppointmentOrderSummary(
                     name = s.activity.name,
@@ -1016,9 +1020,9 @@ private fun AppointmentCheckoutSheet(vm: AppointmentBookingViewModel, formatters
             },
             bar = {
                 CheckoutTrayBar(open = showsSummary, busy = busy, surface = brand.surfacePrimaryBackground) {
+                    // The service, growing the bar into what is booked; the amount is the button's.
                     SummaryToggleRow(
-                        label = stringResource(R.string.appointments_total),
-                        value = totalText,
+                        label = s.activity.name,
                         open = showsSummary,
                         onToggle = { showsSummary = !showsSummary },
                         onClickLabel = stringResource(R.string.session_booking_order_summary),
@@ -1026,6 +1030,7 @@ private fun AppointmentCheckoutSheet(vm: AppointmentBookingViewModel, formatters
                     // The summary stays up while it is booked, the progress line running along its top.
                     SessionsButton(
                         stringResource(if (s.activity.requiresApproval) R.string.appointments_request else R.string.appointments_book),
+                        trailing = buttonAmount,
                         onClick = {
                             vm.submit { clientSecret, stripeAccountId ->
                                 // The activity's own key: a direct charge in the business's Stripe mode.

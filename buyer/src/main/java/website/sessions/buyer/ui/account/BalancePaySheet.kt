@@ -356,7 +356,8 @@ private fun BalancePaySheet(
             trayLabel = stringResource(R.string.session_booking_order_summary),
             busy = busy,
             surface = brand.surfacePrimaryBackground,
-            modifier = Modifier.fillMaxWidth().animateContentSize(),
+            // No size animation of its own: the bar growing into the summary is already eased.
+            modifier = Modifier.fillMaxWidth(),
             tray = {
                 // Outstanding balance and the gift card's share. What is left to pay is the bar's,
                 // right under it: never said twice.
@@ -373,18 +374,18 @@ private fun BalancePaySheet(
                 CheckoutTrayBar(open = showsSummary, busy = busy, surface = brand.surfacePrimaryBackground) {
                     SummaryToggleRow(
                         label = stringResource(R.string.commerce_balance_total),
-                        value = formatMoney(due, currency),
                         open = showsSummary,
                         onToggle = { showsSummary = !showsSummary },
                         onClickLabel = stringResource(R.string.session_booking_order_summary),
                         // A gift card's share, said where the amount is, so the figure explains itself.
                         detail = if (credit > 0) "$giftCardLabel −${formatMoney(credit, currency)}" else null,
                     )
-                    // The amount sits on the bar above it: the button is just Pay. The lines stay up
+                    // The amount is the button's, "Pay | $40.00", never the bar's. The lines stay up
                     // while it is paid, the progress line running along their top.
                     SessionsButton(
                         if (coversAll) stringResource(R.string.commerce_balance_settleWithGiftCard)
                         else stringResource(R.string.product_card_checkout_pay),
+                        trailing = if (coversAll) null else formatMoney(due, currency),
                         loading = paying,
                         enabled = !paying,
                         onClick = { payNow() },

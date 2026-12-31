@@ -100,6 +100,7 @@ import website.sessions.core.design.ButtonVariant
 import website.sessions.core.design.EmptyState
 import website.sessions.core.design.LoadStateContent
 import website.sessions.core.design.LocalBrandTheme
+import website.sessions.core.design.Peekable
 import website.sessions.core.design.SessionsButton
 import website.sessions.core.design.SessionsCard
 import website.sessions.core.design.SectionHeader
@@ -286,6 +287,17 @@ fun ScheduleScreen(
     }
 
     val formatters = rememberDateFormatters(chrome?.timezone)
+    // A row's long press: this schedule filtered to the class's dates, or to one instructor — what
+    // a session page's "More dates for …" and "More from …" open — in the search view where the
+    // schedule narrows there.
+    val showClass: (String) -> Unit = { name ->
+        viewModel.showOnly(activity = name, instructor = null)
+        searching = searchButton
+    }
+    val showInstructor: (String) -> Unit = { name ->
+        viewModel.showOnly(activity = null, instructor = name)
+        searching = searchButton
+    }
 
     // The web lists a business's leagues in its schedule section, and a
     // league-only business has no class schedule beside them.
@@ -321,6 +333,9 @@ fun ScheduleScreen(
             onOpen = { sessionItem ->
                 SessionPages.open(navController, sessionItem.id.raw, results) { SessionPreview.of(it, loaded.sessions) }
             },
+            repeating = remember(loaded) { repeatingActivities(loaded.sessions) },
+            onMoreOf = showClass,
+            onMoreFrom = showInstructor,
             onClose = { searching = false },
         )
         return
@@ -403,8 +418,17 @@ fun ScheduleScreen(
                     val openSession: (ScheduleSession) -> Unit = { sessionItem ->
                         SessionPages.open(navController, sessionItem.id.raw, sessions) { SessionPreview.of(it, data.sessions) }
                     }
+                    val repeating = remember(data) { repeatingActivities(data.sessions) }
                     val dayCard: @Composable (List<ScheduleSession>) -> Unit = { daySessions ->
-                        ScheduleDayCard(daySessions, formatters, markers, onOpen = openSession)
+                        ScheduleDayCard(
+                            daySessions,
+                            formatters,
+                            markers,
+                            onOpen = openSession,
+                            repeating = repeating,
+                            onMoreOf = showClass,
+                            onMoreFrom = showInstructor,
+                        )
                     }
                     if (mode == ScheduleViewMode.Week && sessions.isNotEmpty()) {
                         // The week as one list, its header and strip pinned under the bar as the
@@ -594,6 +618,10 @@ private fun ScheduleDayCard(
     formatters: DateFormatters,
     markers: Map<String, PlaceMarker>,
     onOpen: (ScheduleSession) -> Unit,
+    /** The classes with more than one date here, whose rows offer "More dates for …". */
+    repeating: Set<String> = emptySet(),
+    onMoreOf: ((String) -> Unit)? = null,
+    onMoreFrom: ((String) -> Unit)? = null,
 ) {
     val now = remember(daySessions) { java.time.Instant.now() }
     SessionsCard(Modifier.fillMaxWidth(), padding = 0.dp) {
@@ -607,6 +635,8 @@ private fun ScheduleDayCard(
                         place = sessionItem.locationId?.raw?.let(markers::get),
                         isPast = (sessionItem.endAt ?: sessionItem.startAt) < now,
                         onClick = { onOpen(sessionItem) },
+                        onMoreOf = sessionItem.activityName?.takeIf { it in repeating }?.let { name -> onMoreOf?.let { { it(name) } } },
+                        onMoreFrom = onMoreFrom,
                     )
                 }
             }
@@ -721,27 +751,52 @@ fun ScheduleRow(
     place: PlaceMarker? = null,
     /** It has ended: drawn quieter. */
     isPast: Boolean = false,
+    /**
+     * The schedule filtered to this class's dates, offered under the row's peek ("More dates for
+     * …") when the class has more than one date here; null leaves it out.
+     */
+    onMoreOf: (() -> Unit)? = null,
+    /** The schedule filtered to one of its instructors ("More from …"); null leaves it out. */
+    onMoreFrom: ((String) -> Unit)? = null,
 ) {
     val booked = session.isViewerBooked
     // The row the session page grows out of, once tapped, and shrinks back into.
     val zoomRow = remember { Any() }
-    ScheduleRowLayout(
-        modifier = Modifier.sessionZoomSource(session.id.raw, zoomRow),
-        title = session.title,
-        start = formatters.time(session.startAt),
-        end = session.endAt?.let(formatters::time),
-        tag = rowStateBadge(session.viewerBooking, session.room, session.holding)
-            ?.let { if (booked) it.copy(filled = true) else it },
-        instructors = session.instructors,
-        onClick = {
-            SessionZoom.tap(zoomRow)
-            onClick()
-        },
-        place = place,
-        booked = booked,
-        isPast = isPast,
-    )
+    val open = {
+        SessionZoom.tap(zoomRow)
+        onClick()
+    }
+    // A press and hold: the session larger, with the tap's own Open and the row's other ways on.
+    Peekable(
+        preview = { ScheduleSessionPeek(session, formatters) },
+        actions = scheduleSessionPeekActions(session, onOpen = open, onMoreOf = onMoreOf, onMoreFrom = onMoreFrom),
+    ) {
+        ScheduleRowLayout(
+            modifier = Modifier.sessionZoomSource(session.id.raw, zoomRow),
+            title = session.title,
+            start = formatters.time(session.startAt),
+            end = session.endAt?.let(formatters::time),
+            tag = rowStateBadge(session.viewerBooking, session.room, session.holding)
+                ?.let { if (booked) it.copy(filled = true) else it },
+            instructors = session.instructors,
+            onClick = open,
+            place = place,
+            booked = booked,
+            isPast = isPast,
+        )
+    }
 }
+
+/**
+ * The activities with more than one date among [sessions], by name (the schedule's activity
+ * filter): the ones whose rows offer "More dates for …" under their peek.
+ */
+internal fun repeatingActivities(sessions: List<ScheduleSession>): Set<String> =
+    sessions.mapNotNull { it.activityName?.takeIf(String::isNotBlank) }
+        .groupingBy { it }
+        .eachCount()
+        .filterValues { it > 1 }
+        .keys
 
 /**
  * A schedule row's layout, for anything the schedule lists as a session — its own rows and the

@@ -38,6 +38,7 @@ import website.sessions.buyer.ui.schedule.ScheduleRowLayout
 import website.sessions.buyer.ui.schedule.rowStateBadge
 import website.sessions.core.design.BookingSummaryPerson
 import website.sessions.core.design.LocalBrandTheme
+import website.sessions.core.design.Peekable
 import website.sessions.core.design.SectionHeader
 import website.sessions.core.design.SessionsCard
 import website.sessions.core.design.Spacing
@@ -94,18 +95,27 @@ private fun BookingScheduleRow(booking: AccountBooking, zone: DateFormatters, on
     if (!booking.isFixture) {
         // The row the session page grows out of, once tapped.
         val zoomRow = remember { Any() }
-        ScheduleRowLayout(
-            modifier = Modifier.sessionZoomSource(booking.sessionId.raw, zoomRow),
-            title = booking.title,
-            start = zone.time(booking.startAt),
-            end = booking.endAt?.let(zone::time),
-            tag = bookingScheduleTag(booking),
-            instructors = booking.instructors,
-            onClick = {
-                SessionZoom.tap(zoomRow)
-                onClick()
-            },
-        )
+        val tag = bookingScheduleTag(booking)
+        val open = {
+            SessionZoom.tap(zoomRow)
+            onClick()
+        }
+        // A press and hold shows the session larger, View session (the tap) leading its choices.
+        val peek = booking.peekContent(tag?.let { it.label to it.tone })
+        Peekable(
+            preview = { BookingRowPeek(peek, zone.zone) },
+            actions = bookingPeekActions(peek, onOpen = open),
+        ) {
+            ScheduleRowLayout(
+                modifier = Modifier.sessionZoomSource(booking.sessionId.raw, zoomRow),
+                title = booking.title,
+                start = zone.time(booking.startAt),
+                end = booking.endAt?.let(zone::time),
+                tag = tag,
+                instructors = booking.instructors,
+                onClick = open,
+            )
+        }
         return
     }
     val brand = LocalBrandTheme.current
@@ -172,18 +182,24 @@ internal fun MyBookingCard(booking: AccountBooking, zone: DateFormatters, onClic
             }
         }
     } else {
-        BookingRowCard(
-            title = booking.title,
-            startAt = booking.startAt,
-            locationName = booking.locationName,
-            onClick = onClick,
-            status = badge,
-            // The app is the business's own: its mark rides the staff's photos without its name
-            // joining the place line.
-            mark = booking.businessName?.let { BookingRowBusiness(it, booking.businessIconUrl) },
-            staff = booking.instructors.map { BookingSummaryPerson(it.name, it.imageUrl) },
-            zone = zone.zone,
-        )
+        val peek = booking.peekContent(badge)
+        Peekable(
+            preview = { BookingRowPeek(peek, zone.zone) },
+            actions = bookingPeekActions(peek, onOpen = onClick),
+        ) {
+            BookingRowCard(
+                title = booking.title,
+                startAt = booking.startAt,
+                locationName = booking.locationName,
+                onClick = onClick,
+                status = badge,
+                // The app is the business's own: its mark rides the staff's photos without its name
+                // joining the place line.
+                mark = booking.businessName?.let { BookingRowBusiness(it, booking.businessIconUrl) },
+                staff = booking.instructors.map { BookingSummaryPerson(it.name, it.imageUrl) },
+                zone = zone.zone,
+            )
+        }
     }
 }
 

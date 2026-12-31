@@ -222,7 +222,7 @@ private val OrderLeadWidth = 56.dp
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun OrderTags(order: PurchaseOrder, tags: List<OrderTag>) {
+internal fun OrderTags(order: PurchaseOrder, tags: List<OrderTag>) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         tags.forEach { tag ->
             when (tag) {

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A press and hold on an order: its peek. Mirrors iOS OrderPeek. -->
+<resources>
+    <string name="orders_peek_total">Total</string>
+</resources>

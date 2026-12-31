@@ -26,6 +26,19 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import website.sessions.buyer.R
+import android.content.ClipData
+import android.content.ClipboardManager
+import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.ui.platform.LocalContext
+import website.sessions.core.design.LocalToastCenter
+import website.sessions.core.design.PeekAction
+import website.sessions.core.design.PeekCaption
+import website.sessions.core.design.Peekable
+import website.sessions.core.design.shareActionLabel
+import website.sessions.core.design.shareText
 import website.sessions.core.design.LocalBrandTheme
 import website.sessions.core.design.SessionsCard
 import website.sessions.core.design.SessionsType
@@ -44,13 +57,23 @@ internal fun LinksGridBlock(config: LinksGridBlockConfig, context: HomeBlockCont
     val tiles: List<@Composable (Modifier) -> Unit> =
         config.items.map { item ->
             @Composable { modifier: Modifier ->
-                LinkTile(
-                    heading = item.heading,
-                    subheading = item.subheading,
-                    iconUrl = context.asset(item.icon?.url),
-                    glyph = Icons.Filled.Link,
+                val url = context.asset(item.url)
+                // Held: the tile's link spelled out, with Open (its tap), Copy link and Share —
+                // what a link offers anywhere on the phone.
+                Peekable(
+                    preview = { LinkPeek(item.heading, item.subheading, url) },
+                    enabled = url != null,
+                    actions = url?.let { linkPeekActions(it, item.heading, onOpenUrl) }.orEmpty(),
                     modifier = modifier,
-                ) { context.asset(item.url)?.let(onOpenUrl) }
+                ) {
+                    LinkTile(
+                        heading = item.heading,
+                        subheading = item.subheading,
+                        iconUrl = context.asset(item.icon?.url),
+                        glyph = Icons.Filled.Link,
+                        modifier = Modifier,
+                    ) { url?.let(onOpenUrl) }
+                }
             }
         } + social.map { link ->
             @Composable { modifier: Modifier ->
@@ -102,6 +125,35 @@ private fun LinkTile(
             }
         }
     }
+}
+
+/** A link tile held: its heading and line, then the whole address the tile never spells out. */
+@Composable
+private fun LinkPeek(heading: String, subheading: String?, url: String?) {
+    val brand = LocalBrandTheme.current
+    PeekCaption(heading, subheading) {
+        url?.let {
+            Spacer(Modifier.height(Spacing.sm))
+            Text(it, style = SessionsType.caption, color = brand.accentText, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** A link's choices under its peek: Open, Copy link (with its toast), Share. */
+@Composable
+private fun linkPeekActions(url: String, title: String, onOpenUrl: (String) -> Unit): List<PeekAction> {
+    val context = LocalContext.current
+    val toasts = LocalToastCenter.current
+    val copyLabel = stringResource(website.sessions.core.R.string.share_copy_link)
+    val copied = stringResource(website.sessions.core.R.string.share_link_copied)
+    return listOf(
+        PeekAction(stringResource(R.string.buyer_peek_open), Icons.AutoMirrored.Outlined.OpenInNew) { onOpenUrl(url) },
+        PeekAction(copyLabel, Icons.Outlined.ContentCopy) {
+            context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(title, url))
+            toasts.show(copied)
+        },
+        PeekAction(shareActionLabel(), Icons.Outlined.Share) { shareText(context, title, url) },
+    )
 }
 
 private fun socialGlyph(link: SocialLink): ImageVector = when (link.platform.lowercase()) {

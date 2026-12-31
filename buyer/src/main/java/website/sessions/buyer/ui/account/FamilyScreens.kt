@@ -326,7 +326,8 @@ private fun MemberRow(
         else -> stringResource(R.string.acct_family_role_guardian)
     }
     val removeHeading = stringResource(R.string.acct_family_remove_heading, member.name)
-    Row(Modifier.fillMaxWidth().padding(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
+    // A press and hold opens the ⋮'s own menu, Remove still last and still asking first.
+    Row(Modifier.fillMaxWidth().holdOpensMenu { menu = true }.padding(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
         Avatar(imageUrl = member.avatarUrl, initials = initials(member.name), diameter = 36.dp)
         Spacer(Modifier.width(Spacing.md))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -377,7 +378,7 @@ private fun InviteRow(invite: FamilyInviteDto, onRevoke: (String) -> Unit) {
     var menu by remember { mutableStateOf(false) }
     val role = stringResource(if (invite.role == "manager") R.string.acct_family_role_manager else R.string.acct_family_role_guardian)
     val heading = stringResource(R.string.acct_family_revoke_heading, invite.email)
-    Row(Modifier.fillMaxWidth().padding(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().holdOpensMenu { menu = true }.padding(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
         Avatar(imageUrl = null, initials = invite.email.take(2), diameter = 36.dp)
         Spacer(Modifier.width(Spacing.md))
         Column(Modifier.weight(1f)) {

@@ -150,6 +150,9 @@ import website.sessions.core.design.LocalBrandTheme
 import website.sessions.core.design.LocalSessionsAccountCardBusiness
 import website.sessions.core.design.LocalToastCenter
 import website.sessions.core.design.ProgressRing
+import androidx.compose.material.icons.outlined.EmojiEvents
+import website.sessions.core.design.PeekAction
+import website.sessions.core.design.Peekable
 import website.sessions.core.design.SectionHeader
 import website.sessions.core.design.SessionsAccountBusiness
 import website.sessions.core.design.SessionsAccountCard
@@ -370,7 +373,7 @@ fun AccountScreen(
                         merchantName = chrome?.name ?: stringResource(R.string.merchant_name_fallback),
                     )
 
-                    ProductsSection(summary.purchases, zone) { purchases.selected = it }
+                    ProductsSection(summary.purchases, zone, onBook = ::openSchedule) { purchases.selected = it }
 
                     ChallengesSection(summary.challenges) { item ->
                         navController.navigate(Routes.challenge(item.id.raw))
@@ -656,6 +659,8 @@ private fun UpcomingSection(
 private fun ProductsSection(
     purchases: List<Purchase>,
     zone: DateFormatters,
+    /** Opens the business's schedule, for a held pass's Book under its peek; null where there is none to open. */
+    onBook: (() -> Unit)? = null,
     onClick: (Purchase) -> Unit,
 ) {
     SectionHeader(stringResource(R.string.account_section_products))
@@ -672,9 +677,30 @@ private fun ProductsSection(
         purchases.forEachIndexed { index, purchase ->
             key(purchase.id.raw) {
                 if (index > 0) PurchaseRowDivider()
-                PurchaseRow(purchase = purchase, zone = zone, onClick = { onClick(purchase) })
+                PeekablePurchaseRow(purchase = purchase, zone = zone, onBook = onBook, onClick = { onClick(purchase) })
             }
         }
+    }
+}
+
+/**
+ * A [PurchaseRow] whose press and hold shows its card whole ([PurchasePeek]), View details (the
+ * tap) leading its choices, then Book and, for a gift card, Copy code.
+ */
+@Composable
+private fun PeekablePurchaseRow(
+    purchase: Purchase,
+    zone: DateFormatters,
+    onBook: (() -> Unit)?,
+    onClick: () -> Unit,
+    showsBusiness: Boolean = false,
+) {
+    val currency = businessCurrency()
+    Peekable(
+        preview = { PurchasePeek(purchase, zone, currency) },
+        actions = purchasePeekActions(purchase, onOpen = onClick, onBook = onBook),
+    ) {
+        PurchaseRow(purchase = purchase, zone = zone, onClick = onClick, showsBusiness = showsBusiness)
     }
 }
 
@@ -843,7 +869,7 @@ internal fun Purchase.cardIssuer(): ProductCardIssuer {
  * membership's remaining count, meter and billing; a gift card's balance.
  */
 @Composable
-private fun PurchaseWalletCard(purchase: Purchase, zone: DateFormatters, currency: String) {
+internal fun PurchaseWalletCard(purchase: Purchase, zone: DateFormatters, currency: String) {
     val kind = purchase.cardKind
     val locale = stringsLocale()
     val total = purchase.totalSessions
@@ -893,6 +919,7 @@ private fun ChallengesSection(
     // Not every business runs challenges, so an empty list hides the section.
     if (challenges.isEmpty()) return
     val brand = LocalBrandTheme.current
+    val viewChallenge = stringResource(R.string.homeblocks_challenge_view)
     SectionHeader(stringResource(R.string.account_section_challenges))
     SessionsCard(modifier = Modifier.fillMaxWidth(), padding = Spacing.sm) {
         Column {
@@ -901,35 +928,41 @@ private fun ChallengesSection(
                     if (index > 0) HorizontalDivider(color = brand.surfacePrimaryBorder.copy(alpha = 0.4f))
                     val fraction = item.progress?.fraction ?: 0f
                     val completed = item.progress?.completed ?: 0
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .clickable { onClick(item) }
-                            .padding(Spacing.sm),
-                        verticalAlignment = Alignment.CenterVertically,
+                    // A press and hold shows the challenge larger, View challenge (the tap) under it.
+                    Peekable(
+                        preview = { ChallengePeek(item) },
+                        actions = listOf(PeekAction(viewChallenge, Icons.Outlined.EmojiEvents) { onClick(item) }),
                     ) {
-                        ProgressRing(
-                            fraction = fraction,
-                            diameter = 48.dp,
-                            center = {
-                                Text(
-                                    stringResource(
-                                        R.string.account_challenge_percent,
-                                        (fraction.coerceIn(0f, 1f) * 100).toInt(),
-                                    ),
-                                    style = SessionsType.caption,
-                                    color = brand.surfacePrimaryText,
-                                )
-                            },
-                        )
-                        Spacer(Modifier.width(Spacing.md))
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                            Text(item.name, style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText)
-                            Text(
-                                stringResource(R.string.account_challenge_progress, completed, item.goalSessionCount),
-                                style = SessionsType.caption,
-                                color = brand.surfacePrimaryTextSubdued,
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { onClick(item) }
+                                .padding(Spacing.sm),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            ProgressRing(
+                                fraction = fraction,
+                                diameter = 48.dp,
+                                center = {
+                                    Text(
+                                        stringResource(
+                                            R.string.account_challenge_percent,
+                                            (fraction.coerceIn(0f, 1f) * 100).toInt(),
+                                        ),
+                                        style = SessionsType.caption,
+                                        color = brand.surfacePrimaryText,
+                                    )
+                                },
                             )
+                            Spacer(Modifier.width(Spacing.md))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                                Text(item.name, style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText)
+                                Text(
+                                    stringResource(R.string.account_challenge_progress, completed, item.goalSessionCount),
+                                    style = SessionsType.caption,
+                                    color = brand.surfacePrimaryTextSubdued,
+                                )
+                            }
                         }
                     }
                 }
@@ -1304,7 +1337,7 @@ internal fun Purchase.leftFraction(): Float? {
 }
 
 @Composable
-private fun entitlementLine(purchase: Purchase): String? = when (val holding = purchase.holding) {
+internal fun entitlementLine(purchase: Purchase): String? = when (val holding = purchase.holding) {
     is PurchaseHolding.Left -> pluralStringResource(R.plurals.account_sessions_left, holding.count, holding.count)
     PurchaseHolding.Unlimited -> stringResource(R.string.account_unlimited)
     is PurchaseHolding.Used -> pluralStringResource(R.plurals.account_sessions_used, holding.count, holding.count)
@@ -1313,7 +1346,7 @@ private fun entitlementLine(purchase: Purchase): String? = when (val holding = p
 }
 
 @Composable
-private fun renewalLine(purchase: Purchase, zone: DateFormatters): String? {
+internal fun renewalLine(purchase: Purchase, zone: DateFormatters): String? {
     // On hold: why booking with it doesn't work, and when it will again.
     purchase.hold?.let { hold ->
         return when (val line = hold.buyerLine()) {
@@ -1452,9 +1485,11 @@ fun PurchasesScreen(navController: NavController) {
                     itemsIndexed(shown, key = { _, purchase -> "purchase-${purchase.id.raw}" }) { index, purchase ->
                         OrderGroupSegment(isFirst = index == 0, isLast = index == shown.lastIndex, modifier = Modifier.animateItem()) {
                             if (index > 0) PurchaseRowDivider()
-                            PurchaseRow(
+                            // Book only inside one business: across businesses there is no one schedule to open.
+                            PeekablePurchaseRow(
                                 purchase = purchase,
                                 zone = zone,
+                                onBook = if (spansBusinesses) null else ({ navController.navigate(Routes.SCHEDULE) { launchSingleTop = true } }),
                                 onClick = { purchases.selected = purchase },
                                 showsBusiness = spansBusinesses,
                             )
@@ -1533,7 +1568,7 @@ fun AccountPart(
                         SessionPreview.of(booking).handOff(booking.sessionId.raw)
                         navController.navigate(Routes.session(booking.sessionId.raw, title = booking.title))
                     }
-                    AccountPartKind.Passes -> ProductsSection(summary.purchases, zone) { purchases.selected = it }
+                    AccountPartKind.Passes -> ProductsSection(summary.purchases, zone, onBook = onBook) { purchases.selected = it }
                 }
             }
         }

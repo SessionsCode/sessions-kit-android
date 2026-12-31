@@ -1,5 +1,9 @@
 package website.sessions.buyer.ui.account
 
+import website.sessions.core.orders.receiptUrl
+import website.sessions.core.orders.OrderPeek
+import website.sessions.core.design.PeekAction
+import website.sessions.core.design.Peekable
 import android.content.Context
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -192,6 +196,7 @@ fun OrdersScreen(navController: NavController) {
         if (spansBusinesses) businesses = suspendRunCatching { container.account.purchaseBusinesses() }.getOrNull().orEmpty()
     }
     val narrowed = orders.searching || kind != OrderKindFilter.Any || businessFilter != null
+    val viewReceipt = stringResource(CoreR.string.orders_view_receipt)
     ScreenScaffold(title = stringResource(CoreR.string.orders_title), onBack = { navController.popBackStack() }) { padding ->
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -257,15 +262,25 @@ fun OrdersScreen(navController: NavController) {
                     if (index == rows.lastIndex) LaunchedEffect(order.id, rows.size) { orders.loadMore() }
                     OrderGroupSegment(isFirst = index == 0, isLast = index == rows.lastIndex && !orders.loadingMore) {
                         if (index > 0) OrderRowDivider()
-                        OrderRow(
-                            order = order,
-                            showsBusiness = spansBusinesses && businessFilter == null,
-                            resolveUrl = { absoluteAssetUrl(origin, it) },
-                            zone = zone,
-                            productsOnly = kind.productsOnly,
-                            opening = receipts.opening != null && receipts.opening == order.receipt?.url,
-                            onOpenReceipt = receipts::open,
-                        )
+                        val showsBusiness = spansBusinesses && businessFilter == null
+                        val receipt = order.receiptUrl
+                        // A press and hold shows the whole order, View receipt (the tap) under it.
+                        Peekable(
+                            preview = {
+                                OrderPeek(order, zone, showsBusiness, resolveUrl = { absoluteAssetUrl(origin, it) }, productsOnly = kind.productsOnly)
+                            },
+                            actions = receipt?.let { listOf(PeekAction(viewReceipt, Icons.AutoMirrored.Outlined.ReceiptLong) { receipts.open(it) }) }.orEmpty(),
+                        ) {
+                            OrderRow(
+                                order = order,
+                                showsBusiness = showsBusiness,
+                                resolveUrl = { absoluteAssetUrl(origin, it) },
+                                zone = zone,
+                                productsOnly = kind.productsOnly,
+                                opening = receipts.opening != null && receipts.opening == order.receipt?.url,
+                                onOpenReceipt = receipts::open,
+                            )
+                        }
                     }
                 }
             }

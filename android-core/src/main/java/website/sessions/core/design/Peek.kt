@@ -7,6 +7,8 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -45,6 +47,20 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.res.stringResource
+import website.sessions.core.R
 
 /**
  * A press and hold on [content] shows [preview] — what a tap on it would open, larger — on a
@@ -52,20 +68,35 @@ import androidx.compose.foundation.layout.Arrangement
  * on [content] still does exactly what it did: the hold is watched ahead of [content]'s own
  * clickables and swallowed once it peeks, so their click never fires under the peek. A drag past
  * the touch slop is a scroll, never a peek. iPhone's `sessionsPeek` is a context-menu preview,
- * which SwiftUI only shows with an item, so it carries the tap's own action (and any of the card's
- * ⋯ items) under it; this peek is the preview alone. Off when [enabled] is false.
+ * which lists the tap's own action and the card's ⋯ items under the preview; [actions] are the
+ * same list here, on a card of their own under the peek — the tap's destination first, then what
+ * can be done with the thing, a [PeekAction.destructive] one last. Choosing one puts the peek
+ * away, then runs it. With no [actions] the peek is the preview alone. They are offered to
+ * TalkBack as custom actions on [content] too, so the hold's choices never need the hold. Off
+ * when [enabled] is false.
  */
 @Composable
 fun Peekable(
     preview: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    actions: List<PeekAction> = emptyList(),
     content: @Composable () -> Unit,
 ) {
     var shown by remember { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
     Box(
         modifier.then(
+            if (enabled && actions.isNotEmpty()) {
+                Modifier.semantics {
+                    customActions = actions.map { action ->
+                        CustomAccessibilityAction(action.label) { action.onClick(); true }
+                    }
+                }
+            } else {
+                Modifier
+            },
+        ).then(
             if (enabled) {
                 Modifier.pointerInput(Unit) {
                     detectPeekPress {
@@ -81,8 +112,22 @@ fun Peekable(
     ) {
         content()
     }
-    if (shown) PeekDialog(onDismiss = { shown = false }, content = preview)
+    if (shown) PeekDialog(onDismiss = { shown = false }, actions = actions, content = preview)
 }
+
+/**
+ * One choice under a peek: [label] in the strings' language, an optional [icon], and
+ * [destructive] for the one that removes or cancels, drawn in the brand's critical colour, last.
+ * A destructive action asks first, as the rest of the app does for the same thing: its confirmation,
+ * or, where the row's swipe deletes with an Undo (ScoreKeep's History), that same Undo. It never
+ * acts on the hold alone with no way back.
+ */
+data class PeekAction(
+    val label: String,
+    val icon: ImageVector? = null,
+    val destructive: Boolean = false,
+    val onClick: () -> Unit,
+)
 
 /** Waits out a still press, then peeks and swallows the rest of the gesture. */
 private suspend fun PointerInputScope.detectPeekPress(onPeek: () -> Unit) = awaitEachGesture {
@@ -113,12 +158,13 @@ private suspend fun PointerInputScope.detectPeekPress(onPeek: () -> Unit) = awai
  * on a [PeekCard] grows in from 92% with a little overshoot, then shrinks and fades as it leaves.
  */
 @Composable
-fun PeekDialog(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+fun PeekDialog(onDismiss: () -> Unit, actions: List<PeekAction> = emptyList(), content: @Composable () -> Unit) {
     val reduce = rememberReduceMotion()
     val scale = remember { Animatable(if (reduce) 1f else 0.92f) }
     val alpha = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     var leaving by remember { mutableStateOf(false) }
+    var chosen by remember { mutableStateOf<PeekAction?>(null) }
     val leave: () -> Unit = {
         if (!leaving) {
             leaving = true
@@ -126,6 +172,8 @@ fun PeekDialog(onDismiss: () -> Unit, content: @Composable () -> Unit) {
                 launch { alpha.animateTo(0f, tween(SessionsMotion.REDUCED_MS)) }
                 if (!reduce) scale.animateTo(0.96f, tween(SessionsMotion.REDUCED_MS))
                 onDismiss()
+                // The page is back under the finger before the choice opens anything.
+                chosen?.onClick?.invoke()
             }
         }
     }
@@ -145,7 +193,13 @@ fun PeekDialog(onDismiss: () -> Unit, content: @Composable () -> Unit) {
         Box(
             Modifier
                 .fillMaxSize()
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = leave)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    // TalkBack reads the preview on this node: say that activating it puts the peek away.
+                    onClickLabel = stringResource(R.string.design_chrome_close),
+                    onClick = leave,
+                )
                 .padding(Spacing.lg),
             contentAlignment = Alignment.Center,
         ) {
@@ -156,7 +210,19 @@ fun PeekDialog(onDismiss: () -> Unit, content: @Composable () -> Unit) {
                     this.alpha = alpha.value
                 },
             ) {
-                PeekCard(content)
+                Column(
+                    Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    PeekCard(content)
+                    if (actions.isNotEmpty()) {
+                        PeekActions(actions) { action ->
+                            chosen = action
+                            leave()
+                        }
+                    }
+                }
             }
         }
     }
@@ -177,9 +243,25 @@ fun PeekCard(content: @Composable () -> Unit) {
             .fillMaxWidth()
             .shadow(24.dp, shape)
             .clip(shape)
-            .background(brand.surfaceSecondaryBackground),
+            .background(brand.surfaceSecondaryBackground)
+            .peekEdge(shape),
     ) {
         content()
+    }
+}
+
+/**
+ * A hairline round a peek's cards on a dark surface. A shadow can't lift a black card off a
+ * page dimmed to black (a dark staff app, a dark brand), so its edge would vanish; Material lifts
+ * dark surfaces with a light edge instead. Nothing on a light surface, where the shadow does it.
+ */
+@Composable
+private fun Modifier.peekEdge(shape: androidx.compose.ui.graphics.Shape): Modifier {
+    val brand = LocalBrandTheme.current
+    return if (brand.surfaceSecondaryBackground.luminance() < 0.2f) {
+        border(1.dp, brand.surfacePrimaryText.copy(alpha = 0.16f), shape)
+    } else {
+        this
     }
 }
 
@@ -231,4 +313,47 @@ fun PeekEyebrow(text: String) {
         style = SessionsType.captionStrong.copy(letterSpacing = 0.6.sp),
         color = LocalBrandTheme.current.surfacePrimaryTextSubdued,
     )
+}
+
+/**
+ * The peek's choices, on a card of the peek's width under it: one row each, an icon then the
+ * label, in the order a Material menu draws them, hairlines between; a destructive one in the brand's critical colour, set apart last.
+ */
+@Composable
+private fun PeekActions(actions: List<PeekAction>, onChoose: (PeekAction) -> Unit) {
+    val brand = LocalBrandTheme.current
+    val shape = brand.radii.cardShape
+    val ordered = actions.filterNot { it.destructive } + actions.filter { it.destructive }
+    Column(
+        Modifier
+            .widthIn(max = PeekWidth)
+            .fillMaxWidth()
+            .shadow(16.dp, shape)
+            .clip(shape)
+            .background(brand.surfaceSecondaryBackground)
+            .peekEdge(shape),
+    ) {
+        ordered.forEachIndexed { index, action ->
+            if (index > 0) {
+                val setApart = action.destructive && !ordered[index - 1].destructive
+                HorizontalDivider(
+                    thickness = if (setApart) 6.dp else 0.5.dp,
+                    color = brand.surfacePrimaryText.copy(alpha = if (setApart) 0.05f else 0.12f),
+                )
+            }
+            val tint = if (action.destructive) brand.critical else brand.surfacePrimaryText
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clickable(role = Role.Button) { onChoose(action) }
+                    .padding(horizontal = PeekInset, vertical = Spacing.md),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                action.icon?.let { Icon(it, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp)) }
+                Text(action.label, style = SessionsType.rowTitle, color = tint, modifier = Modifier.weight(1f))
+            }
+        }
+    }
 }

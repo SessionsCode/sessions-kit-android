@@ -322,7 +322,13 @@ private fun PaymentMethodRow(
 ) {
     val brand = LocalBrandTheme.current
     var menuOpen by remember { mutableStateOf(false) }
-    Box(Modifier.fillMaxWidth().padding(start = Spacing.md, top = Spacing.sm, bottom = Spacing.sm, end = Spacing.xs)) {
+    // A press and hold opens the ⋮'s own menu: Make default, then Remove, which asks first.
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .holdOpensMenu(enabled) { menuOpen = true }
+            .padding(start = Spacing.md, top = Spacing.sm, bottom = Spacing.sm, end = Spacing.xs),
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.CreditCard, contentDescription = null, tint = brand.accentText, modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(Spacing.md))

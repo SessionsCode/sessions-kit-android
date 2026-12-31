@@ -1,5 +1,8 @@
 package website.sessions.buyer.ui.alerts
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import website.sessions.buyer.ui.account.holdOpensMenu
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.material3.HorizontalDivider
 import website.sessions.core.util.loadCachedThenFresh
 import website.sessions.buyer.ui.LocalBusiness
@@ -25,7 +28,6 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.foundation.clickable
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -326,6 +328,7 @@ private fun UpdateAlertSheet(alert: MyAlert, vm: MyAlertsViewModel, confirm: web
     )
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun MyAlertRow(
     alert: MyAlert,
@@ -345,8 +348,13 @@ private fun MyAlertRow(
         staff != null -> stringResource(R.string.my_alerts_staff_wide_title, vocabularyText().sessionsName, staff.name)
         else -> stringResource(R.string.my_alerts_removed_activity)
     }
-    // A league row opens its league, as View activity does.
-    val tappable = if (onViewActivity != null) Modifier.clickable(onClick = onViewActivity) else Modifier
+    // A league row opens its league, as View activity does. A press and hold opens the ⋮'s own
+    // menu, Delete last and still asking first.
+    val tappable = if (onViewActivity != null) {
+        Modifier.combinedClickable(onClick = onViewActivity, onLongClick = { menuOpen = true })
+    } else {
+        Modifier.holdOpensMenu { menuOpen = true }
+    }
     SessionsCard(modifier = modifier.fillMaxWidth().clip(brand.radii.cardShape).then(tappable), padding = Spacing.md) {
         Row(verticalAlignment = Alignment.Top) {
             if (staff != null) {

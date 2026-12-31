@@ -1,5 +1,10 @@
 package website.sessions.buyer.ui.leagues
 
+import website.sessions.buyer.data.rowAnswer
+import website.sessions.buyer.data.FixtureAnswer
+import androidx.compose.material.icons.outlined.SportsScore
+import website.sessions.core.design.PeekAction
+import website.sessions.core.design.Peekable
 import website.sessions.core.util.listedNames
 import website.sessions.core.design.SessionsModalBottomSheet
 import website.sessions.buyer.ui.LocalBusiness
@@ -810,6 +815,8 @@ private fun LeagueSchedule(
             }
         }
         val fixtures = schedule.fixtures
+        val openGame = stringResource(R.string.leagues_standings_form_open)
+        val answerLabels = FixtureAnswer.entries.associateWith { stringResource(it.labelRes()) }
         // "WEEK 6" over each run of fixtures sharing a round, as the league's
         // own site lists them; the list always runs in date order.
         val runs = remember(fixtures) { LeagueFixtureLabel.roundRuns(fixtures.map { it.name }).associateBy { it.indices.first } }
@@ -836,12 +843,28 @@ private fun LeagueSchedule(
                         color = brand.surfacePrimaryTextSubdued,
                     )
                 }
-                FixtureRow(
-                    fixture,
-                    formatters,
-                    answering = fixture.id in schedule.answering,
-                    onAnswer = { answer -> vm.answer(fixture, answer) },
-                ) { onSelect(fixture) }
+                // A press and hold shows the game's large match card, Open game (the tap) first,
+                // then the viewer's other answers while they can still give one.
+                val answering = fixture.id in schedule.answering
+                val peekAnswer = fixture.rowAnswer(Instant.now())?.takeIf { it.canRespond && !answering }
+                Peekable(
+                    preview = { FixtureMatchCard(fixture, formatters, menus = emptyMap()) },
+                    actions = buildList {
+                        add(PeekAction(openGame, Icons.Outlined.SportsScore) { onSelect(fixture) })
+                        peekAnswer?.let { current ->
+                            FixtureAnswer.entries.filter { it != current.answer }.forEach { option ->
+                                add(PeekAction(answerLabels.getValue(option), option.icon()) { vm.answer(fixture, option) })
+                            }
+                        }
+                    },
+                ) {
+                    FixtureRow(
+                        fixture,
+                        formatters,
+                        answering = answering,
+                        onAnswer = { answer -> vm.answer(fixture, answer) },
+                    ) { onSelect(fixture) }
+                }
             }
         }
         when {

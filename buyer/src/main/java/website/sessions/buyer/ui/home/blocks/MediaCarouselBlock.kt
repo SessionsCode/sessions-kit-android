@@ -37,6 +37,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import website.sessions.buyer.R
+import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.ui.platform.LocalContext
+import website.sessions.core.design.PeekAction
+import website.sessions.core.design.PeekCaption
+import website.sessions.core.design.PeekMedia
+import website.sessions.core.design.Peekable
+import website.sessions.core.design.shareActionLabel
+import website.sessions.core.design.shareText
 import website.sessions.core.design.LocalBrandTheme
 import website.sessions.core.design.SessionsType
 import website.sessions.core.design.Spacing
@@ -59,16 +69,29 @@ internal fun MediaCarouselBlock(config: MediaCarouselBlockConfig, context: HomeB
     CarouselContainer(config.title.orDefault(stringResource(R.string.homeblocks_media_title)), columns = null, defaultCardWidth = 260.dp) {
         items(slides.size) { index ->
             val item = slides[index]
-            MediaTile(
-                item,
-                context,
-                Modifier.semantics { contentDescription = item.heading ?: item.subheading ?: photo },
+            val androidContext = LocalContext.current
+            val imageUrl = context.asset(item.image?.url)
+            // Held: the photo larger with its caption, with View photo (the lightbox) and Share.
+            Peekable(
+                preview = { MediaPeek(item, context) },
+                actions = buildList {
+                    add(PeekAction(stringResource(R.string.homeblocks_peek_view_photo), Icons.Outlined.Image) { lightbox = index })
+                    imageUrl?.let { url ->
+                        add(PeekAction(shareActionLabel(), Icons.Outlined.Share) { shareText(androidContext, item.heading.orEmpty(), url) })
+                    }
+                },
             ) {
-                val link = item.linkKind?.takeIf { it != HeroCtaTargetKind.Unknown }
-                if (link != null) {
-                    onCta(HeroCta(label = item.heading.orEmpty(), targetKind = link, targetValue = item.linkValue))
-                } else {
-                    lightbox = index
+                MediaTile(
+                    item,
+                    context,
+                    Modifier.semantics { contentDescription = item.heading ?: item.subheading ?: photo },
+                ) {
+                    val link = item.linkKind?.takeIf { it != HeroCtaTargetKind.Unknown }
+                    if (link != null) {
+                        onCta(HeroCta(label = item.heading.orEmpty(), targetKind = link, targetValue = item.linkValue))
+                    } else {
+                        lightbox = index
+                    }
                 }
             }
         }
@@ -96,6 +119,15 @@ private fun MediaTile(item: MediaCarouselItem, context: HomeBlockContext, modifi
                     .padding(Spacing.sm),
             )
         }
+    }
+}
+
+/** A photo held: the whole picture at the card's width, then its heading and line. */
+@Composable
+private fun MediaPeek(item: MediaCarouselItem, context: HomeBlockContext) {
+    Column {
+        PeekMedia { BlockImage(context.asset(item.image?.url), Modifier.fillMaxWidth().height(260.dp)) }
+        item.heading?.trim()?.takeIf { it.isNotEmpty() }?.let { PeekCaption(it, item.subheading) }
     }
 }
 

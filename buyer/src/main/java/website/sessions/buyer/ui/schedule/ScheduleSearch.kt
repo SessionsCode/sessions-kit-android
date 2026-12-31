@@ -140,6 +140,10 @@ internal fun ScheduleSearchView(
     filtersActive: Boolean,
     onOpen: (ScheduleSession) -> Unit,
     onClose: () -> Unit,
+    /** The classes with more than one date, whose rows' peeks offer "More dates for …". */
+    repeating: Set<String> = emptySet(),
+    onMoreOf: ((String) -> Unit)? = null,
+    onMoreFrom: ((String) -> Unit)? = null,
 ) {
     val search by viewModel.search.collectAsState()
     var showFilters by remember { mutableStateOf(false) }
@@ -205,7 +209,7 @@ internal fun ScheduleSearchView(
                     ),
                     verticalArrangement = Arrangement.spacedBy(Spacing.lg),
                 ) {
-                    scheduleDays(sessions, formatters, markers, onOpen)
+                    scheduleDays(sessions, formatters, markers, onOpen, repeating, onMoreOf, onMoreFrom)
                 }
             }
         }
@@ -233,6 +237,9 @@ internal fun LazyListScope.scheduleDays(
     formatters: DateFormatters,
     markers: Map<String, PlaceMarker>,
     onOpen: (ScheduleSession) -> Unit,
+    repeating: Set<String> = emptySet(),
+    onMoreOf: ((String) -> Unit)? = null,
+    onMoreFrom: ((String) -> Unit)? = null,
 ) {
     val groups = sessions.groupBy { formatters.dayKey(it.startAt) }
     groups.forEach { (_, daySessions) ->
@@ -252,6 +259,8 @@ internal fun LazyListScope.scheduleDays(
                                 formatters = formatters,
                                 place = sessionItem.locationId?.raw?.let(markers::get),
                                 onClick = { onOpen(sessionItem) },
+                                onMoreOf = sessionItem.activityName?.takeIf { it in repeating }?.let { name -> onMoreOf?.let { { it(name) } } },
+                                onMoreFrom = onMoreFrom,
                             )
                         }
                     }

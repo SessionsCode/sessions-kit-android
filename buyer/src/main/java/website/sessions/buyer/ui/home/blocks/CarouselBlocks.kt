@@ -27,6 +27,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import website.sessions.buyer.R
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.ui.text.font.FontWeight
+import website.sessions.buyer.ui.booking.FavoriteTarget
+import website.sessions.buyer.ui.booking.rememberFavoritePeekAction
+import website.sessions.core.design.PeekAction
+import website.sessions.core.design.PeekCaption
+import website.sessions.core.design.PeekMedia
+import website.sessions.core.design.Peekable
+import website.sessions.core.model.Id
 import website.sessions.core.design.Avatar
 import website.sessions.core.design.LocalBrandTheme
 import website.sessions.core.design.SessionsType
@@ -47,7 +58,19 @@ internal fun StaffCarouselBlock(config: CarouselBlockConfig, context: HomeBlockC
     CarouselContainer(config.title.orDefault(stringResource(R.string.homeblocks_staff_title)), config.columns, defaultCardWidth = 150.dp) { scope ->
         items(cards.size, key = { cards[it].first.id }) { index ->
             val (member, blurb) = cards[index]
-            StaffCard(member, blurb ?: member.bio, context, Modifier.width(scope.cardWidth)) { onSelect(member.id) }
+            // Held: their face large and their whole bio, with their sessions (the tap's own) and
+            // the heart under it.
+            val favorite = rememberFavoritePeekAction(FavoriteTarget.Instructor(Id(member.id)), member.name)
+            Peekable(
+                preview = { StaffCarouselPeek(member, blurb ?: member.bio, context) },
+                actions = listOf(
+                    PeekAction(stringResource(R.string.session_more_from, member.name), Icons.Outlined.CalendarMonth) { onSelect(member.id) },
+                    favorite,
+                ),
+                modifier = Modifier.width(scope.cardWidth),
+            ) {
+                StaffCard(member, blurb ?: member.bio, context, Modifier.width(scope.cardWidth)) { onSelect(member.id) }
+            }
         }
     }
 }
@@ -88,7 +111,16 @@ internal fun ActivityCarouselBlock(config: CarouselBlockConfig, context: HomeBlo
     CarouselContainer(config.title.orDefault(stringResource(R.string.homeblocks_activities_title)), config.columns, defaultCardWidth = 220.dp) { scope ->
         items(cards.size, key = { cards[it].first.id }) { index ->
             val (activity, blurb) = cards[index]
-            ActivityCard(activity, blurb ?: activity.description, context, Modifier.width(scope.cardWidth)) { onSelect(activity.id) }
+            // Held: its cover large and the whole description, with its dates (the tap's own) under it.
+            Peekable(
+                preview = { ActivityCarouselPeek(activity, blurb ?: activity.description, context) },
+                actions = listOf(
+                    PeekAction(stringResource(R.string.session_more_of, activity.name), Icons.Outlined.CalendarMonth) { onSelect(activity.id) },
+                ),
+                modifier = Modifier.width(scope.cardWidth),
+            ) {
+                ActivityCard(activity, blurb ?: activity.description, context, Modifier.width(scope.cardWidth)) { onSelect(activity.id) }
+            }
         }
     }
 }
@@ -113,6 +145,40 @@ private fun ActivityCard(activity: HomeActivity, blurb: String?, context: HomeBl
         )
         blurb?.takeIf { it.isNotBlank() }?.let {
             Text(it, style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** A staff card held: their photo across the top, their name, and the whole bio the card cuts to three lines. */
+@Composable
+private fun StaffCarouselPeek(member: HomeStaffMember, blurb: String?, context: HomeBlockContext) {
+    val brand = LocalBrandTheme.current
+    Column {
+        context.asset(member.imageUrl)?.let { url ->
+            PeekMedia { BlockImage(url, Modifier.fillMaxWidth().height(280.dp)) }
+        }
+        PeekCaption(member.name) {
+            blurb?.trim()?.takeIf { it.isNotEmpty() }?.let {
+                Spacer(Modifier.height(Spacing.sm))
+                Text(it, style = SessionsType.rowTitle.copy(fontWeight = FontWeight.Normal), color = brand.surfacePrimaryText, maxLines = 8, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+/** An activity card held: its cover large, its name and the whole description. */
+@Composable
+private fun ActivityCarouselPeek(activity: HomeActivity, blurb: String?, context: HomeBlockContext) {
+    val brand = LocalBrandTheme.current
+    Column {
+        context.asset(activity.coverImageUrl)?.let { url ->
+            PeekMedia { BlockImage(url, Modifier.fillMaxWidth().height(200.dp)) }
+        }
+        PeekCaption(activity.name) {
+            blurb?.trim()?.takeIf { it.isNotEmpty() }?.let {
+                Spacer(Modifier.height(Spacing.sm))
+                Text(it, style = SessionsType.rowTitle.copy(fontWeight = FontWeight.Normal), color = brand.surfacePrimaryText, maxLines = 8, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }

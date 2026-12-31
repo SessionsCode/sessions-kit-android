@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What a press and hold on a schedule row or a home block offers under its peek. -->
+<resources>
+    <!-- A row's peek: open what its tap opens (a session, a link, a page). -->
+    <string name="buyer_peek_open">Abrir</string>
+    <!-- A home photo's peek: open it full screen, as its tap does. -->
+    <string name="homeblocks_peek_view_photo">Ver foto</string>
+</resources>

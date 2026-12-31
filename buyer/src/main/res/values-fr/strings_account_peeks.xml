@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A press and hold on the account's rows (bookings, passes, challenges): the peek's choices. Mirrors iOS peek.* in Bookings / Account. -->
+<resources>
+    <string name="acct_peek_view_session">Voir la séance</string>
+    <string name="acct_peek_open_business">Ouvrir %1$s</string>
+    <string name="acct_peek_business_page">Page de l’entreprise</string>
+    <string name="acct_peek_your_account">Votre compte</string>
+    <string name="acct_peek_view_details">Voir les détails</string>
+</resources>

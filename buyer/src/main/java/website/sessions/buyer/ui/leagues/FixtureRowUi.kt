@@ -213,7 +213,7 @@ private fun FixtureAnswer.tone(brand: BrandTheme): Color = when (this) {
     FixtureAnswer.Unsure -> brand.warning
 }
 
-private fun FixtureAnswer.icon(): ImageVector = when (this) {
+internal fun FixtureAnswer.icon(): ImageVector = when (this) {
     FixtureAnswer.Playing -> Icons.Filled.Check
     FixtureAnswer.NotPlaying -> Icons.Filled.Close
     FixtureAnswer.Unsure -> Icons.Filled.QuestionMark

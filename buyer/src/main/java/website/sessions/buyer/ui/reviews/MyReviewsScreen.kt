@@ -1,5 +1,8 @@
 package website.sessions.buyer.ui.reviews
 
+import website.sessions.core.design.PeekInset
+import website.sessions.core.design.PeekAction
+import website.sessions.core.design.Peekable
 import androidx.compose.material3.HorizontalDivider
 import website.sessions.core.util.loadCachedThenFresh
 import website.sessions.buyer.ui.LocalBusiness
@@ -211,73 +214,125 @@ private fun MyReviewRow(review: MyReview, onUpdate: () -> Unit, onDelete: () -> 
     val date = remember(review.createdAt) {
         DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).format(review.createdAt.atZone(ZoneId.systemDefault()))
     }
-    SessionsCard(modifier = modifier.fillMaxWidth(), padding = Spacing.md) {
-        Row(verticalAlignment = Alignment.Top) {
-            Avatar(imageUrl = review.target.imageUrl, initials = initials(review.targetName), diameter = 44.dp, brandFill = review.target.kind == ReviewTarget.Kind.Business)
-            Spacer(Modifier.width(Spacing.md))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                Text(review.targetName, style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText)
-                if (review.staffName != null) {
-                    Text(review.businessName, style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued)
+    val update = stringResource(R.string.reviews_mine_update)
+    val delete = stringResource(R.string.reviews_mine_delete)
+    // A press and hold shows the whole review and the business's reply (the row cuts it at four
+    // lines), with the ⋮'s own choices under it: Update, then Delete, which still asks first.
+    Peekable(
+        preview = { MyReviewPeek(review, date) },
+        modifier = modifier,
+        actions = listOf(
+            PeekAction(update, Icons.Default.Edit, onClick = onUpdate),
+            PeekAction(delete, Icons.Default.Delete, destructive = true, onClick = onDelete),
+        ),
+    ) {
+        SessionsCard(modifier = Modifier.fillMaxWidth(), padding = Spacing.md) {
+            Row(verticalAlignment = Alignment.Top) {
+                Avatar(imageUrl = review.target.imageUrl, initials = initials(review.targetName), diameter = 44.dp, brandFill = review.target.kind == ReviewTarget.Kind.Business)
+                Spacer(Modifier.width(Spacing.md))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    Text(review.targetName, style = SessionsType.rowTitleStrong, color = brand.surfacePrimaryText)
+                    if (review.staffName != null) {
+                        Text(review.businessName, style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        StarRatingDisplay(review.rating)
+                        Spacer(Modifier.width(Spacing.sm))
+                        Text(date, style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued)
+                    }
+                    review.body?.takeIf { it.isNotBlank() }?.let {
+                        Text(
+                            it,
+                            style = SessionsType.rowSubtitle,
+                            color = brand.surfacePrimaryText,
+                            maxLines = 4,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    if (review.status == "flagged" || review.status == "removed") {
+                        Text(
+                            stringResource(if (review.status == "removed") R.string.reviews_mine_status_removed else R.string.reviews_mine_status_flagged),
+                            style = SessionsType.caption,
+                            color = brand.surfacePrimaryTextSubdued,
+                        )
+                    }
+                    review.response?.takeIf { it.isNotBlank() }?.let { response ->
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(brand.radii.cardShape)
+                                .background(brand.accent.copy(alpha = 0.08f))
+                                .padding(Spacing.sm),
+                            verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+                        ) {
+                            Text(stringResource(R.string.reviews_mine_response_heading), style = SessionsType.caption, color = brand.surfacePrimaryText)
+                            Text(response, style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued)
+                        }
+                    }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    StarRatingDisplay(review.rating)
-                    Spacer(Modifier.width(Spacing.sm))
-                    Text(date, style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued)
-                }
-                review.body?.takeIf { it.isNotBlank() }?.let {
-                    Text(
-                        it,
-                        style = SessionsType.rowSubtitle,
-                        color = brand.surfacePrimaryText,
-                        maxLines = 4,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                if (review.status == "flagged" || review.status == "removed") {
-                    Text(
-                        stringResource(if (review.status == "removed") R.string.reviews_mine_status_removed else R.string.reviews_mine_status_flagged),
-                        style = SessionsType.caption,
-                        color = brand.surfacePrimaryTextSubdued,
-                    )
-                }
-                review.response?.takeIf { it.isNotBlank() }?.let { response ->
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(brand.radii.cardShape)
-                            .background(brand.accent.copy(alpha = 0.08f))
-                            .padding(Spacing.sm),
-                        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-                    ) {
-                        Text(stringResource(R.string.reviews_mine_response_heading), style = SessionsType.caption, color = brand.surfacePrimaryText)
-                        Text(response, style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued)
+                Box {
+                    IconButton(onClick = { menuOpen = true }) {
+                        Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.reviews_mine_menu_label), tint = brand.surfacePrimaryTextSubdued)
+                    }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.reviews_mine_update)) },
+                            leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                            onClick = {
+                                menuOpen = false
+                                onUpdate()
+                            },
+                        )
+                        HorizontalDivider()
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.reviews_mine_delete), color = brand.critical) },
+                            leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null, tint = brand.critical) },
+                            onClick = {
+                                menuOpen = false
+                                onDelete()
+                            },
+                        )
                     }
                 }
             }
-            Box {
-                IconButton(onClick = { menuOpen = true }) {
-                    Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.reviews_mine_menu_label), tint = brand.surfacePrimaryTextSubdued)
+        }
+    }
+}
+
+/** The review whole: who it's for, its stars and day, every line of it, and the business's reply. */
+@Composable
+private fun MyReviewPeek(review: MyReview, date: String) {
+    val brand = LocalBrandTheme.current
+    Column(Modifier.fillMaxWidth().padding(PeekInset), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Avatar(imageUrl = review.target.imageUrl, initials = initials(review.targetName), diameter = 52.dp, brandFill = review.target.kind == ReviewTarget.Kind.Business)
+            Spacer(Modifier.width(Spacing.md))
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+                Text(review.targetName, style = SessionsType.sectionTitle, color = brand.surfacePrimaryText)
+                if (review.staffName != null) {
+                    Text(review.businessName, style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued)
                 }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.reviews_mine_update)) },
-                        leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
-                        onClick = {
-                            menuOpen = false
-                            onUpdate()
-                        },
-                    )
-                    HorizontalDivider()
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.reviews_mine_delete), color = brand.critical) },
-                        leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null, tint = brand.critical) },
-                        onClick = {
-                            menuOpen = false
-                            onDelete()
-                        },
-                    )
-                }
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            StarRatingDisplay(review.rating)
+            Spacer(Modifier.width(Spacing.sm))
+            Text(date, style = SessionsType.caption, color = brand.surfacePrimaryTextSubdued)
+        }
+        review.body?.takeIf { it.isNotBlank() }?.let {
+            Text(it, style = SessionsType.rowSubtitle, color = brand.surfacePrimaryText)
+        }
+        review.response?.takeIf { it.isNotBlank() }?.let { response ->
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(brand.radii.cardShape)
+                    .background(brand.accent.copy(alpha = 0.08f))
+                    .padding(Spacing.md),
+                verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+            ) {
+                Text(stringResource(R.string.reviews_mine_response_heading), style = SessionsType.captionStrong, color = brand.surfacePrimaryText)
+                Text(response, style = SessionsType.rowSubtitle, color = brand.surfacePrimaryTextSubdued)
             }
         }
     }

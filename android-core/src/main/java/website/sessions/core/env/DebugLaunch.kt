@@ -1,5 +1,6 @@
 package website.sessions.core.env
 
+import android.content.Context
 import android.content.Intent
 import website.sessions.core.BuildConfig
 
@@ -29,7 +30,11 @@ import website.sessions.core.BuildConfig
  * another device.
  *
  * The extras ride that one launch, so a plain relaunch is the production app
- * again (still signed in). A release build ignores them.
+ * again (still signed in) — unless the preview, business or sign-in was saved
+ * in Settings → Developer ([DebugSettings]), which is what a launch without
+ * those extras then uses. An extra still wins over a saved value, and
+ * `sessionsDebugPreview none` opens production for that launch. A release
+ * build ignores both.
  */
 data class DebugLaunch(
     /** The preview `?debug=` token. */
@@ -58,14 +63,20 @@ data class DebugLaunch(
         var simulatedPasskeyFailure: String? = null
             private set
 
-        fun from(intent: Intent?): DebugLaunch? {
-            if (!BuildConfig.DEBUG || intent == null) return null
-            fun extra(key: String) = intent.getStringExtra(key)?.takeIf { it.isNotBlank() }
+        /**
+         * This launch's values: each extra on [intent], else its saved value
+         * ([DebugSettings]). Whoever redeems [signInLinkToken] calls
+         * [DebugSettings.forgetSignIn]: the link is single use.
+         */
+        fun from(context: Context, intent: Intent?): DebugLaunch? {
+            if (!BuildConfig.DEBUG) return null
+            fun extra(key: String) = intent?.getStringExtra(key)?.takeIf { it.isNotBlank() }
+            fun value(key: String, setting: String) = DebugSettings.launchValue(context, intent, key, setting)
             simulatedPasskeyFailure = extra("sessionsDebugPasskeyFailure")
             val launch = DebugLaunch(
-                previewToken = extra("sessionsDebugPreview"),
-                businessHandle = extra("sessionsDebugBusiness"),
-                signInLinkToken = extra("sessionsDebugSignIn"),
+                previewToken = value("sessionsDebugPreview", DebugSettings.PREVIEW),
+                businessHandle = value("sessionsDebugBusiness", DebugSettings.BUSINESS),
+                signInLinkToken = value("sessionsDebugSignIn", DebugSettings.SIGN_IN),
                 tab = extra("sessionsDebugTab"),
                 openUrl = extra("sessionsDebugOpen"),
             )

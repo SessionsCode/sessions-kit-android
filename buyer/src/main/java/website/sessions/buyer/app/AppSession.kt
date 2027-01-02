@@ -113,6 +113,8 @@ class AppSession(
         scope.launch { container.authClient.settleOwedSignOuts() }
         scope.launch {
             if (debugSignInLink != null) {
+                // Single use: a saved one (Settings → Developer) is forgotten once tried.
+                website.sessions.core.env.DebugSettings.forgetSignIn(appContext)
                 runCatching { container.authClient.redeemAgentSandboxSignInLink(debugSignInLink) }
                     .onFailure { android.util.Log.w("DebugLaunch", "Sign-in link refused", it) }
             }

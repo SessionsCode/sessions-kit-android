@@ -1,11 +1,7 @@
 package website.sessions.buyer.ui.account
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -24,6 +20,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import website.sessions.buyer.data.KeepYourMembershipRepository
+import website.sessions.buyer.data.TestMainDispatcher
 import website.sessions.core.graphql.GraphQlClient
 import website.sessions.core.model.Id
 import website.sessions.core.util.LoadStatus
@@ -34,9 +31,9 @@ import java.util.concurrent.Executors
  * The Keep your membership step's card hand-off — iPhone's `KeepYourMembershipModelTests`: a card
  * Stripe confirmed is put on file by its SetupIntent's id, a sheet backed out of puts nothing on
  * file, and a refused complete reports why and leaves the review up. The real repository talks to
- * [FakeServer]; Main is one real thread.
+ * [FakeServer]; Main is one real thread, lent to [TestMainDispatcher] for each test (never
+ * `setMain`/`resetMain`: a reset leaves every later test in the JVM without a Main).
  */
-@OptIn(ExperimentalCoroutinesApi::class)
 class KeepYourMembershipViewModelTest {
     private class FakeServer(val completeRefuses: Boolean = false) : Interceptor {
         val calls: MutableList<Pair<String, JsonObject>> = Collections.synchronizedList(mutableListOf())
@@ -78,10 +75,10 @@ class KeepYourMembershipViewModelTest {
     private val mainThread = Executors.newSingleThreadExecutor()
     private val main = mainThread.asCoroutineDispatcher()
 
-    @Before fun setUp() = Dispatchers.setMain(main)
+    @Before fun setUp() = TestMainDispatcher.use(main)
 
     @After fun tearDown() {
-        Dispatchers.resetMain()
+        TestMainDispatcher.release()
         mainThread.shutdownNow()
     }
 
